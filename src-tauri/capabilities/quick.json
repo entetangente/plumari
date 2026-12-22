@@ -1,0 +1,13 @@
+{
+  "identifier": "quick",
+  "description": "What the small window over other programs may ask the system for",
+  "windows": ["quick"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "clipboard-manager:allow-read-text",
+    "clipboard-manager:allow-write-text",
+    "allow-hide-quick",
+    "allow-open-in-main"
+  ]
+}

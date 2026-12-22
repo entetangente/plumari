@@ -1,0 +1,264 @@
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { ClipboardPaste, Copy, CornerDownLeft, FileUp, X } from "lucide-react";
+import { useLang } from "@/components/providers/lang";
+import { Emblem } from "@/components/brand/emblem";
+import { detect, resolve, type Match } from "@/platform/content";
+import { flowsFor, useFlows, type Flow } from "@/platform/flows";
+import { searchTools, type CatId } from "@/lib/catalog";
+import { cn, copyText } from "@/lib/utils";
+import { cheer, clipboardText, native } from "~/native";
+import { instant } from "~/instant";
+import { LiveBird } from "~/live-bird";
+import { S, family } from "~/strings";
+
+export type Target = { tool: string; mode?: string; flow?: Flow; text: string; mime: string; files: File[] };
+type Row = { id: string; cat: CatId; title: string; sub?: string; icon?: ReactNode; big?: boolean; run: () => void };
+
+const guess = (f: File) => detect({ file: { name: f.name, type: f.type } });
+
+/**
+ * The one field plumari is about: whatever goes in, it says what it is and what can be done next.
+ * The same field finds tools by name and answers small questions at once. Used in the main window
+ * ("nest") and in the quick window over other programs.
+ */
+export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }: { quick?: boolean; feather?: CatId | null; seed?: { text: string; n: number }; onOpen: (t: Target) => void; onDone?: () => void }) {
+  const { lang } = useLang();
+  const s = S[lang];
+  const id = useId();
+  const [text, setText] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [active, setActive] = useState(0);
+  const [over, setOver] = useState(false);
+  const [note, setNote] = useState("");
+  const [fromClip, setFromClip] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const flows = useFlows();
+
+  useEffect(() => {
+    if (!seed) return;
+    setFiles([]);
+    setNote("");
+    setActive(0);
+    // Only offer the clipboard when plumari can do something with it. Half a sentence is not worth it.
+    const known = !!seed.text.trim() && !!(detect({ text: seed.text }) || instant(seed.text, lang));
+    setText(known ? seed.text : "");
+    setFromClip(known);
+    requestAnimationFrame(() => {
+      field.current?.focus();
+      field.current?.select();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed]);
+
+  const match: Match | null = useMemo(() => (files.length ? guess(files[0]) : text.trim() ? detect({ text }) : null), [text, files]);
+  const answer = useMemo(() => (files.length ? null : instant(text, lang)), [text, files, lang]);
+  const same = useMemo(() => (match && files.length ? files.filter((f) => guess(f)?.type.id === match.type.id) : files), [files, match]);
+
+  const rows = useMemo<Row[]>(() => {
+    const out: Row[] = [];
+    if (answer)
+      out.push({
+        id: "answer",
+        cat: answer.cat,
+        title: answer.value,
+        sub: answer.note,
+        big: true,
+        icon: answer.swatch ? <span className="tile-shape size-9 shrink-0 border border-line" style={{ background: answer.swatch }} /> : undefined,
+        run: async () => {
+          if (!(await copyText(answer.value))) return;
+          if (!native) cheer("happy");
+          setNote(s.copied);
+          if (quick) setTimeout(() => onDone?.(), 420);
+        },
+      });
+    const pass = (tool: string, mode?: string, flow?: Flow, plain = false) =>
+      onOpen({ tool, mode, flow, text: plain || files.length ? "" : (match?.text ?? text), mime: match?.type.mime ?? "text/plain", files: same });
+    if (match) {
+      match.type.actions.slice(0, quick ? 4 : 5).forEach((x, i) => {
+        const r = resolve(x, lang);
+        if (r) out.push({ id: `a${i}`, cat: match.type.cat, title: x.label[lang], sub: r.appName, run: () => pass(x.tool, x.mode) });
+      });
+      // Flows need the files themselves, so they start in the main window only.
+      if (!quick) flowsFor(match.type.id, flows).slice(0, 2).forEach((f) => out.push({ id: f.id, cat: match.type.cat, title: f.name, sub: lang === "de" ? "Ablauf" : "Flow", run: () => pass(f.steps[0].tool, f.steps[0].mode, f) }));
+    }
+    const q = text.trim();
+    if (!files.length && q && q.length < 40 && !q.includes("\n") && (!match || !answer))
+      searchTools(q, lang).slice(0, match ? 2 : 6).forEach((t) => out.push({ id: `t-${t.id}`, cat: t.cat, title: t.name[lang], sub: t.desc[lang], run: () => pass(t.id, undefined, undefined, true) }));
+    return out;
+  }, [answer, match, text, files, same, lang, quick, flows, onOpen, onDone, s]);
+
+  const at = Math.min(active, Math.max(0, rows.length - 1));
+  const lit = rows.length ? (rows[at]?.cat ?? null) : null;
+  const filled = !!text.trim() || files.length > 0;
+
+  const reset = () => {
+    setText("");
+    setFiles([]);
+    setActive(0);
+    setNote("");
+    setFromClip(false);
+    field.current?.focus();
+  };
+  const take = (list: File[]) => {
+    if (!list.length) return;
+    setFiles(list);
+    setText("");
+    setActive(0);
+    setFromClip(false);
+  };
+  const paste = async () => {
+    const t = await clipboardText();
+    if (!t.trim()) return setNote(s.clipEmpty);
+    setFiles([]);
+    setText(t);
+    setActive(0);
+    setNote("");
+    field.current?.focus();
+  };
+  const pick = () => {
+    const i = document.createElement("input");
+    i.type = "file";
+    i.multiple = true;
+    i.onchange = () => take([...(i.files ?? [])]);
+    i.click();
+  };
+
+  const said = files.length
+    ? match
+      ? same.length > 1
+        ? s.many(same.length, (match.type.many ?? match.type.name)[lang])
+        : s.looks(match.type.name[lang])
+      : s.unknown
+    : match
+      ? s.looks(match.type.name[lang])
+      : filled && !rows.length
+        ? s.nothing
+        : "";
+
+  return (
+    <div
+      data-cat={lit ?? undefined}
+      className={cn("nest-zone relative", quick && "is-quick", over && "is-over", lit && "is-lit")}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(false)}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setOver(false);
+        take([...e.dataTransfer.files]);
+      }}
+    >
+      <div className={quick ? "sr-only" : "nest-head"}>
+        <label htmlFor={`${id}-in`} className="nest-ask">{over ? s.drop : s.ask}</label>
+        <p className="max-w-[46ch] text-[16px] text-muted">{s.askSub}</p>
+      </div>
+      <div className="nest shimmer-rim relative">
+      {!quick && <LiveBird size={128} lit={lit ?? feather} eager={over} className="nest-bird" />}
+      {quick && <LiveBird size={52} lit={lit} eager={over} className="absolute top-4 right-4" />}
+      <div className={quick ? "pt-4 pr-20 pl-5" : "px-7 pt-2"}>
+        {files.length ? (
+          <p className={cn("flex min-h-12 items-center font-mono text-[15px]", !quick && "mt-4")}>
+            <span className="truncate">{files.slice(0, 3).map((f) => f.name).join(", ")}{files.length > 3 && ` +${files.length - 3}`}</span>
+          </p>
+        ) : (
+          <textarea
+            id={`${id}-in`}
+            ref={field}
+            autoFocus
+            rows={quick ? 1 : 2}
+            value={text}
+            spellCheck={false}
+            placeholder={s.placeholder}
+            role="combobox"
+            aria-expanded={rows.length > 0}
+            aria-controls={`${id}-rows`}
+            aria-activedescendant={rows[at] ? `${id}-${rows[at].id}` : undefined}
+            onChange={(e) => {
+              setText(e.target.value);
+              setActive(0);
+              setNote("");
+              setFromClip(false);
+            }}
+            onPaste={(e) => {
+              const list = [...e.clipboardData.files];
+              if (!list.length) return;
+              e.preventDefault();
+              take(list);
+            }}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              const steps = rows.length > 0;
+              if (e.key === "ArrowDown" && steps) {
+                e.preventDefault();
+                setActive((at + 1) % rows.length);
+              } else if (e.key === "ArrowUp" && steps) {
+                e.preventDefault();
+                setActive((at - 1 + rows.length) % rows.length);
+              } else if (e.key === "Enter" && !e.shiftKey && steps) {
+                e.preventDefault();
+                rows[at].run();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                if (quick) onDone?.();
+                else reset();
+              }
+            }}
+            className={cn("block w-full resize-none bg-transparent leading-relaxed outline-none placeholder:text-subtle", quick ? "max-h-24 min-h-12 pt-2.5 text-[19px]" : "mt-4 max-h-56 text-[19px]", text.includes("\n") && "font-mono text-[14px]!")}
+            style={{ fieldSizing: "content" } as React.CSSProperties}
+          />
+        )}
+      </div>
+
+      <div className={cn("flex min-h-9 flex-wrap items-center gap-x-1 gap-y-1 text-[13px]", quick ? "px-3 pb-2" : "px-5 pt-1 pb-4")}>
+        {said && <p role="status" className="mr-2 px-2 text-[14px] font-semibold">{said}</p>}
+        {note && <p role="status" className="px-2 font-semibold text-ok">{note}</p>}
+        {fromClip && !note && <p className="px-2 text-muted">{s.clip}</p>}
+        <span className="ml-auto flex gap-1">
+          {filled ? (
+            <NestButton onClick={reset}><X size={15} aria-hidden />{s.clear}</NestButton>
+          ) : (
+            <NestButton onClick={paste}><ClipboardPaste size={15} aria-hidden />{s.paste}</NestButton>
+          )}
+          {!quick && <NestButton onClick={pick}><FileUp size={15} aria-hidden />{s.pick}</NestButton>}
+        </span>
+      </div>
+
+      {rows.length > 0 && (
+        <ul id={`${id}-rows`} role="listbox" aria-label={said || s.search} className={cn("nest-rows border-t border-line", quick ? "max-h-[300px] overflow-auto p-2" : "p-3")}>
+          {rows.map((r, i) => (
+            <li
+              key={r.id}
+              id={`${id}-${r.id}`}
+              role="option"
+              aria-selected={i === at}
+              data-cat={r.cat}
+              style={{ ["--i" as string]: i }}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseMove={() => i !== at && setActive(i)}
+              onClick={r.run}
+              className={cn("nest-row flex cursor-pointer items-center gap-3 px-3 py-2", i === at ? "is-on bg-cat-tint" : "")}
+            >
+              {r.icon ?? <Emblem cat={r.cat} size={r.big ? 36 : 28} />}
+              <span className={cn("min-w-0", r.big ? "flex-1" : "flex flex-1 items-baseline gap-2.5")}>
+                <span className={cn("block truncate font-semibold", r.big ? "font-mono text-[22px] tracking-tight tabular-nums" : "shrink-0 text-[15px]")}>{r.title}</span>
+                {r.sub && <span className="block truncate text-[13px] text-muted">{r.sub}</span>}
+              </span>
+              {r.big ? <Copy size={16} aria-label={s.copy} className="text-cat" /> : <span className="text-[12px] font-semibold text-cat">{i === at ? "" : family(r.cat, lang)}</span>}
+              {i === at && <CornerDownLeft size={16} aria-hidden className="text-muted" />}
+            </li>
+          ))}
+        </ul>
+      )}
+      </div>
+    </div>
+  );
+}
+
+const NestButton = (p: React.ComponentProps<"button">) => (
+  <button type="button" {...p} className="inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 font-medium text-muted hover:bg-surface-2 hover:text-ink" />
+);

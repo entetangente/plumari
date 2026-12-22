@@ -1,0 +1,250 @@
+import { Suspense, useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { ChevronRight, CircleHelp, Settings2, ShieldCheck } from "lucide-react";
+import { Dialog } from "radix-ui";
+import { useLang } from "@/components/providers/lang";
+import { useFavorites } from "@/components/providers/favorites";
+import { Emblem } from "@/components/brand/emblem";
+import { FavButton } from "@/components/tool/fav-button";
+import { SearchDialog } from "@/components/search/search-dialog";
+import { CATEGORIES, appForTool, toolById, toolHref, toolsInCat, type CatId, type Tool } from "@/lib/catalog";
+import { toolIdFromSlug } from "@/lib/slugs";
+import { cn } from "@/lib/utils";
+import { TOOL_HOW } from "@/content/how";
+import { useCommands } from "@/platform/commands";
+import { ContinueSection } from "@/platform/continue-section";
+import { AppErrorBoundary } from "@/platform/error-boundary";
+import { FlowGallery } from "@/platform/flow-gallery";
+import { FlowCommands, FlowsSection } from "@/platform/flows-section";
+import { usePref } from "@/platform/prefs";
+import Link from "next/link";
+import { Catcher, type Target } from "~/catcher";
+import { Intro } from "~/intro";
+import { LiveBird } from "~/live-bird";
+import { BIRD, native, reveal, type Handover } from "~/native";
+import { openTarget } from "~/open";
+import { Wing } from "~/wing";
+import { push, usePlace } from "~/router";
+import { Settings } from "~/settings";
+import { S, family } from "~/strings";
+import { APP_VIEWS } from "~/tools";
+
+export function Shell() {
+  const { lang } = useLang();
+  const s = S[lang];
+  const { path, n } = usePlace();
+  const [, first, second] = path.split("/").filter(Boolean);
+  const tool = second ? toolById(toolIdFromSlug(second)) : undefined;
+
+  useEffect(() => {
+    if (!native) return;
+    const off = [
+      listen<Handover>("handover", ({ payload: p }) => openTarget({ tool: p.tool, mode: p.mode ?? undefined, text: p.text ?? "", mime: p.mime ?? "text/plain", files: [] }, lang)),
+      listen<string>("go", ({ payload }) => push(`/${lang}/${payload}`)),
+    ];
+    return () => off.forEach((f) => f.then((x) => x()));
+  }, [lang]);
+
+  // A file dropped beside the target must not replace the app with its content.
+  useEffect(() => {
+    const stop = (e: DragEvent) => e.preventDefault();
+    window.addEventListener("dragover", stop);
+    window.addEventListener("drop", stop);
+    return () => {
+      window.removeEventListener("dragover", stop);
+      window.removeEventListener("drop", stop);
+    };
+  }, []);
+
+  useCommands([
+    { id: "app-home", label: s.home, keys: "mod+1", run: () => push(`/${lang}`) },
+    { id: "app-settings", label: s.settings, keys: "mod+,", run: () => push(`/${lang}/settings`) },
+  ]);
+
+  return (
+    <div className="app-shell grid h-dvh grid-cols-[228px_minmax(0,1fr)] overflow-hidden">
+      <Rail tool={tool} place={first} />
+      <main id="main" tabIndex={-1} className="relative overflow-x-hidden overflow-y-auto outline-none">
+        <div data-tauri-drag-region className="absolute inset-x-0 top-0 z-10 h-7" />
+        {tool ? <ToolView key={`${tool.id}-${n}`} tool={tool} /> : first === "settings" ? <Settings /> : first ? <Lost /> : <Nest />}
+      </main>
+      <FlowCommands />
+      <SavedNote />
+      <Intro />
+    </div>
+  );
+}
+
+function Lost() {
+  const { lang } = useLang();
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-4">
+      <LiveBird size={72} />
+      <p className="font-semibold">{S[lang].notFound}</p>
+      <Link href={`/${lang}`} className="font-semibold text-primary underline-offset-4 hover:underline">{S[lang].back}</Link>
+    </div>
+  );
+}
+
+function Nest() {
+  const { lang } = useLang();
+  const [feather, setFeather] = useState<CatId | null>(null);
+  return (
+    <div className="nest-page relative isolate flex min-h-full flex-col gap-11 pt-14 pb-16">
+      <div aria-hidden className="bg-glow bg-glow-hero nest-glow" />
+      <div className="mx-auto w-full max-w-[940px] px-8">
+        <Catcher feather={feather} onOpen={(t: Target) => openTarget(t, lang)} />
+      </div>
+      <div className="mx-auto w-full max-w-[940px] px-8"><Wing onFeather={setFeather} /></div>
+      <div className="nest-more flex flex-col gap-12">
+        <ContinueSection />
+        <FlowsSection />
+        <FlowGallery />
+      </div>
+    </div>
+  );
+}
+
+function ToolView({ tool }: { tool: Tool }) {
+  const { lang, t } = useLang();
+  const s = S[lang];
+  const app = appForTool(tool.id);
+  const View = app && APP_VIEWS[app.app.id];
+  return (
+    <div data-cat={tool.cat} className="tool-page min-h-full">
+      <header className="tool-chrome tool-head flex items-center gap-4 px-7 pt-9 pb-4">
+        <Emblem cat={tool.cat} size={42} />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[23px] leading-tight font-bold">{tool.name[lang]}</h1>
+          <p className="truncate text-[14px] text-muted">{tool.desc[lang]}</p>
+        </div>
+        <span className="hidden items-center gap-1.5 text-[13px] font-medium text-ok min-[1080px]:inline-flex"><ShieldCheck size={15} aria-hidden />{s.local}</span>
+        <Dialog.Root>
+          <Dialog.Trigger asChild>
+            <button type="button" aria-label={s.how} title={s.how} className="inline-flex size-10 items-center justify-center rounded-[10px] text-muted hover:bg-surface hover:text-ink"><CircleHelp size={18} /></button>
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="overlay-fade fixed inset-0 z-50 bg-[#0b0918]/45" />
+            <Dialog.Content data-cat={tool.cat} aria-describedby={undefined} className="dialog-pop fixed top-[14vh] left-1/2 z-50 w-[min(520px,calc(100vw-32px))] -translate-x-1/2 rounded-[24px_0_24px_24px] border border-line bg-surface p-7 shadow-lg">
+              <Dialog.Title className="mb-4 text-xl font-bold">{s.how}</Dialog.Title>
+              <ol className="flex flex-col gap-3">
+                {(TOOL_HOW[tool.id]?.[lang] ?? []).map((step, i) => (
+                  <li key={i} className="flex gap-3 text-[15px] leading-relaxed"><span aria-hidden className="tile-shape inline-flex size-6 shrink-0 items-center justify-center bg-cat-tint text-[13px] font-bold text-cat">{i + 1}</span>{step}</li>
+                ))}
+              </ol>
+              <Dialog.Close className="mt-6 h-10 w-full rounded-sm bg-ink font-semibold text-bg">{t.nav.close}</Dialog.Close>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+        <FavButton id={tool.id} />
+      </header>
+      <section aria-label={tool.name[lang]} data-tool-root className="tool-work px-7 pt-1 pb-10">
+        <AppErrorBoundary app={app?.app.id}>
+          <Suspense fallback={<div aria-busy="true" className="h-[70vh]" />}>{View ? <View mode={app.mode} /> : null}</Suspense>
+        </AppErrorBoundary>
+      </section>
+    </div>
+  );
+}
+
+/** The families as one wing: one is spread open at a time, the others stay folded. */
+function Rail({ tool, place }: { tool?: Tool; place?: string }) {
+  const { lang } = useLang();
+  const s = S[lang];
+  const { favs } = useFavorites();
+  const [open, setOpen] = usePref<CatId | null>("app-rail", null);
+  const current = tool?.cat;
+  const [seen, setSeen] = useState(current);
+  if (current !== seen) {
+    setSeen(current);
+    if (current && !favs.includes(tool!.id)) queueMicrotask(() => setOpen(current));
+  }
+  const pinned = favs.map(toolById).filter((t): t is Tool => !!t);
+  return (
+    <aside className="rail flex min-h-0 flex-col border-r border-line">
+      <div data-tauri-drag-region className="h-[46px] shrink-0" />
+      <div className="px-3">
+        <Link href={`/${lang}`} aria-current={!place ? "page" : undefined} className="rail-home flex h-12 items-center gap-2 px-2">
+          <LiveBird size={30} lit={current} />
+          <span className="text-[22px] leading-none font-bold tracking-[-0.035em]">plumari</span>
+        </Link>
+        <div className="rail-search mt-2"><SearchDialog /></div>
+      </div>
+      <nav aria-label={s.search} className="mt-4 min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+        {pinned.length > 0 && (
+          <div className="mb-3">
+            <p className="px-2 pb-1 text-[12px] font-semibold text-muted">{s.pinned}</p>
+            <ul>{pinned.map((t) => <RailTool key={t.id} t={t} on={t.id === tool?.id} dot />)}</ul>
+          </div>
+        )}
+        {CATEGORIES.map((c) => {
+          const spread = open === c.id;
+          return (
+            <div key={c.id} data-cat={c.id} className="rail-family">
+              <button type="button" aria-expanded={spread} onClick={() => setOpen(spread ? null : c.id)} className="flex h-10 w-full items-center gap-2.5 rounded-sm px-2 text-left text-[14px] font-semibold hover:bg-surface-2">
+                <Emblem cat={c.id} size={24} />
+                <span className="flex-1">{family(c.id, lang)}</span>
+                <ChevronRight size={15} aria-hidden className={cn("text-subtle transition-transform duration-200", spread && "rotate-90")} />
+              </button>
+              {spread && <ul className="rail-tools mb-2 ml-[19px] border-l-2 border-cat/35 pl-2">{toolsInCat(c.id).map((t) => <RailTool key={t.id} t={t} on={t.id === tool?.id} />)}</ul>}
+            </div>
+          );
+        })}
+      </nav>
+      <div className="border-t border-line p-3">
+        <Link href={`/${lang}/settings`} aria-current={place === "settings" ? "page" : undefined} className={cn("flex h-9 items-center gap-2.5 rounded-sm px-2 text-[14px] font-medium", place === "settings" ? "bg-primary-soft text-primary" : "text-muted hover:bg-surface-2 hover:text-ink")}>
+          <Settings2 size={17} aria-hidden />
+          {s.settings}
+        </Link>
+      </div>
+    </aside>
+  );
+}
+
+function RailTool({ t, on, dot }: { t: Tool; on: boolean; dot?: boolean }) {
+  const { lang } = useLang();
+  return (
+    <li data-cat={t.cat}>
+      <Link href={toolHref(lang, t)} aria-current={on ? "page" : undefined} title={`${t.desc[lang]} (${family(t.cat, lang)})`} className={cn("rail-tool flex h-8 items-center gap-2 px-2 text-[13.5px]", on ? "is-on bg-cat-solid font-semibold text-white" : "text-muted hover:text-ink")}>
+        {dot && !on && <span aria-hidden className="rail-dot size-2 shrink-0 bg-cat-solid" />}
+        <span className="truncate">{t.name[lang]}</span>
+      </Link>
+    </li>
+  );
+}
+
+/** Says where a saved file went, with the bird carrying it. */
+function SavedNote() {
+  const { lang } = useLang();
+  const s = S[lang];
+  const [f, setF] = useState<{ name?: string; path?: string; bad?: boolean; n: number } | null>(null);
+  useEffect(() => {
+    const ok = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      if (d.mood === "saved") setF((x) => ({ ...d, n: (x?.n ?? 0) + 1 }));
+    };
+    const no = () => setF((x) => ({ bad: true, n: (x?.n ?? 0) + 1 }));
+    window.addEventListener(BIRD, ok);
+    window.addEventListener("plumari:save-failed", no);
+    return () => {
+      window.removeEventListener(BIRD, ok);
+      window.removeEventListener("plumari:save-failed", no);
+    };
+  }, []);
+  useEffect(() => {
+    if (!f) return;
+    const t = setTimeout(() => setF(null), 6000);
+    return () => clearTimeout(t);
+  }, [f]);
+  return (
+    <div role="status" className="pointer-events-none fixed right-6 bottom-6 z-50">
+      {f && (
+        <div key={f.n} className="saved-note pointer-events-auto flex max-w-[420px] items-center gap-3 border border-line bg-surface py-3 pr-4 pl-3 text-[14px] shadow-lg">
+          <LiveBird size={34} lit={f.bad ? null : "files"} />
+          <span className="min-w-0 break-words">{f.bad ? s.saveFailed : s.saved(f.name ?? "")}</span>
+          {f.path && <button type="button" className="shrink-0 font-semibold text-primary underline-offset-4 hover:underline" onClick={() => reveal(f.path!)}>{s.show}</button>}
+        </div>
+      )}
+    </div>
+  );
+}

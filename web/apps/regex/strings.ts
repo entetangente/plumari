@@ -1,0 +1,26 @@
+export const S = {
+  en: {
+    mode: "Mode", modes: { test: "Matches", replace: "Replace", split: "Split", explain: "Explain", code: "Code" },
+    pattern: "Pattern", flags: "Flags", flag: "Flag", library: "Pattern library",
+    flagNames: { g: "all matches", i: "ignore case", m: "^ $ per line", s: ". matches line breaks", u: "Unicode" },
+    text: "Test text", matches: "Matches", result: "Result", parts: "Parts", at: "Position", match: "Match", empty: "empty", none: "No matches.",
+    count: (n: number) => (n === 1 ? "1 match" : `${n} matches`),
+    replaceWith: "Replace with", find: "Find every match", replaceHint: "$& is the match, $1 the first group, $<name> a named group.",
+    language: "Language", langs: { js: "JavaScript", py: "Python", php: "PHP", java: "Java", cs: "C#" },
+    exportTxt: "Result (.txt)",
+    bad: (m: string) => `The pattern is not valid: ${m.replace(/^Invalid regular expression: /, "")}`,
+    slow: (s: number) => `The pattern took longer than ${s} seconds and was stopped. Nested repeats such as (a+)+ often cause this.`,
+  },
+  de: {
+    mode: "Modus", modes: { test: "Treffer", replace: "Ersetzen", split: "Teilen", explain: "Erklären", code: "Code" },
+    pattern: "Muster", flags: "Optionen", flag: "Option", library: "Musterbibliothek",
+    flagNames: { g: "alle Treffer", i: "Groß und klein egal", m: "^ $ je Zeile", s: ". auch Zeilenumbruch", u: "Unicode" },
+    text: "Testtext", matches: "Treffer", result: "Ergebnis", parts: "Teile", at: "Position", match: "Treffer", empty: "leer", none: "Keine Treffer.",
+    count: (n: number) => `${n} Treffer`,
+    replaceWith: "Ersetzen durch", find: "Alle Treffer finden", replaceHint: "$& ist der Treffer, $1 die erste Gruppe, $<name> eine benannte Gruppe.",
+    language: "Sprache", langs: { js: "JavaScript", py: "Python", php: "PHP", java: "Java", cs: "C#" },
+    exportTxt: "Ergebnis (.txt)",
+    bad: (m: string) => `Das Muster ist ungültig: ${m.replace(/^Invalid regular expression: /, "")}`,
+    slow: (s: number) => `Das Muster brauchte länger als ${s} Sekunden und wurde gestoppt. Verschachtelte Wiederholungen wie (a+)+ sind oft der Grund.`,
+  },
+};

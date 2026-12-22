@@ -1,0 +1,36 @@
+import { useState } from "react";
+import Link from "next/link";
+import { useLang } from "@/components/providers/lang";
+import { Emblem } from "@/components/brand/emblem";
+import { CATEGORIES, toolHref, toolsInCat, type CatId } from "@/lib/catalog";
+import { S, family } from "~/strings";
+
+/** All tools as the bird's wing: six feathers side by side, the one you point at spreads. */
+export function Wing({ onFeather }: { onFeather?: (c: CatId | null) => void }) {
+  const { lang } = useLang();
+  const [open, setOpen] = useState<CatId>("files");
+  const spread = (c: CatId) => {
+    setOpen(c);
+    onFeather?.(c);
+  };
+  return (
+    <section aria-label={S[lang].tools} className="wing" onMouseLeave={() => onFeather?.(null)}>
+      {CATEGORIES.map((c, i) => {
+        const on = open === c.id;
+        return (
+          <div key={c.id} data-cat={c.id} data-open={on || undefined} style={{ zIndex: CATEGORIES.length - i }} className="wing-feather" onMouseEnter={() => spread(c.id)}>
+            <button type="button" aria-expanded={on} onClick={() => spread(c.id)} onFocus={() => spread(c.id)} className="wing-name">
+              <Emblem cat={c.id} size={on ? 30 : 34} variant="line" />
+              <span>{family(c.id, lang)}</span>
+            </button>
+            <ul className="wing-tools" inert={!on}>
+              {toolsInCat(c.id).map((t) => (
+                <li key={t.id}><Link href={toolHref(lang, t)} title={t.desc[lang]} className="wing-tool">{t.name[lang]}</Link></li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </section>
+  );
+}

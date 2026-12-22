@@ -1,0 +1,45 @@
+import { useCallback, useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { listen } from "@tauri-apps/api/event";
+import { LangProvider, useLang } from "@/components/providers/lang";
+import type { Locale } from "@/lib/i18n";
+import { usePref } from "@/platform/prefs";
+import { Catcher, type Target } from "~/catcher";
+import { LANG, startLook, systemLang } from "~/look";
+import { clipboardText, hideQuick, installBridge, native, openInMain } from "~/native";
+import { S } from "~/strings";
+import "~/app.css";
+
+installBridge();
+startLook();
+
+function Quick() {
+  const { lang } = useLang();
+  const s = S[lang];
+  const [seed, setSeed] = useState({ text: "", n: 0 });
+  useEffect(() => {
+    // The clipboard is read only now, when the person has asked for plumari.
+    const show = async () => {
+      const text = await clipboardText();
+      setSeed((x) => ({ text, n: x.n + 1 }));
+    };
+    if (!native) return void show();
+    const off = listen("quick-shown", show);
+    return () => void off.then((f) => f());
+  }, []);
+  const done = useCallback(() => void hideQuick(), []);
+  const open = useCallback((t: Target) => void openInMain({ tool: t.tool, mode: t.mode, text: t.text, mime: t.mime }), []);
+  return (
+    <div className="h-dvh p-6" onMouseDown={(e) => e.target === e.currentTarget && hideQuick()}>
+      <div key={seed.n} className="quick-in">
+        <Catcher quick seed={seed} onOpen={open} onDone={done} />
+        <p className="mt-2 flex justify-center gap-4 text-[12px] font-medium text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.75)]"><span>↑↓ {s.move}</span><span>↩ {s.run}</span><span>esc {s.close}</span></p>
+      </div>
+    </div>
+  );
+}
+function Root() {
+  const [lang] = usePref<Locale>(LANG, systemLang());
+  return <LangProvider lang={lang}><Quick /></LangProvider>;
+}
+createRoot(document.getElementById("root")!).render(<Root />);

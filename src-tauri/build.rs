@@ -1,0 +1,6 @@
+fn main() {
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
+        "save_begin", "save_chunk", "save_end", "save_cancel", "reveal", "hide_quick", "open_in_main", "set_shortcut", "set_labels", "ready",
+    ])))
+    .expect("tauri build failed");
+}

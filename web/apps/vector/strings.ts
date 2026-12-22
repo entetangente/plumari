@@ -1,0 +1,26 @@
+export const S = {
+  en: {
+    mode: "Mode", modes: { optimize: "Clean up", colors: "Colours", code: "As code" },
+    comments: "Remove comments", meta: "Remove editor data and metadata", ws: "Remove whitespace", ids: "Remove unused ids", dims: "Only viewBox (scales freely)", prec: "Decimals",
+    source: "SVG", preview: "Preview", result: "Cleaned SVG", smaller: (p: number) => `${p} % smaller`, bg: "Background", bgs: { checker: "Grid", light: "Light", dark: "Dark" },
+    parseError: "This is not a readable SVG. Check that it starts with <svg and that every tag is closed.",
+    colors: "Colours", uses: (n: number) => (n === 1 ? "used once" : `used ${n} times`), newColor: (c: string) => `New colour for ${c}`, keepOrCurrent: (c: string) => `What happens to ${c}`, keep: "Keep", allCurrent: "All to currentColor", reset: "Reset",
+    noColors: "No fixed colours found. The SVG probably inherits its colour already.",
+    currentNote: "currentColor takes the text colour of wherever the icon sits, so one icon works in light and dark mode.",
+    format: "Format", kinds: { jsx: "React component", datauri: "Data URI", css: "CSS background", base64: "Base64", html: "<img> tag" }, compName: "Name",
+    exportSvg: "SVG (.svg)", exportCode: "Code",
+    safety: "Scripts and event handlers are always removed. The preview is shown as an image, so nothing in the file can run.",
+  },
+  de: {
+    mode: "Modus", modes: { optimize: "Aufräumen", colors: "Farben", code: "Als Code" },
+    comments: "Kommentare entfernen", meta: "Editor-Daten und Metadaten entfernen", ws: "Leerraum entfernen", ids: "Unbenutzte IDs entfernen", dims: "Nur viewBox (frei skalierbar)", prec: "Nachkommastellen",
+    source: "SVG", preview: "Vorschau", result: "Aufgeräumtes SVG", smaller: (p: number) => `${p} % kleiner`, bg: "Hintergrund", bgs: { checker: "Raster", light: "Hell", dark: "Dunkel" },
+    parseError: "Das ist kein lesbares SVG. Prüfe, ob es mit <svg beginnt und jedes Tag geschlossen ist.",
+    colors: "Farben", uses: (n: number) => (n === 1 ? "einmal benutzt" : `${n}-mal benutzt`), newColor: (c: string) => `Neue Farbe für ${c}`, keepOrCurrent: (c: string) => `Was mit ${c} passiert`, keep: "Behalten", allCurrent: "Alle zu currentColor", reset: "Zurücksetzen",
+    noColors: "Keine festen Farben gefunden. Das SVG erbt seine Farbe vermutlich schon.",
+    currentNote: "currentColor übernimmt die Textfarbe der Umgebung. So passt ein Icon im hellen und im dunklen Modus.",
+    format: "Format", kinds: { jsx: "React-Komponente", datauri: "Data-URI", css: "CSS-Hintergrund", base64: "Base64", html: "<img>-Tag" }, compName: "Name",
+    exportSvg: "SVG (.svg)", exportCode: "Code",
+    safety: "Skripte und Event-Handler werden immer entfernt. Die Vorschau ist ein Bild, nichts in der Datei kann ausgeführt werden.",
+  },
+};

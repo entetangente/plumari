@@ -1,0 +1,125 @@
+@import "../web/app/globals.css";
+@import "@fontsource-variable/geist/wght.css";
+@import "@fontsource-variable/jetbrains-mono/wght.css";
+@source "../web";
+@source "../src";
+
+:root {
+  --font-geist: "Geist Variable";
+  --font-jetbrains: "JetBrains Mono Variable";
+}
+html, body { height: 100%; }
+[data-window="main"] body { overflow: hidden; }
+body { cursor: default; -webkit-user-select: none; user-select: none; }
+input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user-select: text; user-select: text; }
+.tool-work button, .tool-work label { -webkit-user-select: none; user-select: none; }
+
+* { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--ink) 24%, transparent) transparent; }
+
+/* ---------- The rail: folded wing ---------- */
+.rail { background: var(--surface); }
+.rail-search button { max-width: none; height: 36px; }
+.rail-tool { border-radius: 9px 0 9px 9px; }
+.rail-tool:not(.is-on):hover { background: var(--cat-tint); }
+.rail-dot { border-radius: 3px 0 3px 3px; }
+[data-theme="dark"] .rail-tool.is-on { color: #fff; }
+.rail-tools > li { animation: rail-spread 0.28s var(--ease-out) both; }
+.rail-tools > li:nth-child(2) { animation-delay: 0.02s; }
+.rail-tools > li:nth-child(3) { animation-delay: 0.04s; }
+.rail-tools > li:nth-child(n + 4) { animation-delay: 0.06s; }
+@keyframes rail-spread { from { opacity: 0; transform: translateX(-8px); } }
+
+/* ---------- The nest: the bird's own outline, pointed at the top right ---------- */
+.nest-head { padding: 0 168px 22px 0; }
+.nest-ask { display: block; margin-bottom: 10px; font-size: clamp(40px, 5.4vw, 60px); line-height: 1; font-weight: 700; letter-spacing: -0.055em; }
+/* The bird sits on the rim of the field. */
+.nest-bird { position: absolute; z-index: 1; right: 44px; bottom: calc(100% - 3px); }
+.nest-bird svg { width: clamp(104px, 11vw, 128px); height: auto; }
+.nest-zone:not(.is-quick) .nest-head { min-height: 134px; }
+/* The website's shimmer: a rim in the six feather colours, turning. Faster once something is recognised. */
+.nest { border-radius: 36px 0 36px 36px; box-shadow: 0 26px 60px -30px color-mix(in oklab, var(--cat-solid, var(--bird)) 70%, transparent), var(--shadow-md); }
+.nest.shimmer-rim:focus-within { animation-duration: 7s; }
+.nest-zone:is(.is-lit, .is-over) .nest.shimmer-rim { animation-duration: 2.6s; }
+.nest-zone.is-over .nest { box-shadow: 0 0 0 5px color-mix(in oklab, var(--primary) 20%, transparent); }
+.is-quick .nest { border-radius: 26px 0 26px 26px; box-shadow: 0 2px 6px rgb(11 9 24 / 0.2), 0 18px 34px -8px rgb(11 9 24 / 0.45); }
+/* Nothing turns or drifts while another program is in front. */
+[data-away] :is(.shimmer-rim, .bg-glow), [data-away] .bg-glow::before, [data-away] .bg-glow::after, [data-away] .live-blink { animation-play-state: paused; }
+.nest-glow { inset: 0 0 auto 0; height: 620px; }
+.nest textarea:focus-visible { outline: none; }
+.nest-row { border-radius: 14px 0 14px 14px; animation: nest-row 0.26s var(--ease-out) both; animation-delay: calc(var(--i) * 28ms); }
+.nest-row .emblem, .nest-row svg:first-child { transition: transform 0.3s var(--ease-spring); }
+.nest-row.is-on > svg:first-child { transform: rotate(-8deg) scale(1.08); }
+@keyframes nest-row { from { opacity: 0; transform: translateY(-6px); } }
+
+/* ---------- The wing: every tool in six feathers ---------- */
+.wing { display: flex; height: 264px; }
+.wing-feather {
+  position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; color: #fff;
+  background: linear-gradient(200deg, color-mix(in oklab, var(--cat-solid) 86%, white), var(--cat-solid) 42%, color-mix(in oklab, var(--cat-solid) 86%, black));
+  border-radius: 34px 0 34px 34px;
+  transition: flex-grow 0.5s var(--ease-out);
+}
+/* Each feather tucks under the one before. */
+.wing-feather + .wing-feather { margin-left: -26px; border-bottom-left-radius: 0; border-top-left-radius: 0; }
+.wing-feather { box-shadow: 10px 0 22px -12px rgb(11 9 24 / 0.55); }
+.wing-feather[data-open] { flex-grow: 4.1; }
+.wing-feather::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 45%; pointer-events: none; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.22), transparent); transform: translateX(-140%) skewX(-20deg); }
+.wing-feather[data-open]::after { animation: sheen-pass 0.95s var(--ease-out); }
+.wing-name { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: 18px 12px 18px 40px; text-align: left; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+.wing-feather:first-child .wing-name { padding-left: 20px; }
+.wing-name svg { --cat: #fff; }
+.wing-name svg g { stroke: #fff; }
+.wing-feather[data-open] .wing-name { inset: 0 0 auto 0; flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; padding-block: 16px 8px; }
+.wing-tools { position: absolute; inset: 62px 14px 14px 36px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 30px; column-gap: 6px; opacity: 0; transition: opacity 0.12s; }
+.wing-feather:first-child .wing-tools { left: 12px; }
+.wing-feather[data-open] .wing-tools { opacity: 1; transition: opacity 0.3s 0.18s; }
+.wing-tool { display: block; overflow: hidden; padding: 4px 8px; border-radius: 9px 0 9px 9px; font-size: 13.5px; line-height: 22px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.wing-tool:hover { background: rgb(255 255 255 / 0.2); }
+@media (max-width: 1060px) {
+  .wing-feather:not([data-open]) .wing-name { padding: 16px 4px 18px 26px; align-items: center; }
+  .wing-feather:not([data-open]):first-child .wing-name { padding-left: 4px; }
+  .wing-feather:not([data-open]) .wing-name span { writing-mode: vertical-rl; rotate: 180deg; }
+  .wing-feather:not([data-open]) .wing-name svg { width: 28px; height: 28px; }
+  .wing-feather[data-open] { flex-grow: 5; }
+}
+.wing :focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+
+/* Sections taken over from the website, in the shape of the app. */
+.nest-more > section { max-width: 940px; margin-bottom: 0; padding-inline: 32px; }
+.nest-more h2 { font-size: 24px; letter-spacing: -0.035em; }
+.nest-more h2 + p { font-size: 14px; }
+.nest-more ul { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.nest-more > section > ul > li:not([data-cat]) { position: relative; overflow: hidden; border-radius: 26px 0 26px 26px; background: color-mix(in oklab, var(--surface) 82%, transparent); transition: transform 0.35s var(--ease-out), box-shadow 0.35s; }
+.nest-more > section > ul > li:not([data-cat]):hover { transform: translateY(-3px); box-shadow: 0 18px 40px -22px color-mix(in oklab, var(--s-files) 70%, transparent); }
+.nest-more > section > ul > li:not([data-cat])::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 45%; pointer-events: none; background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--primary) 16%, transparent), transparent); transform: translateX(-140%) skewX(-20deg); }
+.nest-more > section > ul > li:not([data-cat]):hover::after { animation: sheen-pass 0.9s var(--ease-out); }
+
+/* ---------- Tool page ---------- */
+.tool-page { background: radial-gradient(70% 260px at 100% 0, color-mix(in oklab, var(--cat-solid) 26%, transparent), transparent 75%), radial-gradient(50% 200px at 0 0, color-mix(in oklab, var(--cat-solid) 9%, transparent), transparent 75%); }
+[data-focus="on"] .rail { display: none; }
+[data-focus="on"] .app-shell { grid-template-columns: minmax(0, 1fr); }
+[data-focus="on"] .tool-work { padding-top: 40px; }
+
+.saved-note { border-radius: 18px 0 18px 18px; animation: saved-in 0.45s var(--ease-spring) both; }
+@keyframes saved-in { from { opacity: 0; transform: translateY(24px) scale(0.94); } }
+
+/* ---------- The bird, alive ---------- */
+.live-eye { transition: transform 0.18s ease-out; }
+.live-blink { transform-box: fill-box; transform-origin: center; animation: bird-blink 6.5s ease-in-out 2.5s infinite; transition: r 0.2s var(--ease-spring); }
+.live-bird { transform-origin: 80% 90%; }
+.live-bird.is-hop { animation: live-hop 0.5s var(--ease-out); }
+.live-feather { transform-box: view-box; transform-origin: 0 100px; }
+.is-flutter .live-feather { animation: live-flutter 0.62s ease-in-out both; animation-delay: calc(var(--i) * 34ms); }
+@keyframes live-hop { 0% { transform: none; } 30% { transform: translateY(-9%) rotate(-5deg); } 62% { transform: translateY(0) scale(1.04, 0.96); } 100% { transform: none; } }
+@keyframes live-flutter { 0%, 100% { transform: none; } 28% { transform: scale(0.72); } 58% { transform: scale(1.1); } 80% { transform: scale(0.96); } }
+[data-motion="less"] :is(.live-blink, .live-bird, .live-feather) { animation: none !important; }
+
+/* ---------- Quick window ---------- */
+[data-window="quick"] body { background: transparent; overflow: hidden; }
+.quick-in { animation: quick-in 0.2s var(--ease-out); }
+@keyframes quick-in { from { opacity: 0; transform: translateY(-8px) scale(0.985); } }
+
+/* ---------- Start: the bird on the way is drawn by intro.tsx, the one in the nest waits ---------- */
+[data-intro] .nest-bird { visibility: hidden; }
+[data-intro] :is(.nest, .wing, .nest-more) { transform: translateY(18px); }
+:is(.nest, .wing, .nest-more) { transition: transform 0.6s var(--ease-out); }

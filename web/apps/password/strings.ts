@@ -1,0 +1,36 @@
+const unitsEn = { billion: (n: number) => `${n} billion years`, million: (n: number) => `${n} million years`, millennia: (n: number) => `${n} thousand years`, years: (n: number) => `${n} ${n === 1 ? "year" : "years"}`, days: (n: number) => `${n} ${n === 1 ? "day" : "days"}`, hours: (n: number) => `${n} ${n === 1 ? "hour" : "hours"}`, minutes: (n: number) => `${n} ${n === 1 ? "minute" : "minutes"}`, seconds: (n: number) => `${n} ${n === 1 ? "second" : "seconds"}` };
+const unitsDe = { billion: (n: number) => `${n} Milliarden Jahre`, million: (n: number) => `${n} Millionen Jahre`, millennia: (n: number) => `${n}.000 Jahre`, years: (n: number) => `${n} ${n === 1 ? "Jahr" : "Jahre"}`, days: (n: number) => `${n} ${n === 1 ? "Tag" : "Tage"}`, hours: (n: number) => `${n} ${n === 1 ? "Stunde" : "Stunden"}`, minutes: (n: number) => `${n} ${n === 1 ? "Minute" : "Minuten"}`, seconds: (n: number) => `${n} ${n === 1 ? "Sekunde" : "Sekunden"}` };
+export const S = {
+  en: {
+    mode: "Mode", modes: { chars: "Password", phrase: "Passphrase", pin: "PIN", check: "Check" },
+    length: "Length", upper: "A–Z", lower: "a–z", digits: "0–9", symbols: "!@#…", ambig: "No look-alikes (l 1 O 0)", exclude: "Leave out",
+    words: "Words", sep: "Between", seps: { "-": "Hyphen", " ": "Space", ".": "Dot", _: "Underscore", "": "Nothing" }, wordLang: "Word list", caps: "Capitalise", number: "Add a number",
+    digitsN: "Digits", count: "How many", result: "Your password", results: (n: number) => `${n} passwords`, again: "New", exportTxt: "List (.txt)",
+    scores: ["Very weak", "Weak", "Fair", "Strong", "Very strong"], bits: (n: number) => `about ${n} bits`,
+    crack: (d: string) => `A fast offline attack would need ${d} on average.`, instantly: "less than a second", forever: "far longer than the universe has existed",
+    u: unitsEn,
+    probe: "Password to check", show: "Show", hide: "Hide", verdict: "Assessment",
+    probeNote: "Checked only in this tab. It is not saved, not sent and not kept in versions or links.",
+    probeEmpty: "Type a password to see how hard it is to guess.",
+    findings: { common: "It is on the lists of the most used passwords, or contains one.", word: "It is built from dictionary words. Several random words are fine, one word plus digits is not.", sequence: "It contains a keyboard or alphabet sequence such as qwer or 1234.", repeat: "It repeats characters or a block.", date: "It contains a year or a date, which attackers try early.", short: "It is shorter than 10 characters.", oneClass: "It uses only one kind of character.", leet: "It swaps letters for look-alike digits (P@ssw0rd). Attackers try that first." },
+    tip: "Better: a passphrase of 5 random words, or a password manager with a generated password.",
+    pinNote: "Rows like 1234, repeats like 0000 and years like 1990 are never offered.",
+    privacy: "Everything is made with your device's secure random generator. Only the settings are remembered, never the passwords.",
+  },
+  de: {
+    mode: "Modus", modes: { chars: "Passwort", phrase: "Passphrase", pin: "PIN", check: "Prüfen" },
+    length: "Länge", upper: "A–Z", lower: "a–z", digits: "0–9", symbols: "!@#…", ambig: "Keine Verwechsler (l 1 O 0)", exclude: "Weglassen",
+    words: "Wörter", sep: "Dazwischen", seps: { "-": "Bindestrich", " ": "Leerzeichen", ".": "Punkt", _: "Unterstrich", "": "Nichts" }, wordLang: "Wortliste", caps: "Groß anfangen", number: "Eine Zahl dazu",
+    digitsN: "Stellen", count: "Anzahl", result: "Dein Passwort", results: (n: number) => `${n} Passwörter`, again: "Neu", exportTxt: "Liste (.txt)",
+    scores: ["Sehr schwach", "Schwach", "Mittel", "Stark", "Sehr stark"], bits: (n: number) => `etwa ${n} Bit`,
+    crack: (d: string) => `Ein schneller Offline-Angriff bräuchte im Schnitt ${d}.`, instantly: "weniger als eine Sekunde", forever: "weit länger, als es das Universum gibt",
+    u: unitsDe,
+    probe: "Zu prüfendes Passwort", show: "Anzeigen", hide: "Verbergen", verdict: "Einschätzung",
+    probeNote: "Wird nur in diesem Tab geprüft. Es wird nicht gespeichert, nicht gesendet und landet weder in Ständen noch in Links.",
+    probeEmpty: "Tippe ein Passwort ein, um zu sehen, wie schwer es zu erraten ist.",
+    findings: { common: "Es steht auf den Listen der meistbenutzten Passwörter oder enthält eins.", word: "Es besteht aus Wörterbuchwörtern. Mehrere zufällige Wörter sind gut, ein Wort mit Zahlen nicht.", sequence: "Es enthält eine Tastatur- oder Alphabetfolge wie qwer oder 1234.", repeat: "Es wiederholt Zeichen oder einen Block.", date: "Es enthält ein Jahr oder Datum. Das probieren Angreifer früh.", short: "Es ist kürzer als 10 Zeichen.", oneClass: "Es nutzt nur eine Art von Zeichen.", leet: "Es ersetzt Buchstaben durch ähnliche Zeichen (P@ssw0rd). Das probieren Angreifer zuerst." },
+    tip: "Besser: eine Passphrase aus 5 zufälligen Wörtern oder ein Passwortmanager mit erzeugtem Passwort.",
+    pinNote: "Folgen wie 1234, Wiederholungen wie 0000 und Jahreszahlen wie 1990 werden nie vorgeschlagen.",
+    privacy: "Alles entsteht mit dem sicheren Zufallsgenerator deines Geräts. Gemerkt werden nur die Einstellungen, nie die Passwörter.",
+  },
+};

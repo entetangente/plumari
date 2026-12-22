@@ -1,0 +1,262 @@
+import { appForTool, toolById, toolHref, type CatId } from "@/lib/catalog";
+import type { Locale } from "@/lib/i18n";
+import { parseQuantity } from "@/apps/units/parse";
+
+/**
+ * Content recognition: one registry of content types. Each type knows how to spot itself in a text
+ * or a file and which apps can take it next. Smart Paste, dropping files anywhere, the search,
+ * and the "next step" bar under results all read from here. Everything runs locally.
+ */
+type L = { en: string; de: string };
+export type Action = { tool: string; mode?: string; label: L };
+export type ContentType = {
+  id: string;
+  cat: CatId;
+  /** "That looks like …" */
+  name: L;
+  /** for several files at once */
+  many?: L;
+  mime: string;
+  actions: Action[];
+};
+export type Input = { text?: string; file?: { name: string; type: string; size?: number } };
+export type Match = { type: ContentType; text?: string; meta?: string };
+
+/** Window event that shows the recognition card for a text, e.g. from the search or sample buttons. */
+export const CATCH_EVENT = "plumari:catch";
+
+const a = (tool: string, mode: string | undefined, en: string, de: string): Action => ({ tool, mode, label: { en, de } });
+
+export const TYPES: Record<string, ContentType> = {
+  json: {
+    id: "json", cat: "dev", name: { en: "JSON", de: "JSON" }, many: { en: "JSON files", de: "JSON-Dateien" }, mime: "application/json",
+    actions: [a("json-formatter", "format", "Format and check", "Formatieren und prüfen"), a("csv-json", "edit", "Open as table", "Als Tabelle öffnen"), a("json-formatter", "types", "Generate types", "Typen erzeugen"), a("json-formatter", "query", "Query", "Abfragen")],
+  },
+  table: {
+    id: "table", cat: "files", name: { en: "a table", de: "eine Tabelle" }, many: { en: "tables", de: "Tabellen" }, mime: "text/csv",
+    actions: [a("csv-json", "edit", "Edit table", "Tabelle bearbeiten"), a("csv-json", "stats", "Analyse", "Auswerten"), a("csv-json", "convert", "Convert to JSON, SQL, Markdown", "In JSON, SQL, Markdown umwandeln"), a("json-formatter", "format", "Work on it as JSON", "Als JSON bearbeiten"), a("qr-code", "batch", "One QR code per row", "QR-Code pro Zeile"), a("note-calculator", "note", "Add up as a note", "Als Zettel zusammenrechnen")],
+  },
+  jwt: {
+    id: "jwt", cat: "dev", name: { en: "a JWT token", de: "ein JWT-Token" }, mime: "text/plain",
+    actions: [a("jwt-decoder", "decode", "Read and check token", "Token lesen und prüfen")],
+  },
+  color: {
+    id: "color", cat: "design", name: { en: "a colour", de: "eine Farbe" }, mime: "text/plain",
+    actions: [a("color-converter", "convert", "Convert colour", "Farbe umrechnen"), a("color-converter", "palette", "Build a palette", "Palette bauen"), a("contrast-checker", "contrast", "Check contrast", "Kontrast prüfen")],
+  },
+  url: {
+    id: "url", cat: "everyday", name: { en: "a link", de: "ein Link" }, mime: "text/uri-list",
+    actions: [a("qr-code", "create", "Make a QR code", "QR-Code erstellen"), a("url-encode", "url", "Encode or decode", "Kodieren oder dekodieren")],
+  },
+  base64: {
+    id: "base64", cat: "dev", name: { en: "Base64", de: "Base64" }, mime: "text/plain",
+    actions: [a("base64", "unwrap", "Unpack every layer", "Alle Schichten entpacken")],
+  },
+  uuid: {
+    id: "uuid", cat: "dev", name: { en: "an ID", de: "eine ID" }, mime: "text/plain",
+    actions: [a("uuid", "inspect", "Read version and time", "Version und Zeit auslesen"), a("uuid", "make", "Make more", "Weitere erzeugen")],
+  },
+  calc: {
+    id: "calc", cat: "calc", name: { en: "a calculation", de: "eine Rechnung" }, mime: "text/plain",
+    actions: [a("note-calculator", "note", "Work it out", "Ausrechnen"), a("word-counter", "count", "Keep as text", "Als Text öffnen")],
+  },
+  date: {
+    id: "date", cat: "calc", name: { en: "a date", de: "ein Datum" }, mime: "text/plain",
+    actions: [a("date-diff", "diff", "Count the days", "Tage zählen"), a("timezone", "stamp", "Read as a timestamp", "Als Zeitstempel lesen")],
+  },
+  quantity: {
+    id: "quantity", cat: "calc", name: { en: "a measurement", de: "ein Maß mit Einheit" }, mime: "text/plain",
+    actions: [a("unit-converter", "convert", "Convert", "Umrechnen")],
+  },
+  regex: {
+    id: "regex", cat: "dev", name: { en: "a regular expression", de: "ein regulärer Ausdruck" }, mime: "text/plain",
+    actions: [a("regex-tester", "test", "Test the pattern", "Muster testen"), a("regex-tester", "explain", "Explain it", "Erklären lassen"), a("regex-tester", "code", "Use it in code", "Im Code verwenden")],
+  },
+  timestamp: {
+    id: "timestamp", cat: "calc", name: { en: "a Unix timestamp", de: "ein Unix-Zeitstempel" }, mime: "text/plain",
+    actions: [a("date-diff", "diff", "Work with dates", "Mit Datum rechnen"), a("timezone", "stamp", "Read the timestamp", "Zeitstempel lesen")],
+  },
+  svg: {
+    id: "svg", cat: "design", name: { en: "SVG", de: "SVG" }, many: { en: "SVG files", de: "SVG-Dateien" }, mime: "image/svg+xml",
+    actions: [a("svg-optimizer", "optimize", "Optimise SVG", "SVG optimieren"), a("svg-optimizer", "code", "Use as code", "Als Code verwenden"), a("image-convert", "convert", "Convert to PNG or WebP", "In PNG oder WebP umwandeln"), a("favicon-generator", "web", "Make a favicon", "Favicon erstellen")],
+  },
+  einvoice: {
+    id: "einvoice", cat: "files", name: { en: "an e-invoice", de: "eine E-Rechnung" }, many: { en: "e-invoices", de: "E-Rechnungen" }, mime: "application/xml",
+    actions: [a("e-invoice", undefined, "Read and check invoice", "Rechnung lesen und prüfen")],
+  },
+  xml: {
+    id: "xml", cat: "files", name: { en: "an XML file", de: "eine XML-Datei" }, many: { en: "XML files", de: "XML-Dateien" }, mime: "application/xml",
+    actions: [a("e-invoice", undefined, "Read as e-invoice", "Als E-Rechnung lesen")],
+  },
+  css: {
+    id: "css", cat: "dev", name: { en: "CSS", de: "CSS" }, many: { en: "CSS files", de: "CSS-Dateien" }, mime: "text/css",
+    // No mode: the app looks at the code and opens the editor that fits.
+    actions: [a("css-gradient", undefined, "Open in the CSS editor", "Im CSS-Editor öffnen"), a("css-formatter", "format", "Format or minify", "Formatieren oder verkleinern")],
+  },
+  markdown: {
+    id: "markdown", cat: "text", name: { en: "Markdown", de: "Markdown" }, many: { en: "Markdown files", de: "Markdown-Dateien" }, mime: "text/markdown",
+    actions: [a("word-counter", "count", "Write and preview", "Schreiben und Vorschau"), a("case-converter", "case", "Clean up, sort, change case", "Aufräumen, sortieren, Schreibweise")],
+  },
+  text: {
+    id: "text", cat: "text", name: { en: "a text", de: "ein Text" }, many: { en: "text files", de: "Textdateien" }, mime: "text/plain",
+    actions: [a("word-counter", "count", "Count and check", "Zählen und prüfen"), a("anonymize-text", "hide", "Hide personal details", "Anonymisieren"), a("case-converter", "case", "Clean up, sort, change case", "Aufräumen, sortieren, Schreibweise"), a("diff-checker", "diff", "Compare", "Vergleichen"), a("regex-tester", "test", "Search with a pattern", "Mit Muster durchsuchen")],
+  },
+  finance: {
+    id: "finance", cat: "calc", name: { en: "a loan or savings plan", de: "ein Kredit oder Sparplan" }, mime: "text/plain",
+    // No mode: the app reads from the text whether it is a loan or a savings plan.
+    actions: [a("loan-calculator", undefined, "Calculate it", "Durchrechnen"), a("anonymize-text", "hide", "Hide personal details", "Anonymisieren")],
+  },
+  names: {
+    id: "names", cat: "everyday", name: { en: "a list", de: "eine Liste" }, mime: "text/plain",
+    actions: [a("draw-winners", "draw", "Draw winners", "Auslosen"), a("random-teams", "teams", "Make teams", "Teams bilden"), a("word-counter", "count", "Count and check", "Zählen und prüfen"), a("diff-checker", "lists", "Compare with another list", "Mit anderer Liste vergleichen")],
+  },
+  image: {
+    id: "image", cat: "files", name: { en: "an image", de: "ein Bild" }, many: { en: "images", de: "Bilder" }, mime: "image/*",
+    actions: [a("image-compress", "compress", "Make smaller", "Verkleinern"), a("image-convert", "convert", "Convert format", "Format ändern"), a("pdf-merge", "merge", "Put into a PDF", "Zu einem PDF zusammenfassen"), a("color-converter", "image", "Take its colours", "Farben übernehmen"), a("favicon-generator", "web", "Make a favicon", "Favicon erstellen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+  },
+  pdf: {
+    id: "pdf", cat: "files", name: { en: "a PDF", de: "ein PDF" }, many: { en: "PDFs", de: "PDFs" }, mime: "application/pdf",
+    actions: [a("pdf-merge", "merge", "Merge", "Zusammenfügen"), a("pdf-merge", "organize", "Arrange pages", "Seiten ordnen"), a("pdf-merge", "split", "Split", "Aufteilen"), a("e-invoice", undefined, "Read as e-invoice", "Als E-Rechnung lesen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+  },
+  video: {
+    id: "video", cat: "files", name: { en: "a video", de: "ein Video" }, many: { en: "videos", de: "Videos" }, mime: "video/*",
+    actions: [a("video-cut", "cut", "Cut", "Schneiden"), a("video-convert", "convert", "Convert or shrink", "Umwandeln oder verkleinern"), a("extract-audio", "audio", "Extract sound", "Ton herausziehen"), a("video-to-gif", "gif", "Make a GIF", "GIF erstellen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+  },
+  audio: {
+    id: "audio", cat: "files", name: { en: "a sound file", de: "eine Tondatei" }, many: { en: "sound files", de: "Tondateien" }, mime: "audio/*",
+    actions: [a("extract-audio", "audio", "Convert", "Umwandeln"), a("video-cut", "cut", "Cut", "Schneiden"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+  },
+  archive: {
+    id: "archive", cat: "files", name: { en: "an archive", de: "ein Archiv" }, many: { en: "archives", de: "Archive" }, mime: "application/zip",
+    actions: [a("unzip", "open", "Look inside", "Öffnen und ansehen")],
+  },
+  sheet: {
+    id: "sheet", cat: "files", name: { en: "an Excel sheet", de: "eine Excel-Tabelle" }, many: { en: "Excel sheets", de: "Excel-Tabellen" }, mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    actions: [a("csv-json", "edit", "Edit table", "Tabelle bearbeiten"), a("csv-json", "stats", "Analyse", "Auswerten"), a("csv-json", "convert", "Convert", "Umwandeln")],
+  },
+};
+
+const COLOR = /^(#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\([^)]+\)|hsla?\([^)]+\)|oklch\([^)]+\)|oklab\([^)]+\))$/i;
+
+/** Is this a table? Same number of cells on the first lines for one of the usual delimiters. */
+function looksTabular(t: string) {
+  const lines = t.split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) return false;
+  if (/^\|.*\|$/.test(lines[0].trim()) && /^\|[\s:|-]+\|?$/.test(lines[1]?.trim() ?? "")) return true;
+  return ["\t", ";", ",", "|"].some((d) => {
+    const n = lines[0].split(d).length;
+    return n >= 2 && lines.slice(0, 8).every((l) => l.split(d).length === n);
+  });
+}
+
+/** Notes with amounts or sums on most lines: "2 x 3,50 €", "Rent: $1,240", "17:15 - 8:30". */
+function looksLikeSums(t: string) {
+  if (t.length > 20000 || /[;\t|{}<>]|\p{L},\S/u.test(t)) return false;
+  const lines = t.split(/\r?\n/).filter((l) => l.trim());
+  const amount = /[€$£]\s?\d|\d\s?(?:€|\$|£|EUR|USD|CHF)(?!\p{L})/u;
+  const sum = /(?:\d|\))\s*(?:%|[€$£]|\p{L}{1,3})?\s*(?:[+*/×÷^]|\s[-−–x:]\s)\s*[($€£]?\s*\d/u;
+  // Dates, phone numbers and paths have slashes and dashes too, so whole prose lines do not count.
+  const hits = lines.filter((l) => l.length < 90 && !/\w\/\w*\/|^\+\d/.test(l) && (sum.test(l) || (amount.test(l) && lines.length > 1))).length;
+  return hits > 0 && hits / lines.length >= 0.6;
+}
+
+/** A short offer: a word for loan or saving, a sum of money and a rate. */
+function looksLikeFinance(t: string) {
+  return t.length < 1500 && /\b(kredit|darlehen|tilgung|baufinanzierung|sparplan|sparrate|anlegen|loan|mortgage|savings? plan|invest)/i.test(t) && /\d\s?(?:€|EUR|Euro|\$|£|CHF)|[€$£]\s?\d/i.test(t) && /\d\s?(?:%|Prozent|percent)/i.test(t);
+}
+
+/** A single declaration, a gradient or whole rules. */
+function looksLikeCss(t: string) {
+  if (/^(?:(?:repeating-)?(?:linear|radial|conic)-gradient|cubic-bezier)\(.*\);?$/i.test(t)) return true;
+  if (/^(?:background(?:-image)?|box-shadow|border-radius|transition(?:-timing-function)?)\s*:\s*[^\n]+;?$/i.test(t)) return true;
+  return /^(?:\/\*[\s\S]*?\*\/\s*)?(?:[.#:*@a-z][^{}<>;]*)\{\s*(?:\/\*[\s\S]*?\*\/\s*)?(?:--)?[\w-]+\s*:[^{}]+;?\s*\}/i.test(t) && !/^(?:const|let|var|function|class|interface|type|export|import|if|for)\b/.test(t);
+}
+
+/** One short entry per line, as in a list of names or things. */
+function looksLikeList(t: string) {
+  const lines = t.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const entry = /^(?:[-*•]\s+|\d{1,3}[.)]\s+)?\p{Lu}[^.!?:;{}<>=#]{0,38}$/u;
+  return lines.length >= 3 && lines.filter((l) => entry.test(l) && l.split(/\s+/).length <= 5).length / lines.length >= 0.9;
+}
+
+function fromText(raw: string): Match | null {
+  const t = raw.trim();
+  if (!t) return null;
+  const m = (id: string, meta?: string): Match => ({ type: TYPES[id], text: id === "url" ? t : raw, meta });
+  if (/^[[{]/.test(t)) {
+    try {
+      const v = JSON.parse(t);
+      const rows = Array.isArray(v) ? v.length : undefined;
+      return m("json", rows != null ? `${rows}` : undefined);
+    } catch {}
+  }
+  if (/^<svg[\s>]/i.test(t) || (/^<\?xml/.test(t) && /<svg[\s>]/i.test(t))) return m("svg");
+  if (/^(\uFEFF)?<(\?xml|[\w:]*(Invoice|CreditNote|CrossIndustryDocument)\b)/.test(t) && /CrossIndustry(Invoice|Document)\b|oasis:names:specification:ubl:schema:xsd:(Invoice|CreditNote)/.test(t)) return m("einvoice");
+  if (/^eyJ[\w-]+\.eyJ[\w-]*\.[\w-]*$/.test(t)) return m("jwt");
+  if (COLOR.test(t)) return m("color");
+  if (looksLikeCss(t)) return m("css");
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t)) return m("uuid", "UUID");
+  // ULID (Crockford Base32, first char at most 7) and MongoDB ObjectId; both carry a time.
+  if (/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(t) && /\d/.test(t) && /[A-Z]/.test(t)) return m("uuid", "ULID");
+  if (/^[0-9a-f]{24}$/.test(t) && /^6/.test(t)) return m("uuid", "ObjectId");
+  if (/^1[5-9]\d{8}(\d{3})?$/.test(t)) return m("timestamp");
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/.test(t)) return m("timestamp");
+  if (/^\d{4}-\d{2}-\d{2}$|^\d{1,2}\.\d{1,2}\.\d{4}$/.test(t)) return m("date");
+  if (/^\/.+\/[dgimsuvy]*$/.test(t) && !/\s/.test(t.slice(1, 3)) && /\\[dwsbDWSB.]|[[(^$+*?|]/.test(t.slice(1, t.lastIndexOf("/")))) return m("regex");
+  if (parseQuantity(t)) return m("quantity");
+  if (/^(https?:\/\/|www\.)\S+$/i.test(t)) return m("url");
+  if (looksLikeFinance(t)) return m("finance");
+  if (looksLikeSums(t)) return m("calc");
+  if (looksTabular(t)) return m("table");
+  if (t.length >= 16 && t.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(t) && /[0-9+/=]/.test(t)) {
+    try {
+      const dec = atob(t);
+      if (/^[\x09\x0a\x0d\x20-\x7e\xa0-\xff]*$/.test(dec)) return m("base64");
+    } catch {}
+  }
+  if (looksLikeList(t)) return m("names");
+  const words = (t.match(/\S+/g) || []).length;
+  if (/^#{1,6}\s|\n#{1,6}\s|\*\*[^*]+\*\*|\n[-*]\s/.test(t) && words >= 4) return m("markdown");
+  if (words >= 12) return m("text");
+  return null;
+}
+
+function fromFile(f: { name: string; type: string }): Match | null {
+  const n = f.name.toLowerCase();
+  const ty = f.type;
+  const m = (id: string): Match => ({ type: TYPES[id], meta: f.name });
+  if (ty === "application/pdf" || n.endsWith(".pdf")) return m("pdf");
+  if (ty === "image/svg+xml" || n.endsWith(".svg")) return m("svg");
+  if (/xml/.test(ty) && !/officedocument|opendocument/.test(ty) || n.endsWith(".xml")) return m("xml");
+  if (ty.startsWith("image/") || /\.(png|jpe?g|webp|avif|gif|bmp)$/.test(n)) return m("image");
+  if (/spreadsheetml|ms-excel/.test(ty) || n.endsWith(".xlsx")) return m("sheet");
+  if (ty === "text/css" || n.endsWith(".css")) return m("css");
+  if (/csv|tab-separated/.test(ty) || /\.(csv|tsv)$/.test(n)) return m("table");
+  if (/json/.test(ty) || n.endsWith(".json")) return m("json");
+  if (/markdown/.test(ty) || /\.(md|markdown)$/.test(n)) return m("markdown");
+  if (ty.startsWith("video/") && !/\.tsx?$/.test(n) || /\.(mp4|m4v|mov|webm|mkv)$/.test(n)) return m("video");
+  if (ty.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|opus|flac|aac)$/.test(n)) return m("audio");
+  if (/^application\/(x-)?(zip|zip-compressed|gzip|tar)$/.test(ty) || /\.(zip|tar|t?gz)$/.test(n)) return m("archive");
+  if (ty.startsWith("text/") || n.endsWith(".txt")) return m("text");
+  return null;
+}
+
+export function detect(input: Input): Match | null {
+  if (input.file) return fromFile(input.file);
+  return input.text != null ? fromText(input.text) : null;
+}
+
+/** Where an action leads and whether the target app can take the content along. */
+export function resolve(action: Action, lang: Locale) {
+  const tool = toolById(action.tool);
+  if (!tool) return null;
+  const app = appForTool(action.tool)?.app;
+  return { href: toolHref(lang, tool), app: app?.status === "platform" ? app.id : undefined, appName: app?.name[lang] ?? tool.name[lang], toolName: tool.name[lang] };
+}
+
+/** Actions for a content type, without the ones that stay in the given app and mode. */
+export function nextSteps(typeId: string, from?: { app: string; mode?: string }) {
+  const t = TYPES[typeId];
+  if (!t) return [];
+  return t.actions.filter((x) => !from || appForTool(x.tool)?.app.id !== from.app);
+}

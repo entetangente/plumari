@@ -1,0 +1,633 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   plumari design tokens · direction D "Federkunst"
+   Light is primary. Dark is set via [data-theme="dark"] on <html>.
+   Category colour is scoped with [data-cat="…"] → --cat, --cat-tint, --cat-solid
+------------------------------------------------------------------- */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  --bg: #faf9fe;
+  --surface: #ffffff;
+  --surface-2: #f4f2fb;
+  --ink: #17142b;
+  --muted: #625e78;
+  --subtle: #6b6782;
+  --border: #e4e1f0;
+  --border-strong: #cfcbe2;
+  /* outline of form fields, 3:1 against every surface (WCAG 1.4.11) */
+  --control: #8a86a0;
+  --on-cat: #ffffff;
+  --primary: #5340d6;
+  --bird: #5340d6;
+  --primary-hover: #3b2ba8;
+  --primary-soft: #eeebfc;
+  --on-primary: #ffffff;
+  --ok: #3a721b;
+  --ok-soft: #eaf4e3;
+  --warn: #9a5b00;
+  --warn-soft: #fdf3e1;
+  --err: #b42318;
+  --err-soft: #fdf1ef;
+  --focus: #5340d6;
+  --shadow-color: 252 40% 20%;
+
+  /* category ink (text, borders) */
+  --c-dev: #2f55d4;
+  --c-calc: #c2410c;
+  --c-files: #0d6f7e;
+  --c-text: #6d3fd0;
+  --c-design: #c0267a;
+  --c-everyday: #3a721b;
+  /* category tints (surfaces) */
+  --t-dev: #e9eefc;
+  --t-calc: #fcede5;
+  --t-files: #e2f2f4;
+  --t-text: #efe9fc;
+  --t-design: #fbe7f1;
+  --t-everyday: #eaf4e3;
+  /* emblem fill */
+  --s-dev: #2f55d4;
+  --s-calc: #c2410c;
+  --s-files: #0d6f7e;
+  --s-text: #6d3fd0;
+  --s-design: #c0267a;
+  --s-everyday: #3a721b;
+
+  --cat: var(--primary);
+  --cat-tint: var(--primary-soft);
+  --cat-solid: var(--primary);
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #12101f;
+  --surface: #1c192e;
+  --surface-2: #242038;
+  --ink: #f1effa;
+  --muted: #a7a3bf;
+  --subtle: #9692ae;
+  --border: #332f4a;
+  --border-strong: #48435f;
+  --control: #77728f;
+  --on-cat: #12101f;
+  --primary: #a99bff;
+  --bird: #7867f5;
+  --primary-hover: #c3b9ff;
+  --primary-soft: #2a2550;
+  --on-primary: #16103a;
+  --ok: #9bdb6e;
+  --ok-soft: #1f2d1c;
+  --warn: #f5b759;
+  --warn-soft: #33281a;
+  --err: #ff8f84;
+  --err-soft: #3a1d22;
+  --focus: #a99bff;
+  --shadow-color: 252 50% 3%;
+
+  --c-dev: #8fa9ff;
+  --c-calc: #ff9d6b;
+  --c-files: #5fd0e0;
+  --c-text: #b9a0ff;
+  --c-design: #ff8cc3;
+  --c-everyday: #9bdb6e;
+  --t-dev: color-mix(in oklab, #5b7bf0 18%, var(--surface));
+  --t-calc: color-mix(in oklab, #e0662f 18%, var(--surface));
+  --t-files: color-mix(in oklab, #1f95a6 18%, var(--surface));
+  --t-text: color-mix(in oklab, #8b63ea 18%, var(--surface));
+  --t-design: color-mix(in oklab, #de4a97 18%, var(--surface));
+  --t-everyday: color-mix(in oklab, #4f9a2a 18%, var(--surface));
+  --s-dev: #5b7bf0;
+  --s-calc: #e0662f;
+  --s-files: #1f95a6;
+  --s-text: #8b63ea;
+  --s-design: #de4a97;
+  --s-everyday: #4f9a2a;
+
+  color-scheme: dark;
+}
+
+[data-cat="dev"] { --cat: var(--c-dev); --cat-tint: var(--t-dev); --cat-solid: var(--s-dev); }
+[data-cat="calc"] { --cat: var(--c-calc); --cat-tint: var(--t-calc); --cat-solid: var(--s-calc); }
+[data-cat="files"] { --cat: var(--c-files); --cat-tint: var(--t-files); --cat-solid: var(--s-files); }
+[data-cat="text"] { --cat: var(--c-text); --cat-tint: var(--t-text); --cat-solid: var(--s-text); }
+[data-cat="design"] { --cat: var(--c-design); --cat-tint: var(--t-design); --cat-solid: var(--s-design); }
+[data-cat="everyday"] { --cat: var(--c-everyday); --cat-tint: var(--t-everyday); --cat-solid: var(--s-everyday); }
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-control: var(--control);
+  --color-on-cat: var(--on-cat);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-err: var(--err);
+  --color-err-soft: var(--err-soft);
+  --color-cat: var(--cat);
+  --color-cat-tint: var(--cat-tint);
+  --color-cat-solid: var(--cat-solid);
+
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+
+  /* radius scale 8 / 12 / 16 */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  --shadow-sm: 0 1px 2px hsl(var(--shadow-color) / 0.06);
+  --shadow-md: 0 1px 2px hsl(var(--shadow-color) / 0.05), 0 6px 18px -6px hsl(var(--shadow-color) / 0.14);
+  --shadow-lg: 0 2px 4px hsl(var(--shadow-color) / 0.06), 0 24px 48px -12px hsl(var(--shadow-color) / 0.28);
+
+  --breakpoint-xs: 30rem;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 24%, transparent);
+  }
+  h1, h2, h3 {
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  input, textarea, select, button {
+    font: inherit;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* the same, chosen in the personal profile */
+[data-motion="less"] *, [data-motion="less"] *::before, [data-motion="less"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+[data-motion="less"]::view-transition-group(*),
+[data-motion="less"]::view-transition-old(*),
+[data-motion="less"]::view-transition-new(*) { animation: none !important; }
+[data-motion="less"] .hero-feather :is(.bird-body, .bird-feather, .bird-eye, .bird-float) { animation: none; }
+
+.select-chevron {
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23807a99' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 16px;
+}
+
+/* emblem tile: pointed top-right corner, echoes the logo's vane */
+.tile-shape {
+  border-radius: 14px 0 14px 14px;
+}
+
+.code-area {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  tab-size: 2;
+}
+
+.tok-key { color: var(--c-dev); }
+.tok-str { color: var(--c-design); }
+.tok-num { color: var(--c-calc); }
+.tok-lit { color: var(--c-text); font-weight: 600; }
+.tok-pun { color: var(--muted); }
+
+/* ------------------------------------------------------------------
+   Motion
+   One orchestrated moment (the hero feather), everything else answers
+   a person's action. All of it switches off with reduced motion.
+------------------------------------------------------------------- */
+
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes band-in {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes sway {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  50% { transform: rotate(-1.6deg) translateY(-6px); }
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: translate(-50%, 8px) scale(0.98); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes stripe-in {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes flash {
+  from { background-color: var(--cat-tint); }
+  to { background-color: transparent; }
+}
+
+.hero-caption { animation: fade 0.5s ease 1.4s both; }
+.caption-swap { animation: rise 0.25s var(--ease-out) both; }
+
+.hero-text > * { animation: rise 0.7s var(--ease-out) both; }
+.hero-text > *:nth-child(1) { animation-delay: 0.05s; }
+.hero-text > *:nth-child(2) { animation-delay: 0.15s; }
+.hero-text > *:nth-child(3) { animation-delay: 0.25s; }
+.hero-text > *:nth-child(4) { animation-delay: 0.35s; }
+.hero-text > *:nth-child(5) { animation-delay: 0.45s; }
+.pill-in { animation: rise 0.5s var(--ease-out) both; }
+
+/* Dialogs and menus open from where they come from. */
+.dialog-pop[data-state="open"] { animation: dialog-in 0.18s var(--ease-out); }
+.menu-pop[data-state="open"] { animation: menu-in 0.16s var(--ease-out); transform-origin: top left; }
+.overlay-fade[data-state="open"] { animation: fade 0.18s ease; }
+@media (max-width: 639px) {
+  .dialog-pop[data-state="open"] { animation: fade 0.18s ease; }
+}
+
+/* Tool card: the colour band grows and the emblem tilts like a feather catching air. */
+.tool-card { transition: box-shadow 0.25s var(--ease-out), transform 0.25s var(--ease-out), border-color 0.2s; }
+.tool-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px -1px auto -1px;
+  height: 3px;
+  border-radius: 12px 12px 0 0;
+  background: var(--cat);
+  transition: height 0.25s var(--ease-out);
+}
+.tool-card:hover { transform: translateY(-2px); }
+.tool-card:hover::before { height: 6px; }
+.tool-card .emblem { transition: transform 0.35s var(--ease-spring); }
+.tool-card:hover .emblem { transform: rotate(-8deg) scale(1.06); }
+
+/* Category tiles: emblem lifts, tint deepens a little. */
+.cat-tile { transition: transform 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out); }
+.cat-tile:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+.cat-tile .emblem { transition: transform 0.35s var(--ease-spring); }
+.cat-tile:hover .emblem { transform: rotate(-8deg) scale(1.08); }
+
+/* Header gets a border and shadow once the page scrolls. */
+.site-header { transition: box-shadow 0.2s, border-color 0.2s, background-color 0.2s; }
+.site-header[data-scrolled="false"] { border-color: transparent; background-color: transparent; backdrop-filter: none; }
+.site-header[data-scrolled="true"] { box-shadow: 0 1px 0 var(--border), 0 8px 24px -16px hsl(var(--shadow-color) / 0.25); }
+
+/* Footer stripe: the six bands draw across once the footer comes into view. */
+.stripe > span { transform: scaleX(0); transform-origin: left; }
+.stripe[data-in="true"] > span { animation: stripe-in 0.6s var(--ease-out) both; }
+.stripe[data-in="true"] > span:nth-child(2) { animation-delay: 0.06s; }
+.stripe[data-in="true"] > span:nth-child(3) { animation-delay: 0.12s; }
+.stripe[data-in="true"] > span:nth-child(4) { animation-delay: 0.18s; }
+.stripe[data-in="true"] > span:nth-child(5) { animation-delay: 0.24s; }
+.stripe[data-in="true"] > span:nth-child(6) { animation-delay: 0.3s; }
+
+/* Feedback for actions */
+.pop-in { animation: pop 0.35s var(--ease-spring) both; }
+.flash-once { animation: flash 0.7s ease-out; }
+
+/* Route changes: a short crossfade, and shared elements (emblem, title) morph between pages. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.22s;
+}
+::view-transition-group(*) {
+  animation-duration: 0.38s;
+  animation-timing-function: var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stripe > span { transform: none; }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Background gradients
+   Soft light from the six feather colours. Low saturation in light mode,
+   lower still in dark mode, so text contrast never depends on it.
+------------------------------------------------------------------- */
+
+:root { --glow: 58%; --glow-soft: 40%; }
+[data-theme="dark"] { --glow: 24%; --glow-soft: 14%; }
+
+.bg-glow {
+  pointer-events: none;
+  position: absolute;
+  inset: -80px 0 0 0;
+  overflow: hidden;
+  z-index: -1;
+}
+.bg-glow::before,
+.bg-glow::after {
+  content: "";
+  position: absolute;
+  inset: -20% -10%;
+  filter: blur(60px);
+  will-change: transform;
+}
+/* Home hero: the vane colours drift slowly behind the feather. */
+.bg-glow-hero::before {
+  background:
+    radial-gradient(38% 46% at 78% 30%, color-mix(in oklab, var(--s-design) var(--glow), transparent), transparent 70%),
+    radial-gradient(34% 42% at 92% 62%, color-mix(in oklab, var(--s-calc) var(--glow-soft), transparent), transparent 70%),
+    radial-gradient(40% 50% at 62% 70%, color-mix(in oklab, var(--s-dev) var(--glow), transparent), transparent 70%),
+    radial-gradient(36% 44% at 18% 18%, color-mix(in oklab, var(--s-text) var(--glow-soft), transparent), transparent 70%);
+  animation: drift-a 26s ease-in-out infinite alternate;
+}
+.bg-glow-hero::after {
+  background:
+    radial-gradient(30% 40% at 48% 92%, color-mix(in oklab, var(--s-files) var(--glow-soft), transparent), transparent 70%),
+    radial-gradient(28% 36% at 6% 70%, color-mix(in oklab, var(--s-everyday) var(--glow-soft), transparent), transparent 70%);
+  animation: drift-b 32s ease-in-out infinite alternate;
+}
+/* Fade the glow into the page so sections below sit on the plain background. */
+.bg-glow-hero {
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+
+/* Category and tool heads: light from the family colour, fading into the page. */
+.cat-head {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(60% 120% at 100% 0%, color-mix(in oklab, var(--cat-solid) 42%, transparent), transparent 70%),
+    radial-gradient(50% 100% at 0% 0%, color-mix(in oklab, var(--cat-solid) 18%, transparent), transparent 70%),
+    linear-gradient(to bottom, var(--cat-tint), var(--bg));
+}
+[data-theme="dark"] .cat-head {
+  background:
+    radial-gradient(60% 120% at 100% 0%, color-mix(in oklab, var(--cat-solid) 26%, transparent), transparent 70%),
+    radial-gradient(50% 100% at 0% 0%, color-mix(in oklab, var(--cat-solid) 10%, transparent), transparent 70%),
+    linear-gradient(to bottom, var(--cat-tint), var(--bg));
+}
+
+/* Category tiles on the home page: tint with a corner of light. */
+.cat-tile {
+  background:
+    radial-gradient(80% 90% at 100% 0%, color-mix(in oklab, var(--cat-solid) 34%, transparent), transparent 70%),
+    var(--cat-tint);
+}
+[data-theme="dark"] .cat-tile {
+  background:
+    radial-gradient(80% 90% at 100% 0%, color-mix(in oklab, var(--cat-solid) 22%, transparent), transparent 70%),
+    var(--cat-tint);
+}
+
+/* Privacy card: ink with a violet glow. */
+.ink-glow {
+  background:
+    radial-gradient(70% 80% at 100% 0%, rgb(83 64 214 / 0.55), transparent 70%),
+    radial-gradient(60% 70% at 0% 100%, rgb(192 38 122 / 0.25), transparent 70%),
+    #17142b;
+}
+
+@keyframes drift-a {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to { transform: translate3d(-4%, 3%, 0) rotate(6deg); }
+}
+@keyframes drift-b {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(5%, -4%, 0); }
+}
+
+/* ------------------------------------------------------------------
+   Shimmer
+   Light passing over things: across the feather now and then, around the
+   hero search, over cards and the main buttons when you point at them.
+------------------------------------------------------------------- */
+
+@property --spin {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes rim-spin { to { --spin: 360deg; } }
+@keyframes sheen-sweep {
+  0% { transform: translateX(-30px); opacity: 0; }
+  6% { opacity: 0.5; }
+  24% { opacity: 0.5; }
+  30%, 100% { transform: translateX(70px); opacity: 0; }
+}
+@keyframes sheen-pass {
+  from { transform: translateX(-120%) skewX(-20deg); }
+  to { transform: translateX(220%) skewX(-20deg); }
+}
+
+
+/* Hero search: an iridescent rim in the six feather colours, turning slowly. */
+.shimmer-rim {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    conic-gradient(from var(--spin), var(--ink) 0deg 40deg, var(--s-dev) 80deg, var(--s-text) 130deg, var(--s-design) 180deg, var(--s-calc) 230deg, var(--s-everyday) 280deg, var(--s-files) 320deg, var(--ink) 360deg) border-box;
+  animation: rim-spin 8s linear infinite;
+}
+.shimmer-rim:focus-within { animation-duration: 3s; }
+
+/* Pointer-over sheen for cards, category tiles and primary buttons. */
+.sheen-hover { position: relative; overflow: hidden; }
+.sheen-hover::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  pointer-events: none;
+  /* Light mode: a tinted band, since white light on a white card is invisible. */
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--cat-solid, var(--primary)) 22%, transparent), transparent);
+  transform: translateX(-120%) skewX(-20deg);
+}
+[data-theme="dark"] .sheen-hover::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.12), transparent); }
+.sheen-hover:hover::after { animation: sheen-pass 0.9s var(--ease-out); }
+
+.btn-sheen { position: relative; overflow: hidden; }
+.btn-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.4), transparent);
+  transform: translateX(-120%) skewX(-20deg);
+}
+.btn-sheen:hover::after { animation: sheen-pass 0.7s var(--ease-out); }
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer-rim { animation: none; }
+}
+
+/* ---------- Personal look: one of the six feather colours as accent, stronger contrast ---------- */
+[data-accent="dev"] { --primary: var(--c-dev); --primary-soft: var(--t-dev); --focus: var(--c-dev); }
+[data-accent="calc"] { --primary: var(--c-calc); --primary-soft: var(--t-calc); --focus: var(--c-calc); }
+[data-accent="files"] { --primary: var(--c-files); --primary-soft: var(--t-files); --focus: var(--c-files); }
+[data-accent="text"] { --primary: var(--c-text); --primary-soft: var(--t-text); --focus: var(--c-text); }
+[data-accent="design"] { --primary: var(--c-design); --primary-soft: var(--t-design); --focus: var(--c-design); }
+[data-accent="everyday"] { --primary: var(--c-everyday); --primary-soft: var(--t-everyday); --focus: var(--c-everyday); }
+[data-accent] { --primary-hover: color-mix(in oklab, var(--primary) 80%, black); }
+[data-theme="dark"][data-accent] { --primary-hover: color-mix(in oklab, var(--primary) 75%, white); --on-primary: #12101f; }
+[data-contrast="more"] { --muted: #3d3956; --subtle: #4b4765; --border: #a29dbd; --border-strong: #6f6a8c; }
+[data-theme="dark"][data-contrast="more"] { --muted: #d6d3e8; --subtle: #c4c0da; --border: #6b6590; --border-strong: #9590b8; }
+
+/* ---------- Personal start page: order and hidden sections are set before the first paint ---------- */
+[data-home-hidden~="pinned"] [data-home="pinned"],
+[data-home-hidden~="collections"] [data-home="collections"],
+[data-home-hidden~="continue"] [data-home="continue"],
+[data-home-hidden~="flows"] [data-home="flows"],
+[data-home-hidden~="popular"] [data-home="popular"],
+[data-home-hidden~="families"] [data-home="families"],
+[data-home-hidden~="info"] [data-home="info"] { display: none; }
+[data-hero="compact"] .home-hero { padding-block: 28px 40px; grid-template-columns: minmax(0, 1fr); }
+[data-hero="compact"] .home-hero .hero-feather,
+[data-hero="compact"] .home-hero .hero-text > p { display: none; }
+[data-hero="compact"] .home-hero h1 { font-size: 26px; line-height: 1.15; letter-spacing: -0.03em; }
+[data-hero="compact"] .home-hero h1 br { display: none; }
+[data-hero="compact"] .home-hero .hero-text { gap: 18px; }
+
+/* ---------- Focus mode: only the app stays ---------- */
+[data-focus="on"] .beta-bar,
+[data-focus="on"] .site-header,
+[data-focus="on"] footer,
+[data-focus="on"] .tool-chrome {
+  display: none;
+}
+[data-focus="on"] .tool-work {
+  max-width: none;
+  padding-top: 16px;
+}
+
+/* ---------- Markdown preview (plumari schreiben) ---------- */
+.md-preview { font-size: 17px; line-height: 1.7; max-width: 72ch; }
+.md-preview > * + * { margin-top: 0.9em; }
+.md-preview h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; }
+.md-preview h2 { font-size: 23px; font-weight: 700; letter-spacing: -0.02em; margin-top: 1.4em; }
+.md-preview h3, .md-preview h4 { font-size: 18px; font-weight: 700; margin-top: 1.2em; }
+.md-preview ul { list-style: disc; padding-left: 1.4em; }
+.md-preview ol { list-style: decimal; padding-left: 1.4em; }
+.md-preview blockquote { border-left: 3px solid var(--cat); padding-left: 1em; color: var(--muted); }
+.md-preview code { font-family: var(--font-jetbrains), monospace; font-size: 0.88em; background: var(--surface-2); border-radius: 4px; padding: 0.1em 0.35em; }
+.md-preview pre { background: var(--surface-2); border-radius: 8px; padding: 1em; overflow: auto; }
+.md-preview pre code { background: none; padding: 0; }
+.md-preview a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.md-preview hr { border: 0; border-top: 1px solid var(--border); }
+
+/* Coloured glow under a card you point at, in the colour of its family. */
+.tool-card:hover,
+.cat-tile:hover {
+  box-shadow: 0 14px 34px -14px color-mix(in oklab, var(--cat-solid, var(--primary)) 55%, transparent), var(--shadow-md);
+}
+
+/* ---------- Focus and zoom ---------- */
+/* Editors and scroll areas fill their panel, so their focus ring sits inside the edge. */
+textarea:focus-visible,
+pre[tabindex]:focus-visible,
+[role="region"][tabindex]:focus-visible,
+article[tabindex]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+[role="search"]:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+/* The sticky header must not cover what the keyboard moves to. */
+html { scroll-padding-top: 88px; scroll-padding-bottom: 24px; }
+
+/* "How does it work?" on the start page: opens, then the example plays through step by step. */
+.how-panel[data-open] .how-inner { animation: how-open 0.55s var(--ease-out) both; }
+.how-panel[data-open] .how-head { animation: rise 0.5s var(--ease-out) both; }
+.how-panel[data-open] .how-step { animation: how-card 0.6s var(--ease-spring) both; animation-delay: calc(120ms + var(--i) * 140ms); }
+.how-panel[data-open] .how-type span { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; width: 0; border-right: 2px solid var(--color-primary); animation: how-type 0.9s steps(var(--n)) 0.55s forwards, how-caret 0.5s step-end 0.55s 4 alternate; }
+.how-panel[data-open] .how-found { animation: how-pop 0.4s var(--ease-spring) 1.55s both; }
+.how-panel[data-open] .how-chip { animation: how-pop 0.45s var(--ease-spring) both; animation-delay: calc(1.85s + var(--i) * 160ms); }
+.how-panel[data-open] .how-flow { animation: how-slide 0.55s var(--ease-out) 2.45s both; }
+.how-panel[data-open] .how-play { animation: how-pulse 0.9s ease-in-out 3s 2; }
+@keyframes how-open { from { opacity: 0; clip-path: inset(0 0 100% 0 round 12px); transform: translateY(-8px); } to { opacity: 1; clip-path: inset(0 0 -40px 0 round 12px); transform: none; } }
+@keyframes how-card { from { opacity: 0; transform: translateY(18px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes how-type { to { width: calc(var(--n) * 1ch); border-right-color: transparent; } }
+@keyframes how-caret { 50% { border-right-color: transparent; } }
+@keyframes how-pop { from { opacity: 0; transform: scale(0.85) translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes how-slide { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+@keyframes how-pulse { 50% { transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) {
+  .how-panel[data-open] :is(.how-inner, .how-head, .how-step, .how-found, .how-chip, .how-flow, .how-play) { animation: none; }
+  .how-panel[data-open] .how-type span { animation: none; width: auto; border: 0; }
+}
+
+/* Hero bird: body settles, feathers grow from the bottom left corner outside in, the eye opens and blinks now and then. */
+.hero-feather .bird-body { transform-box: view-box; transform-origin: 50px 50px; animation: bird-body 0.6s var(--ease-spring) both; }
+.hero-feather .bird-feather { transform-box: view-box; transform-origin: 0 100px; animation: bird-feather 0.7s var(--ease-spring) both; }
+.hero-feather .bird-eye { transform-box: fill-box; transform-origin: center; animation: bird-eye 0.4s var(--ease-spring) 1.15s both, bird-blink 7s ease-in-out 4s infinite; }
+.hero-feather .bird-float { animation: fade 0.3s both, bird-float 8s ease-in-out 2s infinite; }
+@keyframes bird-body { from { opacity: 0; transform: scale(0.82) rotate(-6deg); } to { opacity: 1; transform: none; } }
+@keyframes bird-feather { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes bird-eye { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes bird-blink { 0%, 96%, 100% { transform: scaleY(1); } 98% { transform: scaleY(0.1); } }
+@keyframes bird-float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-6px) rotate(-1.5deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .hero-feather :is(.bird-body, .bird-feather, .bird-eye, .bird-float) { animation: none; }
+}

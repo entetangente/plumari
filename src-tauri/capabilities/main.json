@@ -1,0 +1,21 @@
+{
+  "identifier": "main",
+  "description": "What the main window may ask the system for",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "clipboard-manager:allow-read-text",
+    "clipboard-manager:allow-write-text",
+    "allow-save-begin",
+    "allow-save-chunk",
+    "allow-save-end",
+    "allow-save-cancel",
+    "allow-reveal",
+    "allow-set-shortcut",
+    "allow-set-labels",
+    "allow-ready"
+  ]
+}

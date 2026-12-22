@@ -1,0 +1,28 @@
+export const S = {
+  en: {
+    mode: "Mode", modes: { zones: "Time zones", meet: "Find a meeting time", stamp: "Unix timestamp" },
+    when: (c: string) => `Date and time in ${c}`, now: "Now", add: "Add a place", times: "Local times", home: "reference",
+    nextDay: "next day", prevDay: "previous day", makeHome: (c: string) => `Use ${c} as reference`, remove: (c: string) => `Remove ${c}`,
+    day: "Day", workHours: "Working hours", workEnd: "End of working hours",
+    goodHours: (n: number, list: string, c: string) => `${n === 1 ? "1 hour suits" : `${n} hours suit`} everyone (times in ${c}): ${list}.`,
+    noGood: "No hour lies within everyone's working hours. Pale rows are night-time somewhere.",
+    stampIn: "Timestamp or date", stampHint: "Seconds, milliseconds, microseconds or nanoseconds are recognised by their length. A date text works too.",
+    nowIs: "Right now:", result: "Result", readAs: "Read as", units: { s: "seconds", ms: "milliseconds", us: "microseconds", ns: "nanoseconds", text: "date text" },
+    local: (c: string) => `Local (${c})`, seconds: "Seconds", millis: "Milliseconds", relative: "From now",
+    badStamp: "That is neither a timestamp nor a date plumari can read.",
+    dst: "Summer time is taken into account for every date, also when it changes.",
+  },
+  de: {
+    mode: "Modus", modes: { zones: "Zeitzonen", meet: "Termin finden", stamp: "Unix-Zeitstempel" },
+    when: (c: string) => `Datum und Uhrzeit in ${c}`, now: "Jetzt", add: "Ort hinzufügen", times: "Ortszeiten", home: "Bezug",
+    nextDay: "nächster Tag", prevDay: "Vortag", makeHome: (c: string) => `${c} als Bezug nehmen`, remove: (c: string) => `${c} entfernen`,
+    day: "Tag", workHours: "Arbeitszeit", workEnd: "Ende der Arbeitszeit",
+    goodHours: (n: number, list: string, c: string) => `${n === 1 ? "1 Stunde passt" : `${n} Stunden passen`} für alle (Zeiten in ${c}): ${list}.`,
+    noGood: "Keine Stunde liegt bei allen in der Arbeitszeit. Blasse Zeilen sind irgendwo Nacht.",
+    stampIn: "Zeitstempel oder Datum", stampHint: "Sekunden, Millisekunden, Mikro- und Nanosekunden werden an der Länge erkannt. Ein Datumstext geht auch.",
+    nowIs: "Gerade jetzt:", result: "Ergebnis", readAs: "Gelesen als", units: { s: "Sekunden", ms: "Millisekunden", us: "Mikrosekunden", ns: "Nanosekunden", text: "Datumstext" },
+    local: (c: string) => `Ortszeit (${c})`, seconds: "Sekunden", millis: "Millisekunden", relative: "Von jetzt",
+    badStamp: "Das ist weder ein Zeitstempel noch ein Datum, das plumari lesen kann.",
+    dst: "Sommerzeit wird für jedes Datum berücksichtigt, auch an den Umstellungstagen.",
+  },
+};

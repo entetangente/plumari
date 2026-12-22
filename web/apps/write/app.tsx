@@ -1,0 +1,203 @@
+"use client";
+
+import { useDeferredValue, useMemo } from "react";
+import { useLang } from "@/components/providers/lang";
+import { Panel, Stat } from "@/components/tool/panel";
+import { Input } from "@/components/ui/field";
+import { Segmented } from "@/components/ui/segmented";
+import { downloadText } from "@/lib/utils";
+import { AppFrame, type FileIn } from "@/platform/app-frame";
+import { oneOf } from "@/platform/conform";
+import { useDocuments } from "@/platform/documents";
+import { analyse, markdown, scoreLabel, WORD } from "./text";
+
+/** plumari schreiben: a writing desk with live counts, goals, readability and Markdown preview. */
+type View = "write" | "analyse" | "preview";
+type St = { mode: string; view: View; text: string; goal: string };
+const APP = "write";
+const initial = (): St => ({ mode: "count", view: "write", text: "", goal: "" });
+
+const migrate = (x: unknown): St => {
+  const o = { ...initial(), ...(x as Partial<St>) };
+  return { ...o, view: oneOf(o.view, ["write", "analyse", "preview"], "write") };
+};
+
+const S = {
+  en: {
+    view: "View", views: { write: "Write", analyse: "Analyse", preview: "Preview" },
+    placeholder: "Start typing or paste a text. Markdown works: # heading, **bold**, - list.",
+    text: "Your text",
+    words: "Words", chars: "Characters", noSpace: "without spaces", sentences: "Sentences", paras: "Paragraphs", read: "Reading time", speak: "Speaking time",
+    min: "min", sec: "s",
+    goal: "Word goal", goalOf: (a: string, b: string) => `${a} of ${b} words`,
+    score: "Readability", scoreHint: "Flesch reading ease, 0 hard to 100 easy. Needs at least 10 words.",
+    avg: "Words per sentence",
+    long: "Long sentences (over 25 words)", noLong: "No sentence is longer than 25 words.",
+    filler: "Filler words", noFiller: "No filler words found.",
+    top: "Most used words",
+    empty: "Write something to see the analysis.",
+  },
+  de: {
+    view: "Ansicht", views: { write: "Schreiben", analyse: "Analyse", preview: "Vorschau" },
+    placeholder: "Einfach lostippen oder Text einfügen. Markdown geht auch: # Überschrift, **fett**, - Liste.",
+    text: "Dein Text",
+    words: "Wörter", chars: "Zeichen", noSpace: "ohne Leerzeichen", sentences: "Sätze", paras: "Absätze", read: "Lesezeit", speak: "Sprechzeit",
+    min: "Min.", sec: "Sek.",
+    goal: "Wortziel", goalOf: (a: string, b: string) => `${a} von ${b} Wörtern`,
+    score: "Lesbarkeit", scoreHint: "Flesch-Index, 0 schwer bis 100 leicht. Braucht mindestens 10 Wörter.",
+    avg: "Wörter pro Satz",
+    long: "Lange Sätze (über 25 Wörter)", noLong: "Kein Satz ist länger als 25 Wörter.",
+    filler: "Füllwörter", noFiller: "Keine Füllwörter gefunden.",
+    top: "Häufigste Wörter",
+    empty: "Schreib etwas, dann erscheint hier die Analyse.",
+  },
+};
+
+export default function WriteApp() {
+  const { lang } = useLang();
+  const s = S[lang];
+  const docs = useDocuments<St>(APP, { initial, migrate });
+  const st = docs.active.state;
+  const patch = (p: Partial<St>, key?: string) => docs.store.set((o) => ({ ...o, ...p }), key);
+  const text = useDeferredValue(st.text);
+  const a = useMemo(() => analyse(text, lang), [text, lang]);
+  const html = useMemo(() => (st.view === "preview" ? markdown(text) : ""), [text, st.view]);
+  const f = new Intl.NumberFormat(lang);
+  const f1 = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
+  const time = (wpm: number) => {
+    const secs = Math.round((a.words / wpm) * 60);
+    return secs < 60 ? `${secs} ${s.sec}` : `${Math.floor(secs / 60)} ${s.min}${secs % 60 ? ` ${secs % 60} ${s.sec}` : ""}`;
+  };
+  const goal = parseInt(st.goal, 10);
+  const progress = goal > 0 ? Math.min(1, a.words / goal) : 0;
+
+  // Text with long sentences marked, keeping the original line breaks.
+  const marked: { t: string; long: boolean }[] = [];
+  if (st.view === "analyse") {
+    let at = 0;
+    for (const ls of a.longSentences) {
+      const i = text.indexOf(ls, at);
+      if (i < 0) continue;
+      if (i > at) marked.push({ t: text.slice(at, i), long: false });
+      marked.push({ t: ls, long: true });
+      at = i + ls.length;
+    }
+    if (at < text.length) marked.push({ t: text.slice(at), long: false });
+  }
+
+  const onOpen = (file: FileIn) => docs.store.newDoc({ ...initial(), text: file.text }, file.name.replace(/\.[^.]+$/, ""));
+  const htmlDoc = () => `<!DOCTYPE html>\n<html lang="${a.lang}"><meta charset="utf-8"><title>${(text.split("\n")[0] || "plumari").replace(/[#<>&*_`]/g, "").trim()}</title>\n<body>\n${markdown(st.text)}\n</body></html>\n`;
+
+  const editor = (
+    <Panel title={s.text} titleFor="w-in" meta={<span role="status">{f.format(a.words)} {s.words}</span>}>
+      <textarea
+        id="w-in"
+        value={st.text}
+        onChange={(e) => patch({ text: e.target.value }, "text")}
+        placeholder={s.placeholder}
+        className="block h-[420px] w-full resize-y bg-surface p-5 text-[17px] leading-[1.7] outline-none placeholder:text-subtle lg:h-[560px]"
+      />
+    </Panel>
+  );
+
+  return (
+    <AppFrame
+      app={APP}
+      docs={docs}
+      accept={["text/plain", "text/markdown", ".txt", ".md"]}
+      onOpen={onOpen}
+      share={() => st}
+      shareSettings={() => ({ mode: st.mode, view: st.view, goal: st.goal })}
+      next={st.text.trim() ? "text" : null}
+      toTray={() => (st.text ? { name: "text.md", mime: "text/markdown", text: st.text } : null)}
+      exports={[
+        { id: "md", label: "Markdown (.md)", run: () => downloadText(st.text, "text.md", "text/markdown") },
+        { id: "txt", label: "Text (.txt)", run: () => downloadText(st.text, "text.txt") },
+        { id: "html", label: "HTML (.html)", run: () => downloadText(htmlDoc(), "text.html", "text/html") },
+      ]}
+      autoTitle={(x) => x.text.split("\n").find((l) => l.trim())?.replace(/^#+\s*/, "").slice(0, 28) || null}
+    >
+      <div className="flex flex-col gap-4">
+        <Segmented label={s.view} value={st.view} onChange={(v) => patch({ view: v })} options={(Object.keys(s.views) as View[]).map((v) => ({ value: v, label: s.views[v] }))} className="self-start" />
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+          {st.view === "write" && editor}
+          {st.view === "preview" && (
+            <Panel kind="output" title={s.views.preview}>
+              {st.text.trim() ? (
+                <article tabIndex={0} aria-label={s.views.preview} className="md-preview h-[420px] overflow-auto p-6 lg:h-[560px]" dangerouslySetInnerHTML={{ __html: html }} />
+              ) : (
+                <p className="p-6 text-muted">{s.empty}</p>
+              )}
+            </Panel>
+          )}
+          {st.view === "analyse" && (
+            <Panel kind="output" title={s.views.analyse} meta={a.longSentences.length ? <span>{a.longSentences.length} × &gt; 25</span> : null}>
+              {marked.length ? (
+                <div tabIndex={0} role="region" aria-label={s.views.analyse} lang={a.lang} className="h-[420px] overflow-auto p-5 text-[17px] leading-[1.8] whitespace-pre-wrap lg:h-[560px]">
+                  {marked.map((x, i) =>
+                    x.long ? (
+                      <mark key={i} className="rounded-[3px] bg-warn-soft text-ink underline decoration-warn decoration-2 underline-offset-4" title={`${(x.t.match(WORD) || []).length} ${s.words}`}>{x.t}</mark>
+                    ) : (
+                      <span key={i}>{x.t}</span>
+                    ),
+                  )}
+                </div>
+              ) : (
+                <p className="p-6 text-muted">{s.empty}</p>
+              )}
+            </Panel>
+          )}
+
+          <div className="flex min-w-0 flex-col gap-3" aria-live="polite" aria-atomic="false">
+            <div className="grid grid-cols-2 gap-3">
+              <Stat big label={s.words} value={f.format(a.words)} />
+              <Stat big label={s.chars} value={f.format(a.chars)} sub={`${f.format(a.noSpace)} ${s.noSpace}`} />
+              <Stat label={s.sentences} value={f.format(a.sentences)} />
+              <Stat label={s.paras} value={f.format(a.paras)} />
+              <Stat label={s.read} value={time(230)} />
+              <Stat label={s.speak} value={time(140)} />
+            </div>
+            <div className="flex flex-col gap-2 rounded-md border border-line bg-surface p-4">
+              <label htmlFor="w-goal" className="text-[13px] font-semibold text-muted">{s.goal}</label>
+              <Input id="w-goal" inputMode="numeric" value={st.goal} onChange={(e) => patch({ goal: e.target.value.replace(/\D/g, "") }, "goal")} placeholder="1000" className="h-10 w-32 font-mono" />
+              {goal > 0 && (
+                <>
+                  <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={a.words} aria-label={s.goal}>
+                    <div className="h-full rounded-full bg-cat-solid transition-[width] duration-300" style={{ width: `${progress * 100}%` }} />
+                  </div>
+                  <span className="text-[13px] text-muted">{s.goalOf(f.format(a.words), f.format(goal))}</span>
+                </>
+              )}
+            </div>
+            {st.view === "analyse" && (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <Stat label={s.score} value={Number.isFinite(a.score) ? f1.format(a.score) : "–"} sub={Number.isFinite(a.score) ? scoreLabel(a.score, lang) : s.scoreHint} />
+                  <Stat label={s.avg} value={a.sentences ? f1.format(a.avgSentence) : "–"} />
+                </div>
+                <div className="rounded-md border border-line bg-surface p-4">
+                  <h2 className="mb-2 text-[13px] font-semibold text-muted">{s.filler}</h2>
+                  {a.filler.length ? (
+                    <ul className="flex flex-wrap gap-1.5">{a.filler.map(([w, n]) => <li key={w} className="rounded-[6px] bg-warn-soft px-2 py-1 text-sm"><span className="font-semibold">{w}</span> <span className="text-muted">{n}</span></li>)}</ul>
+                  ) : (
+                    <p className="text-sm text-muted">{s.noFiller}</p>
+                  )}
+                </div>
+              </>
+            )}
+            {a.top.length > 0 && (
+              <div className="rounded-md border border-line bg-surface p-4">
+                <h2 className="mb-2 text-[13px] font-semibold text-muted">{s.top}</h2>
+                <ul className="flex flex-wrap gap-1.5">
+                  {a.top.slice(0, st.view === "analyse" ? 10 : 6).map(([w, n]) => (
+                    <li key={w} className="rounded-[6px] bg-cat-tint px-2 py-1 text-sm"><span className="font-semibold">{w}</span> <span className="text-muted">{n}</span></li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </AppFrame>
+  );
+}

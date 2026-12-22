@@ -1,0 +1,103 @@
+import { useEffect, useState } from "react";
+import { useLang } from "@/components/providers/lang";
+import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
+import { DataManager } from "@/platform/data-manager";
+import { usePref } from "@/platform/prefs";
+import { patchLook, useLook } from "@/platform/profile/model";
+import type { Locale } from "@/lib/i18n";
+import { DEFAULT_SHORTCUT, LANG, SHORTCUT, systemLang } from "~/look";
+import { setShortcut } from "~/native";
+import { REPLAY } from "~/intro";
+import { push } from "~/router";
+import { S } from "~/strings";
+import pkg from "../package.json";
+
+const SIGNS: Record<string, string> = { Alt: "⌥", Shift: "⇧", Control: "⌃", Super: "⌘", CmdOrCtrl: "⌘" };
+const mac = /Mac/.test(navigator.platform);
+export const showKeys = (k: string, space: string) => k.split("+").map((x) => (x === "Space" ? space : mac ? (SIGNS[x] ?? x.replace(/^(Key|Digit)/, "")) : x.replace(/^(Key|Digit)/, ""))).join(mac ? " " : " + ");
+
+function fromEvent(e: KeyboardEvent) {
+  if (/^(Alt|Shift|Control|Meta|OS)/.test(e.code)) return null;
+  const mods = [e.ctrlKey && "Control", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super"].filter(Boolean);
+  // One modifier plus Shift at least, or everyday typing would open plumari.
+  return e.ctrlKey || e.altKey || e.metaKey ? [...mods, e.code].join("+") : null;
+}
+
+function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-line py-5">
+      <div className="min-w-[240px] flex-1">
+        <h2 className="text-[15px] font-semibold tracking-normal">{title}</h2>
+        {hint && <p className="mt-1 max-w-[58ch] text-[13px] leading-relaxed text-muted">{hint}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function Settings() {
+  const { lang } = useLang();
+  const s = S[lang];
+  const [look] = useLook();
+  const [, setLang] = usePref<Locale>(LANG, systemLang());
+  const [keys, setKeys] = usePref(SHORTCUT, DEFAULT_SHORTCUT);
+  const [recording, setRecording] = useState(false);
+  const [bad, setBad] = useState(false);
+  const [licenses, setLicenses] = useState("");
+
+  const change = async (next: string) => {
+    setRecording(false);
+    const wrong = await setShortcut(next);
+    setBad(!!wrong);
+    if (wrong) await setShortcut(keys);
+    else setKeys(next);
+  };
+  useEffect(() => {
+    if (!recording) return;
+    const on = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.code === "Escape") return setRecording(false);
+      const k = fromEvent(e);
+      if (k) change(k);
+    };
+    window.addEventListener("keydown", on, true);
+    return () => window.removeEventListener("keydown", on, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recording]);
+
+  return (
+    <div className="mx-auto w-full max-w-[860px] px-8 pt-14 pb-16">
+      <h1 className="text-[30px] font-bold">{s.settings}</h1>
+      <div className="mt-4 border-t border-line">
+        <Row title={s.shortcut} hint={s.shortcutHint}>
+          <div className="flex items-center gap-2">
+            <kbd className="tile-shape inline-flex h-10 min-w-24 items-center justify-center bg-primary-soft px-4 font-mono text-[15px] font-semibold text-primary">{recording ? s.recording : showKeys(keys, s.space)}</kbd>
+            <Button size="sm" onClick={() => setRecording(true)}>{s.record}</Button>
+            {keys !== DEFAULT_SHORTCUT && <Button size="sm" variant="ghost" onClick={() => change(DEFAULT_SHORTCUT)}>{s.reset}</Button>}
+          </div>
+          {bad && <p role="alert" className="w-full text-[13px] font-medium text-err">{s.shortcutFail}</p>}
+        </Row>
+        <Row title={s.lang}>
+          <Segmented size="sm" label={s.lang} value={lang} onChange={(l) => setLang(l)} options={[{ value: "de", label: "Deutsch" }, { value: "en", label: "English" }]} />
+        </Row>
+        <Row title={s.theme}>
+          <Segmented size="sm" label={s.theme} value={look.theme ?? "system"} onChange={(theme) => patchLook({ theme })} options={(["system", "light", "dark"] as const).map((v) => ({ value: v, label: s.themes[v] }))} />
+        </Row>
+        <Row title={s.motion}>
+          <Segmented size="sm" label={s.motion} value={look.motion ?? "system"} onChange={(motion) => patchLook({ motion })} options={(["system", "less"] as const).map((v) => ({ value: v, label: s.motions[v] }))} />
+        </Row>
+      </div>
+      <h2 className="mt-12 text-[22px] font-bold">{s.data}</h2>
+      <p className="mt-1 text-[15px] text-muted">{s.dataSub}</p>
+      <div className="app-data"><DataManager /></div>
+      <div className="mt-12 flex flex-wrap items-center gap-4 text-[13px] text-muted">
+        <span>{s.version(pkg.version)}</span>
+        <button type="button" className="font-semibold text-primary underline-offset-4 hover:underline" onClick={() => { push(`/${lang}`); requestAnimationFrame(() => window.dispatchEvent(new Event(REPLAY))); }}>{s.replay}</button>
+        <button type="button" className="font-semibold text-primary underline-offset-4 hover:underline" onClick={async () => setLicenses(licenses ? "" : await (await fetch("/licenses.txt")).text())}>{s.licenses}</button>
+      </div>
+      {licenses && <pre tabIndex={0} className="mt-4 max-h-[420px] overflow-auto rounded-md border border-line bg-surface p-4 font-mono text-[11px] leading-relaxed whitespace-pre-wrap">{licenses}</pre>}
+    </div>
+  );
+}
