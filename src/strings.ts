@@ -1,6 +1,9 @@
 import { catById, type CatId } from "@/lib/catalog";
 import type { Locale } from "@/lib/i18n";
 
+/** What people call the thing in front of them. */
+const PC = /Mac/.test(navigator.platform) ? "Mac" : "PC";
+
 const de = {
   ask: "Was hast du?",
   askSub: "Text eintippen oder einfügen, eine Datei hineinziehen, oder ein Werkzeug suchen.",
@@ -26,11 +29,12 @@ const de = {
   saveFailed: "Die Datei konnte nicht gespeichert werden.",
   show: "Zeigen",
   how: "So geht's",
-  local: "Läuft nur auf deinem Mac",
+  local: `Läuft nur auf deinem ${PC}`,
   space: "Leertaste",
   move: "auswählen",
   run: "öffnen",
   close: "schließen",
+  win: { close: "Schließen", min: "Minimieren", max: "Maximieren" },
   notFound: "Das gibt es hier nicht.",
   back: "Zurück zum Nest",
   lang: "Sprache",
@@ -45,7 +49,7 @@ const de = {
   shortcutFail: "Dieses Kürzel ist schon vergeben oder nicht möglich. Das alte gilt weiter.",
   reset: "Zurücksetzen",
   data: "Deine Daten",
-  dataSub: "Alles liegt auf diesem Mac. Die App hat keinen Zugang zum Internet.",
+  dataSub: `Alles liegt auf diesem ${PC}. Die App hat keinen Zugang zum Internet.`,
   about: "Über plumari",
   version: (v: string) => `Version ${v}, Testversion`,
   licenses: "Open-Source-Lizenzen",
@@ -77,11 +81,12 @@ const en: typeof de = {
   saveFailed: "The file could not be saved.",
   show: "Show",
   how: "How to use",
-  local: "Runs only on your Mac",
+  local: `Runs only on your ${PC}`,
   space: "Space",
   move: "choose",
   run: "open",
   close: "close",
+  win: { close: "Close", min: "Minimise", max: "Maximise" },
   notFound: "There is nothing here.",
   back: "Back to the nest",
   lang: "Language",
@@ -96,7 +101,7 @@ const en: typeof de = {
   shortcutFail: "This shortcut is taken or not possible. The old one still works.",
   reset: "Reset",
   data: "Your data",
-  dataSub: "Everything stays on this Mac. The app has no access to the internet.",
+  dataSub: `Everything stays on this ${PC}. The app has no access to the internet.`,
   about: "About plumari",
   version: (v) => `Version ${v}, test version`,
   licenses: "Open source licences",

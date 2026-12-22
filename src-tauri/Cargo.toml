@@ -7,7 +7,7 @@ publish = false
 
 [lib]
 name = "plumari_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -28,3 +28,6 @@ strip = true
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", features = ["NSWindow", "NSPanel", "NSResponder"] }
 objc2-foundation = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+tauri-plugin-single-instance = "2"

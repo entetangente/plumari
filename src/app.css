@@ -33,7 +33,7 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 .nest-head { padding: 0 168px 22px 0; }
 .nest-ask { display: block; margin-bottom: 10px; font-size: clamp(40px, 5.4vw, 60px); line-height: 1; font-weight: 700; letter-spacing: -0.055em; }
 /* The bird looks out of the top right corner of the window, in line with the edge of the content. */
-.nest-bird { position: absolute; top: 32px; right: 32px; }
+.nest-bird { position: absolute; top: 32px; right: clamp(32px, calc((100% - 875px) / 2), 40px); }
 .nest-bird svg { width: clamp(100px, 11vw, 124px); height: auto; }
 .nest-zone:not(.is-quick) .nest-head { min-height: 134px; }
 /* The website's shimmer: a rim in the six feather colours, turning. Faster once something is recognised. */
@@ -123,3 +123,15 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 [data-intro] .nest-bird { visibility: hidden; }
 [data-intro] :is(.nest, .wing, .nest-more) { transform: translateY(18px); }
 :is(.nest, .wing, .nest-more) { transition: transform 0.6s var(--ease-out); }
+
+/* ---------- Windows: the Mac's three buttons, same size and place ---------- */
+.window-buttons { position: fixed; z-index: 101; top: 14px; left: 19px; display: flex; gap: 7px; }
+.window-buttons button { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
+.window-buttons button::before { content: ""; grid-area: 1 / 1; width: 14px; height: 14px; border-radius: 50%; background: var(--dot); box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.18); }
+.window-buttons [data-kind="close"] { --dot: #ff5f57; }
+.window-buttons [data-kind="min"] { --dot: #febc2e; }
+.window-buttons [data-kind="max"] { --dot: #28c840; }
+.window-buttons svg { grid-area: 1 / 1; opacity: 0; fill: none; stroke: rgb(0 0 0 / 0.6); stroke-width: 1.3; stroke-linecap: round; }
+.window-buttons:hover svg { opacity: 1; }
+[data-away] .window-buttons:not(:hover) button { --dot: color-mix(in oklab, var(--ink) 22%, var(--surface)); }
+[data-focus="on"] .window-buttons { display: flex; }

@@ -23,6 +23,7 @@ import { Intro } from "~/intro";
 import { LiveBird } from "~/live-bird";
 import { BIRD, native, reveal, type Handover } from "~/native";
 import { openTarget } from "~/open";
+import { WindowButtons } from "~/window-buttons";
 import { Wing } from "~/wing";
 import { push, usePlace } from "~/router";
 import { Settings } from "~/settings";
@@ -163,6 +164,7 @@ function Rail({ tool, place }: { tool?: Tool; place?: string }) {
   return (
     <aside className="rail flex min-h-0 flex-col border-r border-line">
       <div data-tauri-drag-region className="h-[46px] shrink-0" />
+      <WindowButtons />
       <div className="px-3">
         <Link href={`/${lang}`} aria-current={!place ? "page" : undefined} className="rail-home flex h-12 items-center gap-2 px-2">
           <LiveBird size={30} lit={current} />

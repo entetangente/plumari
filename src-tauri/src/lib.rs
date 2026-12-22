@@ -11,10 +11,12 @@ use std::{
     time::Duration,
 };
 use tauri::{
-    menu::{Menu, MenuBuilder, MenuItem, PredefinedMenuItem, SubmenuBuilder},
+    menu::{MenuBuilder, MenuItem},
     tray::TrayIconBuilder,
-    AppHandle, Emitter, Manager, RunEvent, WindowEvent, Wry,
+    AppHandle, Emitter, Manager, WindowEvent, Wry,
 };
+#[cfg(target_os = "macos")]
+use tauri::menu::{Menu, PredefinedMenuItem, SubmenuBuilder};
 
 struct Labels {
     quick: MenuItem<Wry>,
@@ -43,6 +45,7 @@ fn show_first(app: &AppHandle) {
 }
 
 /// The menu at the top of the screen. macOS needs it for copy, paste and the like.
+#[cfg(target_os = "macos")]
 fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let settings = MenuItem::with_id(app, "settings", "Einstellungen …", true, Some("CmdOrCtrl+,"))?;
     let quick = MenuItem::with_id(app, "quick", "Schnellsuche", true, None::<&str>)?;
@@ -86,8 +89,11 @@ fn on_menu(app: &AppHandle, id: &str) {
 }
 
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_clipboard_manager::init())
+    let app = tauri::Builder::default();
+    // Opening plumari again shows the one that is already running. macOS does this by itself.
+    #[cfg(windows)]
+    let app = app.plugin(tauri_plugin_single_instance::init(|app, _, _| windows::show_main(app)));
+    app.plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(files::Saves::default())
         .invoke_handler(tauri::generate_handler![
@@ -116,8 +122,25 @@ pub fn run() {
             let quit = MenuItem::with_id(app, "quit", "plumari beenden", true, None::<&str>)?;
             let menu = MenuBuilder::new(app).items(&[&quick, &open]).separator().item(&quit).build()?;
             app.manage(Labels { quick, open, quit });
-            TrayIconBuilder::with_id("bird")
-                .icon_templated(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
+            let tray = TrayIconBuilder::with_id("bird");
+            #[cfg(target_os = "macos")]
+            let tray = tray.icon_templated(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?);
+            // Beside the clock on Windows: the bird in colour, one click opens plumari, the right button the menu.
+            #[cfg(not(target_os = "macos"))]
+            let tray = tray
+                .icon(tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?)
+                .show_menu_on_left_click(false)
+                .on_tray_icon_event(|tray, event| {
+                    if let tauri::tray::TrayIconEvent::Click {
+                        button: tauri::tray::MouseButton::Left,
+                        button_state: tauri::tray::MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        windows::show_main(tray.app_handle());
+                    }
+                });
+            tray
                 .tooltip("plumari")
                 .menu(&menu)
                 .build(app)?;
@@ -142,10 +165,10 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("plumari could not start")
-        .run(|app, event| {
+        .run(|_app, _event| {
             #[cfg(target_os = "macos")]
-            if let RunEvent::Reopen { has_visible_windows: false, .. } = event {
-                windows::show_main(app);
+            if let tauri::RunEvent::Reopen { has_visible_windows: false, .. } = _event {
+                windows::show_main(_app);
             }
         });
 }

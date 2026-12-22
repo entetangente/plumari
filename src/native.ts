@@ -35,6 +35,14 @@ async function save(blob: Blob, name: string) {
 /** The tools were written for a browser. Copying and saving are handed to the system instead. */
 export function installBridge() {
   if (!native) return;
+  // A program is not a web page: no reloading by key, and the page menu only where text can be edited or copied.
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "F5" || e.key === "F7" || ((e.ctrlKey || e.metaKey) && !e.altKey && /^[rpgju]$/i.test(e.key) && !e.defaultPrevented)) e.preventDefault();
+  });
+  window.addEventListener("contextmenu", (e) => {
+    const t = e.target as HTMLElement;
+    if (!t.closest?.("input, textarea, [contenteditable]") && !String(getSelection())) e.preventDefault();
+  });
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
     value: Object.assign(Object.create(navigator.clipboard ?? null), {
