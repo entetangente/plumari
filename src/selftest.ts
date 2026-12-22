@@ -75,8 +75,8 @@ export async function selftest() {
     if (!ok || errors.length > before) log.push({ tool: t.id, ok: !!ok, chars: work()?.innerText.length });
   }
   const jobs: [string, () => Promise<File[]>, RegExp][] = [
-    ["image-compress", async () => [await picture()], /speichern|herunterladen|laden$/i],
-    ["image-convert", async () => [await picture()], /speichern|herunterladen/i],
+    ["image-compress", async () => [await picture()], /herunterladen|ZIP$/],
+    ["image-convert", async () => [await picture()], /herunterladen|ZIP$/],
     ["pdf-merge", async () => [await pdf(1), await pdf(2)], /speichern|herunterladen|zusammenf/i],
     ["zip-files", async () => [await pdf(1), await picture()], /erstellen|speichern|herunterladen/i],
     ["app-icon", async () => [await picture()], /speichern|herunterladen|zip/i],
@@ -92,7 +92,7 @@ export async function selftest() {
       openTarget({ tool, text: "", mime: "", files }, "de");
       await wait(2500);
       const seen = labels();
-      const hit = () => [...(work()?.querySelectorAll("button") ?? [])].filter((b) => press.test(b.innerText) && !b.disabled && b.role !== "radio" && b.role !== "tab").at(-1);
+      const hit = () => [...(work()?.querySelectorAll("button") ?? [])].filter((b) => press.test(b.innerText || b.ariaLabel || "") && !b.disabled && b.role !== "radio" && b.role !== "tab").at(-1);
       const b = await until(hit, 8000);
       const pressed = b?.innerText;
       b?.click();

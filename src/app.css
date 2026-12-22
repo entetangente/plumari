@@ -32,9 +32,9 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 /* ---------- The nest: the bird's own outline, pointed at the top right ---------- */
 .nest-head { padding: 0 168px 22px 0; }
 .nest-ask { display: block; margin-bottom: 10px; font-size: clamp(40px, 5.4vw, 60px); line-height: 1; font-weight: 700; letter-spacing: -0.055em; }
-/* The bird sits on the rim of the field. */
-.nest-bird { position: absolute; z-index: 1; right: 44px; bottom: calc(100% - 3px); }
-.nest-bird svg { width: clamp(104px, 11vw, 128px); height: auto; }
+/* The bird looks out of the top right corner of the window, in line with the edge of the content. */
+.nest-bird { position: absolute; top: 32px; right: 32px; }
+.nest-bird svg { width: clamp(100px, 11vw, 124px); height: auto; }
 .nest-zone:not(.is-quick) .nest-head { min-height: 134px; }
 /* The website's shimmer: a rim in the six feather colours, turning. Faster once something is recognised. */
 .nest { border-radius: 36px 0 36px 36px; box-shadow: 0 26px 60px -30px color-mix(in oklab, var(--cat-solid, var(--bird)) 70%, transparent), var(--shadow-md); }

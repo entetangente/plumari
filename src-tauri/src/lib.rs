@@ -2,6 +2,8 @@
 //! All tools run in the web view. Nothing here talks to the network.
 
 mod files;
+#[cfg(target_os = "macos")]
+mod panel;
 mod windows;
 
 use std::{
@@ -104,6 +106,10 @@ pub fn run() {
             let handle = app.handle().clone();
             #[cfg(target_os = "macos")]
             app.set_menu(app_menu(&handle)?)?;
+            #[cfg(target_os = "macos")]
+            if let Some(w) = app.get_webview_window("quick") {
+                panel::make(&w);
+            }
 
             let quick = MenuItem::with_id(app, "quick", "Schnellsuche", true, None::<&str>)?;
             let open = MenuItem::with_id(app, "open", "plumari öffnen", true, None::<&str>)?;

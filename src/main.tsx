@@ -4,6 +4,7 @@ import { LangProvider } from "@/components/providers/lang";
 import { HeroState } from "@/components/hero/hero-state";
 import type { Locale } from "@/lib/i18n";
 import { localizePath } from "@/lib/slugs";
+import { tidyFiles } from "@/platform/idb";
 import { readPref, usePref } from "@/platform/prefs";
 import { DEFAULT_SHORTCUT, LANG, SHORTCUT, startLook, systemLang } from "~/look";
 import { installBridge, ready as showWindow, setShortcut, setTrayLabels } from "~/native";
@@ -13,6 +14,7 @@ import { S } from "~/strings";
 import "~/app.css";
 
 installBridge();
+void tidyFiles().catch(() => {});
 startLook();
 setShortcut(readPref(SHORTCUT, DEFAULT_SHORTCUT));
 

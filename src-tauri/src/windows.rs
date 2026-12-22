@@ -32,8 +32,13 @@ pub fn show_quick(app: &AppHandle) {
         let y = m.position().y + (m.size().height as f64 * 0.16) as i32;
         let _ = w.set_position(PhysicalPosition::new(x, y));
     }
-    let _ = w.show();
-    let _ = w.set_focus();
+    #[cfg(target_os = "macos")]
+    crate::panel::show(&w);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
     let _ = app.emit_to("quick", "quick-shown", ());
 }
 

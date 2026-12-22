@@ -2,6 +2,8 @@
  * Minimal IndexedDB wrapper. Everything plumari stores lives in one database on this device.
  * Stores: docs (documents of every app), tray (items passed between apps), kv (small values).
  */
+import { emptyFiles, pack, sweep, unpack } from "~/files-store";
+
 const DB_NAME = "plumari";
 const DB_VERSION = 1;
 export type StoreName = "docs" | "tray" | "kv";
@@ -45,22 +47,24 @@ async function store(name: StoreName, mode: IDBTransactionMode = "readonly") {
 
 export const idb = {
   async get<T>(name: StoreName, key: IDBValidKey): Promise<T | undefined> {
-    return wrap((await store(name)).get(key)) as Promise<T | undefined>;
+    return unpack(await (wrap((await store(name)).get(key)) as Promise<T | undefined>));
   },
   async all<T>(name: StoreName): Promise<T[]> {
-    return wrap((await store(name)).getAll()) as Promise<T[]>;
+    return unpack(await (wrap((await store(name)).getAll()) as Promise<T[]>));
   },
   async byIndex<T>(name: StoreName, index: string, value: IDBValidKey): Promise<T[]> {
-    return wrap((await store(name)).index(index).getAll(value)) as Promise<T[]>;
+    return unpack(await (wrap((await store(name)).index(index).getAll(value)) as Promise<T[]>));
   },
   async put<T>(name: StoreName, value: T, key?: IDBValidKey) {
-    return wrap((await store(name, "readwrite")).put(value, key));
+    const packed = await pack(value);
+    return wrap((await store(name, "readwrite")).put(packed, key));
   },
   async del(name: StoreName, key: IDBValidKey) {
     return wrap((await store(name, "readwrite")).delete(key));
   },
   async clear(name: StoreName) {
-    return wrap((await store(name, "readwrite")).clear());
+    await wrap((await store(name, "readwrite")).clear());
+    if (!(await Promise.all((["docs", "tray", "kv"] as const).map(async (n) => wrap((await store(n)).count())))).some(Boolean)) await emptyFiles();
   },
 };
 
@@ -85,4 +89,9 @@ export function onRemote(f: (msg: { store: StoreName; app?: string }) => void) {
   const h = (e: MessageEvent) => f(e.data);
   channel?.addEventListener("message", h);
   return () => channel?.removeEventListener("message", h);
+}
+
+/** At the start: removes files of documents that are gone. */
+export async function tidyFiles() {
+  await sweep(await Promise.all((["docs", "tray", "kv"] as const).map(async (n) => wrap((await store(n)).getAll()))));
 }

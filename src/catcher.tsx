@@ -138,7 +138,7 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
   return (
     <div
       data-cat={lit ?? undefined}
-      className={cn("nest-zone relative", quick && "is-quick", over && "is-over", lit && "is-lit")}
+      className={cn("nest-zone", quick && "is-quick", over && "is-over", lit && "is-lit")}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
@@ -157,8 +157,8 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
         <label htmlFor={`${id}-in`} className="nest-ask">{over ? s.drop : s.ask}</label>
         <p className="max-w-[46ch] text-[16px] text-muted">{s.askSub}</p>
       </div>
-      <div className="nest shimmer-rim relative">
       {!quick && <LiveBird size={128} lit={lit ?? feather} eager={over} className="nest-bird" />}
+      <div className="nest shimmer-rim relative">
       {quick && <LiveBird size={52} lit={lit} eager={over} className="absolute top-4 right-4" />}
       <div className={quick ? "pt-4 pr-20 pl-5" : "px-7 pt-2"}>
         {files.length ? (
