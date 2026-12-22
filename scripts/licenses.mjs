@@ -43,7 +43,9 @@ if (mp3)
   mp3[1].text = `This package contains the LAME MP3 encoder 3.100, unmodified, compiled to WebAssembly. LAME is licensed under the LGPL.\nWebsite: https://lame.sourceforge.io/\nSource code: https://sourceforge.net/projects/lame/files/lame/3.100/\nSource code of the package and steps to build it with a changed LAME: https://github.com/Vanilagy/mediabunny/tree/main/packages/mp3-encoder\n\n${mp3[1].text}`;
 
 const own = join(homedir(), ".cargo/bin/cargo");
-const args = ["metadata", "--format-version", "1", "--locked", "--filter-platform", "aarch64-apple-darwin", "--manifest-path", join(root, "src-tauri/Cargo.toml")];
+// Both systems, so the Mac and the Windows version show the same, complete list.
+const platforms = ["aarch64-apple-darwin", "x86_64-pc-windows-gnu"].flatMap((p) => ["--filter-platform", p]);
+const args = ["metadata", "--format-version", "1", "--locked", ...platforms, "--manifest-path", join(root, "src-tauri/Cargo.toml")];
 const meta = JSON.parse(execFileSync(existsSync(own) ? own : "cargo", args, { maxBuffer: 1 << 28, env: { ...process.env, PATH: `${dirname(own)}:${process.env.PATH}` } }));
 // Only what is linked into the app: normal dependencies, not build scripts or tests.
 const nodes = new Map(meta.resolve.nodes.map((n) => [n.id, n]));
@@ -61,8 +63,14 @@ const font = (name, pkg) => [`${name} (font)`, { license: "OFL-1.1", text: texts
 const fonts = [font("Geist", "@fontsource-variable/geist"), font("JetBrains Mono", "@fontsource-variable/jetbrains-mono")];
 for (const [n, f] of fonts) if (!f.text) throw new Error(`No licence text for ${n}`);
 
+// Parts of the Windows version that come from neither npm nor Cargo. The file name is the heading.
+const extra = readdirSync(join(root, "scripts/licences")).filter((f) => f.endsWith(".txt")).sort().map((f) => {
+  const [, name, license] = f.match(/^(.*) \((.*)\)\.txt$/);
+  return [name, { license, text: readFileSync(join(root, "scripts/licences", f), "utf8").trim() }];
+});
+
 const by = ([a], [b]) => a.localeCompare(b);
-const all = [...fonts, ...[...npm].filter(([k]) => !k.startsWith("@fontsource")).sort(by), ...crates.sort(by)];
+const all = [...fonts, ...[...npm].filter(([k]) => !k.startsWith("@fontsource")).sort(by), ...crates.sort(by), ...extra];
 mkdirSync(join(root, "public"), { recursive: true });
 writeFileSync(join(root, "public/licenses.txt"), `plumari uses the following free software and fonts. Thank you to everyone who made them.\n\n${all.map(([k, v]) => `${line}\n${k} (${v.license})\n${line}\n\n${v.text}\n`).join("\n")}`);
-console.log(`licenses.txt: ${npm.size} npm packages, ${crates.length} crates, ${fonts.length} fonts`);
+console.log(`licenses.txt: ${npm.size} npm packages, ${crates.length} crates, ${fonts.length} fonts, ${extra.length} parts for Windows`);
