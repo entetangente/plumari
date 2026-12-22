@@ -90,4 +90,4 @@ Wie die App aufgebaut ist und wie man sie baut, steht in [docs/ENTWICKLUNG.md](d
 
 ## Lizenz
 
-Für plumari ist noch keine Lizenz festgelegt. Die Lizenzen der verwendeten Software und Schriften stehen in [public/licenses.txt](public/licenses.txt) und in der App unter Einstellungen.
+plumari steht unter der [MIT-Lizenz](LICENSE). Du darfst den Code benutzen, ändern und weitergeben, solange der Lizenztext dabei bleibt. Die Lizenzen der verwendeten Software und Schriften stehen in [public/licenses.txt](public/licenses.txt) und in der App unter Einstellungen.

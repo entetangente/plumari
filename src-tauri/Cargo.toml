@@ -2,6 +2,7 @@
 name = "plumari"
 version = "0.1.2"
 description = "plumari, small tools on your own device"
+license = "MIT"
 edition = "2021"
 publish = false
 

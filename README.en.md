@@ -42,4 +42,4 @@ Everything is processed on your device, and a fixed rule in the app blocks conne
 
 ## Licence
 
-No licence has been chosen for plumari yet. The licences of the software and fonts it uses are in [public/licenses.txt](public/licenses.txt).
+plumari is available under the [MIT licence](LICENSE). The licences of the software and fonts it uses are in [public/licenses.txt](public/licenses.txt).
