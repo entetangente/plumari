@@ -1,6 +1,7 @@
+import { listen } from "@tauri-apps/api/event";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EYE, WING, WING_SCALE } from "@/components/brand/bird-shape";
-import { cheer } from "~/native";
+import { cheer, shown, windows } from "~/native";
 
 /**
  * The start: an egg rocks, the bird hatches from it, spreads its feathers, blinks and flies to its
@@ -115,13 +116,18 @@ export function Intro() {
   useEffect(() => {
     const again = () => setRun((n) => Math.abs(n) + 1);
     window.addEventListener(REPLAY, again);
-    return () => window.removeEventListener(REPLAY, again);
+    const started = windows ? listen("started-again", again) : null;
+    return () => {
+      window.removeEventListener(REPLAY, again);
+      void started?.then((off) => off());
+    };
   }, []);
   useLayoutEffect(() => {
     const el = ref.current;
     const c = el?.getContext("2d");
     if (run < 0 || !el || !c) return;
     const html = document.documentElement;
+    // On Windows the switch for motion is the one in the app: many people turn the system's effects off only for speed.
     const calm = html.dataset.motion === "less" || matchMedia("(prefers-reduced-motion: reduce)").matches;
     const colors = introColors();
     const ratio = Math.min(2, devicePixelRatio || 1);
@@ -157,10 +163,13 @@ export function Intro() {
     };
     const skip = () => end(true);
     paint(calm ? 1080 : 0);
-    if (calm) frame = requestAnimationFrame(() => end(true));
-    else frame = requestAnimationFrame(step);
+    let late: ReturnType<typeof setTimeout> | undefined;
     // A window that is not on screen gets no frames. The app must never stay covered.
-    const late = setTimeout(skip, INTRO_MS + 1500);
+    void shown.then(() => {
+      if (over) return;
+      frame = requestAnimationFrame(calm ? () => end(true) : step);
+      late = setTimeout(skip, INTRO_MS + 1500);
+    });
     window.addEventListener("pointerdown", skip, true);
     window.addEventListener("keydown", skip, true);
     return () => {

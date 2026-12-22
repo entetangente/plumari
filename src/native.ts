@@ -3,6 +3,7 @@ import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 
 /** Everything the app asks the system for goes through here. In a plain browser it falls back, for development. */
 export const native = isTauri();
+export const windows = native && !/Mac/.test(navigator.platform);
 
 /** Small sign that something worked. The bird answers it. */
 export type Mood = "happy" | "saved";
@@ -88,7 +89,10 @@ const webClipboard = navigator.clipboard;
 
 export const reveal = (path: string) => invoke("reveal", { path });
 /** Lets the main window appear, once there is something to see. */
-export const ready = () => void (native && invoke("ready").catch(() => {}));
+let nowShown = () => {};
+/** Settles once the window is on screen. The start animation waits for it, so nobody misses the beginning. */
+export const shown = new Promise<void>((r) => (nowShown = r));
+export const ready = () => void (native ? invoke("ready") : Promise.resolve()).catch(() => {}).then(() => setTimeout(nowShown, windows ? 180 : 0));
 export const hideQuick = () => (native ? invoke("hide_quick") : Promise.resolve());
 export const openInMain = (payload: Handover) => invoke("open_in_main", { payload });
 /** Returns null when it worked, else the reason. */

@@ -66,12 +66,13 @@ export function Shell() {
     <div className="app-shell grid h-dvh grid-cols-[228px_minmax(0,1fr)] overflow-hidden">
       <Rail tool={tool} place={first} />
       <main id="main" tabIndex={-1} className="relative overflow-x-hidden overflow-y-auto outline-none">
-        <div data-tauri-drag-region className="absolute inset-x-0 top-0 z-10 h-7" />
+        <div data-tauri-drag-region className="page-top absolute inset-x-0 top-0 z-10 h-7" />
         {tool ? <ToolView key={`${tool.id}-${n}`} tool={tool} /> : first === "settings" ? <Settings /> : first ? <Lost /> : <Nest />}
       </main>
       <FlowCommands />
       <SavedNote />
       <Intro />
+      <WindowButtons />
     </div>
   );
 }
@@ -163,8 +164,7 @@ function Rail({ tool, place }: { tool?: Tool; place?: string }) {
   const pinned = favs.map(toolById).filter((t): t is Tool => !!t);
   return (
     <aside className="rail flex min-h-0 flex-col border-r border-line">
-      <div data-tauri-drag-region className="h-[46px] shrink-0" />
-      <WindowButtons />
+      <div data-tauri-drag-region className="rail-top h-[46px] shrink-0" />
       <div className="px-3">
         <Link href={`/${lang}`} aria-current={!place ? "page" : undefined} className="rail-home flex h-12 items-center gap-2 px-2">
           <LiveBird size={30} lit={current} />

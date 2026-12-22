@@ -1,5 +1,6 @@
 import { onPrefChange, readPref } from "@/platform/prefs";
 import type { Look } from "@/platform/profile/model";
+import { windows } from "~/native";
 import type { Locale } from "@/lib/i18n";
 
 /** Applies theme, accent, contrast and motion to the page, now and whenever they change. */
@@ -14,6 +15,7 @@ function apply() {
   set("data-motion", l.motion === "less" ? "less" : undefined);
 }
 export function startLook() {
+  if (windows) document.documentElement.dataset.os = "windows";
   apply();
   onPrefChange((k) => (k === null || k === "look") && apply());
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", apply);

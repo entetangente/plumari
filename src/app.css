@@ -124,14 +124,18 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 [data-intro] :is(.nest, .wing, .nest-more) { transform: translateY(18px); }
 :is(.nest, .wing, .nest-more) { transition: transform 0.6s var(--ease-out); }
 
-/* ---------- Windows: the Mac's three buttons, same size and place ---------- */
-.window-buttons { position: fixed; z-index: 101; top: 14px; left: 19px; display: flex; gap: 7px; }
-.window-buttons button { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; }
-.window-buttons button::before { content: ""; grid-area: 1 / 1; width: 14px; height: 14px; border-radius: 50%; background: var(--dot); box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.18); }
-.window-buttons [data-kind="close"] { --dot: #ff5f57; }
-.window-buttons [data-kind="min"] { --dot: #febc2e; }
-.window-buttons [data-kind="max"] { --dot: #28c840; }
-.window-buttons svg { grid-area: 1 / 1; opacity: 0; fill: none; stroke: rgb(0 0 0 / 0.6); stroke-width: 1.3; stroke-linecap: round; }
-.window-buttons:hover svg { opacity: 1; }
-[data-away] .window-buttons:not(:hover) button { --dot: color-mix(in oklab, var(--ink) 22%, var(--surface)); }
-[data-focus="on"] .window-buttons { display: flex; }
+/* ---------- Windows: its own three buttons, top right, in the usual size ---------- */
+.window-buttons { position: fixed; z-index: 101; top: 0; right: 0; display: flex; color: var(--ink); }
+.window-buttons button { display: grid; place-items: center; width: 46px; height: 32px; transition: background-color 0.12s; }
+.window-buttons button:hover { background: color-mix(in oklab, var(--ink) 9%, transparent); }
+.window-buttons button:active { background: color-mix(in oklab, var(--ink) 15%, transparent); }
+.window-buttons [data-kind="close"]:hover { background: #c42b1c; color: #fff; }
+.window-buttons [data-kind="close"]:active { background: #b3271a; color: #fff; }
+.window-buttons svg { fill: none; stroke: currentColor; stroke-width: 1; }
+[data-away] .window-buttons button:not(:hover) { color: color-mix(in oklab, var(--ink) 45%, transparent); }
+[data-os="windows"] .rail-top { height: 14px; }
+/* The strip to move the window by stays on top, and covers what scrolls under the buttons. */
+[data-os="windows"] .page-top { position: sticky; height: 32px; margin-bottom: -32px; background: var(--bg); animation: page-top linear both; animation-timeline: scroll(nearest); animation-range: 0 48px; }
+@keyframes page-top { from { background: transparent; } }
+[data-os="windows"] .nest-bird { top: 44px; }
+[data-os="windows"] .nest-zone:not(.is-quick) .nest-head { min-height: 146px; }

@@ -12,7 +12,9 @@
         "visible": false,
         "dragDropEnabled": false,
         "decorations": false,
-        "shadow": true
+        "shadow": true,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --force-prefers-no-reduced-motion",
+        "scrollBarStyle": "fluentOverlay"
       },
       {
         "label": "quick",
@@ -31,7 +33,9 @@
         "skipTaskbar": true,
         "visibleOnAllWorkspaces": true,
         "acceptFirstMouse": true,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required --force-prefers-no-reduced-motion",
+        "scrollBarStyle": "fluentOverlay"
       }
     ]
   },

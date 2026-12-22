@@ -92,7 +92,14 @@ pub fn run() {
     let app = tauri::Builder::default();
     // Opening plumari again shows the one that is already running. macOS does this by itself.
     #[cfg(windows)]
-    let app = app.plugin(tauri_plugin_single_instance::init(|app, _, _| windows::show_main(app)));
+    let app = app.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        let away = app.get_webview_window("main").is_some_and(|w| !w.is_visible().unwrap_or(true));
+        windows::show_main(app);
+        // For the person this is a start like any other, so the bird hatches again.
+        if away {
+            let _ = app.emit_to("main", "started-again", ());
+        }
+    }));
     app.plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(files::Saves::default())
