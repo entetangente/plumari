@@ -13,13 +13,15 @@ import { AppFrame, type FileIn } from "@/platform/app-frame";
 import { oneOf } from "@/platform/conform";
 import { useDocuments, useEntryMode } from "@/platform/documents";
 import type { Command } from "@/platform/commands";
+import { LEVELS, ShrinkPanel, shrunkFiles, useShrink } from "./shrink-panel";
+import type { Level } from "./shrink";
 import { build, imageToPdf, pageCount, parseRanges, renderThumb, type PFile, type PPage } from "./lib";
 
-/** plumari pdf: merge files, organise pages (order, rotate, remove), split into parts. All local. */
-type Mode = "merge" | "organize" | "split";
-type St = { mode: Mode; files: PFile[]; pages: PPage[]; split: "each" | "ranges"; ranges: string; name: string };
+/** plumari pdf: merge files, organise pages (order, rotate, remove), split into parts, make smaller. All local. */
+type Mode = "merge" | "organize" | "split" | "shrink";
+type St = { mode: Mode; files: PFile[]; pages: PPage[]; split: "each" | "ranges"; ranges: string; name: string; level: Level; mb: string };
 const APP = "pdf";
-const initial = (mode = "merge"): St => ({ mode: mode as Mode, files: [], pages: [], split: "ranges", ranges: "1, 2-", name: "plumari" });
+const initial = (mode = "merge"): St => ({ mode: mode as Mode, files: [], pages: [], split: "ranges", ranges: "1, 2-", name: "plumari", level: "medium", mb: "10" });
 let seq = 0;
 
 /** A document from a backup or a link may lack its files; keep only what can really be opened. */
@@ -29,7 +31,8 @@ const migrate = (x: unknown): St => {
   const count = new Map(files.map((f) => [f.id, f.pages]));
   return {
     ...o,
-    mode: oneOf(o.mode, ["merge", "organize", "split"], "merge"),
+    mode: oneOf(o.mode, ["merge", "organize", "split", "shrink"], "merge"),
+    level: oneOf(o.level, LEVELS, "medium"),
     split: oneOf(o.split, ["ranges", "each"], "ranges"),
     files,
     pages: (Array.isArray(o.pages) ? o.pages : []).filter((q) => q && Number.isInteger(q.i) && q.i >= 0 && q.i < (count.get(q.fid) ?? 0) && [0, 90, 180, 270].includes(q.rot)),
@@ -38,7 +41,7 @@ const migrate = (x: unknown): St => {
 
 const S = {
   en: {
-    modes: { merge: "Merge", organize: "Pages", split: "Split" }, mode: "Task",
+    modes: { merge: "Merge", organize: "Pages", split: "Split", shrink: "Make smaller" }, mode: "Task",
     add: "Add PDFs or images", drop: "Drop PDF files or images here, or choose them. Images become one page each. Everything stays on your device.",
     files: (n: number) => `${n} ${n === 1 ? "file" : "files"}`, pages: (n: number) => `${n} ${n === 1 ? "page" : "pages"}`,
     pagesOf: (n: number, of: number) => `${n} of ${of} pages`,
@@ -50,7 +53,7 @@ const S = {
     page: (n: number, f: string) => `Page ${n} of ${f}`, dragHint: "Drag pages to reorder, or use the arrows.",
   },
   de: {
-    modes: { merge: "Zusammenfügen", organize: "Seiten", split: "Teilen" }, mode: "Aufgabe",
+    modes: { merge: "Zusammenfügen", organize: "Seiten", split: "Teilen", shrink: "Verkleinern" }, mode: "Aufgabe",
     add: "PDFs oder Bilder hinzufügen", drop: "PDF-Dateien oder Bilder hier ablegen oder auswählen. Jedes Bild wird eine Seite. Alles bleibt auf deinem Gerät.",
     files: (n: number) => `${n} ${n === 1 ? "Datei" : "Dateien"}`, pages: (n: number) => `${n} ${n === 1 ? "Seite" : "Seiten"}`,
     pagesOf: (n: number, of: number) => `${n} von ${of} Seiten`,
@@ -189,32 +192,45 @@ export default function PdfApp({ mode: entry }: { mode?: string }) {
       downloadBlob(new Blob([zipSync(out) as BlobPart], { type: "application/zip" }), `${safe}-${lang === "de" ? "teile" : "parts"}.zip`);
     });
 
-  const canSave = total > 0;
+  const shrinking = st.mode === "shrink";
+  const small = useShrink(shrinking, st.files, st.pages, st.level, st.mb);
+  const saveSmall = () =>
+    run(async () => {
+      const list = shrunkFiles(small.rows, lang);
+      if (list.length === 1) return downloadBlob(list[0].blob, list[0].name);
+      const out: Record<string, [Uint8Array, { level: 0 }]> = {};
+      for (const f of list) out[f.name] = [new Uint8Array(await f.blob.arrayBuffer()), { level: 0 }];
+      downloadBlob(new Blob([zipSync(out) as BlobPart], { type: "application/zip" }), lang === "de" ? "pdfs-klein.zip" : "pdfs-small.zip");
+    });
+
+  const canSave = shrinking ? small.done : total > 0;
+  const saveNow = shrinking ? saveSmall : st.mode === "split" ? splitZip : save;
+  const oneFile = shrinking ? st.files.length === 1 : st.mode !== "split";
   const commands: Command[] = [
-    { id: "save", label: st.mode === "split" ? s.zip : s.save, keys: "mod+enter", run: st.mode === "split" ? splitZip : save, disabled: !canSave, inInputs: true },
+    { id: "save", label: st.mode === "split" ? s.zip : s.save, keys: "mod+enter", run: saveNow, disabled: !canSave, inInputs: true },
     { id: "add", label: s.add, run: pick },
   ];
 
   return (
     <AppFrame
-      shareSettings={() => ({ mode: st.mode, split: st.split, ranges: st.ranges, name: st.name })}
+      shareSettings={() => ({ mode: st.mode, split: st.split, ranges: st.ranges, name: st.name, level: st.level, mb: st.mb })}
       app={APP}
       docs={docs}
-      next={canSave && st.mode !== "split" ? "pdf" : null}
+      next={canSave && oneFile ? "pdf" : null}
       accept={["application/pdf", ".pdf", "image/png", "image/jpeg", "image/webp", "image/avif", "image/gif"]}
       onOpen={onOpen}
-      exports={canSave ? (st.mode === "split" ? [{ id: "zip", label: s.zip, run: splitZip }] : [{ id: "pdf", label: `${safe}.pdf`, run: save }]) : []}
+      exports={canSave ? (shrinking ? shrunkFiles(small.rows, lang).slice(0, 1).map((f) => ({ id: "small", label: oneFile ? f.name : s.zip, run: saveSmall })) : st.mode === "split" ? [{ id: "zip", label: s.zip, run: splitZip }] : [{ id: "pdf", label: `${safe}.pdf`, run: save }]) : []}
       hold={busy || !!err}
-      toTray={async () => (canSave && st.mode !== "split" ? { name: `${safe}.pdf`, mime: "application/pdf", blob: await build(st.files, mergedPages) } : null)}
+      toTray={async () => (!canSave || !oneFile ? null : shrinking ? { ...shrunkFiles(small.rows, lang)[0], mime: "application/pdf" } : { name: `${safe}.pdf`, mime: "application/pdf", blob: await build(st.files, mergedPages) })}
       commands={commands}
       autoTitle={(x) => (x.files.length ? `${x.files[0].name.replace(/\.pdf$/i, "")}${x.files.length > 1 ? ` +${x.files.length - 1}` : ""}` : null)}
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-4">
-          <Segmented label={s.mode} value={st.mode} onChange={(m) => patch({ mode: m })} options={(["merge", "organize", "split"] as Mode[]).map((m) => ({ value: m, label: s.modes[m] }))} />
-          <Field label={s.name} htmlFor="pdf-name" className="ml-auto">
+          <Segmented label={s.mode} value={st.mode} onChange={(m) => patch({ mode: m })} options={(["merge", "organize", "split", "shrink"] as Mode[]).map((m) => ({ value: m, label: s.modes[m] }))} />
+          {!shrinking && <Field label={s.name} htmlFor="pdf-name" className="ml-auto">
             <div className="flex items-center gap-1"><Input id="pdf-name" value={st.name} onChange={(e) => patch({ name: e.target.value }, "name")} className="h-10 w-44" /><span className="text-muted">.pdf</span></div>
-          </Field>
+          </Field>}
         </div>
         <p aria-live="polite" className="sr-only">{said}</p>
         {err && <ErrorNote>{err}</ErrorNote>}
@@ -224,6 +240,8 @@ export default function PdfApp({ mode: entry }: { mode?: string }) {
             <FilePlus2 size={32} className="text-cat" aria-hidden />
             <span className="max-w-[40ch]">{s.drop}</span>
           </button>
+        ) : shrinking ? (
+          <ShrinkPanel lang={lang} state={small} level={st.level} mb={st.mb} onLevel={(level) => patch({ level })} onMb={(mb) => patch({ mb }, "mb")} onAdd={pick} onRemove={removeFile} onSave={saveSmall} busy={busy} />
         ) : st.mode === "merge" ? (
           <Panel
             kind="output"
@@ -320,7 +338,7 @@ export default function PdfApp({ mode: entry }: { mode?: string }) {
             </ol>
           </Panel>
         )}
-        {st.files.length > 0 && st.mode !== "merge" && (
+        {st.files.length > 0 && st.mode !== "merge" && !shrinking && (
           <p className="flex items-center gap-2 text-[13px] text-muted"><FileText size={14} aria-hidden />{st.files.map((f) => f.name).join(", ")}</p>
         )}
       </div>

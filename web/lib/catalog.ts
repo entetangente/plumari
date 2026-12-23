@@ -1,4 +1,5 @@
 import type { Locale, L10n } from "./i18n";
+import { SEARCH_WORDS } from "./search-words";
 import { categoryIdFromSlug, categorySlug, toolSlug } from "./slugs";
 
 export type CatId = "dev" | "calc" | "files" | "text" | "design" | "everyday";
@@ -98,6 +99,8 @@ const RAW: Raw[] = [
   ["image-compress", "files", 92, "2026-01-30", "Image Compressor", "Shrink JPG, PNG and WebP files without uploading them.", "Bildkomprimierer", "JPG, PNG und WebP verkleinern, ohne Upload.", "image bild compress jpg jpeg png webp shrink"],
   ["image-convert", "files", 77, "2026-12-14", "Image Converter", "Convert images between JPG, PNG and WebP.", "Bildkonverter", "Bilder zwischen JPG, PNG und WebP umwandeln.", "image bild convert webp png jpg format"],
   ["pdf-merge", "files", 80, "2026-09-02", "PDF Merger", "Combine several PDFs into one file.", "PDFs zusammenfügen", "Mehrere PDFs zu einer Datei verbinden.", "pdf merge combine zusammenfügen join"],
+  ["pdf-to-table", "files", 57, "2026-12-23", "PDF to Table", "Take tables and notes out of a PDF, check them and work on.", "PDF zu Tabelle", "Tabellen und Notizen aus einem PDF holen, prüfen und weiterbearbeiten.", "pdf table tabelle extract"],
+  ["pdf-compress", "files", 78, "2026-12-23", "PDF Compressor", "Make a PDF small enough to send, text stays sharp.", "PDF verkleinern", "Ein PDF so klein machen, dass es sich verschicken lässt.", "pdf compress verkleinern komprimieren kleiner"],
   ["csv-json", "files", 58, "2026-08-21", "CSV to JSON", "Turn spreadsheets into clean JSON.", "CSV zu JSON", "Tabellen in sauberes JSON verwandeln.", "csv json table tabelle convert spreadsheet"],
   ["word-counter", "text", 91, "2026-01-30", "Word Counter", "Words, characters, sentences and reading time.", "Wortzähler", "Wörter, Zeichen, Sätze und Lesezeit.", "word count wörter zeichen characters reading time"],
   ["case-converter", "text", 73, "2026-03-30", "Case Converter", "UPPER, lower, Title, camelCase and snake_case.", "Schreibweise ändern", "GROSS, klein, Titel, camelCase und snake_case.", "case upper lower gross klein camel snake kebab title"],
@@ -110,7 +113,7 @@ const RAW: Raw[] = [
   ["password", "everyday", 87, "2026-02-20", "Password Generator", "Strong, random passwords, made on your device.", "Passwort-Generator", "Starke, zufällige Passwörter, erzeugt auf deinem Gerät.", "password passwort generator random secure"],
   ["timezone", "everyday", 63, "2026-10-10", "Time Zone Converter", "Find a meeting time across time zones.", "Zeitzonenrechner", "Eine Uhrzeit über Zeitzonen hinweg finden.", "time zone zeitzone uhrzeit meeting utc"],
   ["note-calculator", "calc", 84, "2026-12-22", "Note Calculator", "Write a note and get a result next to every line, with units, percent and dates.", "Notizrechner", "Schreib einen Zettel, daneben steht zu jeder Zeile das Ergebnis, mit Einheiten, Prozent und Datum.", "note calculator notizrechner notepad rechnen zettel soulver units budget taschenrechner calculator summe"],
-  ["e-invoice", "files", 83, "2026-12-22", "E-Invoice Reader", "Read XRechnung and ZUGFeRD invoices, check the sums and get a payment code.", "E-Rechnung lesen", "XRechnung und ZUGFeRD lesbar machen, nachrechnen und per GiroCode bezahlen.", "e-invoice erechnung e-rechnung xrechnung zugferd factur-x invoice rechnung xml viewer girocode epc ubl cii peppol"],
+  ["e-invoice", "files", 83, "2026-12-22", "Invoice Reader", "Read e-invoices and PDF invoices, check the sums and get a payment code.", "Rechnung lesen", "E-Rechnungen und PDF-Rechnungen auslesen, nachrechnen und per GiroCode bezahlen.", "e-invoice erechnung e-rechnung xrechnung zugferd factur-x invoice rechnung xml viewer girocode epc ubl cii peppol"],
   ["anonymize-text", "text", 85, "2026-12-22", "Anonymise Text", "Hide names, addresses and account details before you paste a text into an AI chat, then restore the answer.", "Text anonymisieren", "Namen, Adressen und Kontodaten verbergen, bevor ein Text in einen KI-Chat geht, und die Antwort zurückübersetzen.", "anonymize anonymise anonymisieren pseudonymisieren schwärzen redact privacy datenschutz dsgvo gdpr chatgpt claude ki ai prompt names namen mask placeholder"],
   ["draw-winners", "everyday", 84, "2026-12-22", "Draw Winners", "Draw names from a list, with reserves, a wheel and a proof that everyone can check.", "Gewinner auslosen", "Namen aus einer Liste ziehen, mit Nachrückern, Glücksrad und einem Nachweis, den alle prüfen können.", "random draw raffle giveaway winner picker names lottery auslosung verlosung gewinnspiel los lose wichteln zufall wheel spinner glücksrad"],
   ["random-teams", "everyday", 70, "2026-12-22", "Random Teams", "Split a list of people into fair random teams, by number or size.", "Teams auslosen", "Eine Liste von Personen zufällig und gleichmäßig in Teams aufteilen, nach Anzahl oder Größe.", "random team generator groups gruppen einteilen mannschaften klasse school schule split zufall"],
@@ -170,30 +173,52 @@ export function relatedTools(t: Tool, n = 4) {
   return same.slice(0, n);
 }
 
-/** Lightweight search over both languages. Returns tools sorted by score. */
+/** "Wörter" and "worter" are the same to someone typing quickly. */
+const fold = (x: string) => x.toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const FILLER = new Set("in im zu zum zur als fur von vom nach aus auf der die das den dem ein eine einen mein meine meinen und oder mit ohne bis wie ich online kostenlos gratis machen berechnen ausrechnen a an the to of for from with and or into my how free make calculate".split(" "));
+/** Common endings, so that "Farben" finds "Farbe" and "images" finds "image". */
+const stem = (x: string) => (x.length > 4 ? x.replace(/(?:en|er|es|e|n|s)$/, "") : x);
+
+const termScore = (t: Tool, lang: Locale, term: string): number => {
+  const name = fold(t.name[lang]), other = fold(t.name[lang === "en" ? "de" : "en"]);
+  const words = fold(`${t.keywords} ${SEARCH_WORDS[t.id] ?? ""}`);
+  if (name.startsWith(term)) return 10;
+  if (name.includes(term)) return 6;
+  if (other.includes(term)) return 4;
+  // From the start of a word, otherwise "los" finds everything with "schlossen" in it.
+  if (words.startsWith(term) || words.includes(` ${term}`)) return 3;
+  const root = stem(term);
+  if (root.length > 2 && (name.includes(root) || other.includes(root) || words.startsWith(root) || words.includes(` ${root}`))) return 2;
+  return ` ${fold(t.desc[lang])} ${catById(t.cat).name.toLowerCase()}`.includes(` ${term}`) ? 1 : 0;
+};
+const searchTerms = (q: string) => {
+  const all = fold(q).split(/[\s,;:?!]+/).filter(Boolean);
+  const real = all.filter((x) => !FILLER.has(x));
+  return real.length ? real : all;
+};
+
+/** Lightweight search over both languages. Returns the tools that fit every word, best first. */
 export function searchTools(q: string, lang: Locale, pool: Tool[] = TOOLS): Tool[] {
-  const s = q.trim().toLowerCase();
-  if (!s) return pool;
-  const terms = s.split(/\s+/);
-  const scored = pool
-    .map((t) => {
-      const name = t.name[lang].toLowerCase();
-      const other = t.name[lang === "en" ? "de" : "en"].toLowerCase();
-      const hay = `${name} ${other} ${t.keywords} ${t.desc[lang].toLowerCase()} ${catById(t.cat).name.toLowerCase()}`;
-      let score = 0;
-      for (const term of terms) {
-        if (name.startsWith(term)) score += 10;
-        else if (name.includes(term)) score += 6;
-        else if (other.includes(term)) score += 4;
-        else if (t.keywords.includes(term)) score += 3;
-        else if (hay.includes(term)) score += 1;
-        else return { t, score: 0 };
-      }
-      return { t, score: score + t.pop / 100 };
-    })
+  if (!q.trim()) return pool;
+  const terms = searchTerms(q);
+  return pool
+    .map((t) => ({ t, scores: terms.map((x) => termScore(t, lang, x)) }))
+    .filter((x) => x.scores.every(Boolean))
+    .map((x) => ({ t: x.t, score: x.scores.reduce((a, b) => a + b, 0) + x.t.pop / 100 }))
+    .sort((a, b) => b.score - a.score)
+    .map((x) => x.t);
+}
+
+/** When nothing fits every word: tools that fit at least one of them well. Shown as a guess, not as a hit. */
+export function searchNear(q: string, lang: Locale, pool: Tool[] = TOOLS): Tool[] {
+  const terms = searchTerms(q).filter((x) => x.length > 2);
+  if (!terms.length || terms.length > 5) return [];
+  return pool
+    .map((t) => ({ t, score: terms.map((x) => termScore(t, lang, x)).filter((x) => x > 1).reduce((a, b) => a + b, 0) }))
     .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score);
-  return scored.map((x) => x.t);
+    .sort((a, b) => b.score - a.score || b.t.pop - a.t.pop)
+    .slice(0, 4)
+    .map((x) => x.t);
 }
 
 /* ---------- Apps ----------
@@ -225,8 +250,8 @@ export const APPS: AppDef[] = [
   A("notes-calc", "calc", "note calculator", "notizrechner", "platform", [["note-calculator", "note"]]),
   A("finance", "calc", "finance", "finanzen", "platform", [["loan-calculator", "loan"], ["savings-calculator", "save"], ["inflation-calculator", "inflation"]]),
   A("images", "files", "images", "bilder", "platform", [["image-compress", "compress"], ["image-convert", "convert"]]),
-  A("pdf", "files", "pdf", "pdf", "platform", [["pdf-merge", "merge"]]),
-  A("table", "files", "tables", "tabellen", "platform", [["csv-json", "convert"]]),
+  A("pdf", "files", "pdf", "pdf", "platform", [["pdf-merge", "merge"], ["pdf-compress", "shrink"]]),
+  A("table", "files", "tables", "tabellen", "platform", [["csv-json", "convert"], ["pdf-to-table", "pdf"]]),
   A("invoice", "files", "e-invoice", "e-rechnung", "platform", [["e-invoice", "read"]]),
   A("archive", "files", "archive", "archiv", "platform", [["unzip", "open"], ["zip-files", "pack"]]),
   A("media", "files", "media", "medien", "platform", [["video-cut", "cut"], ["video-convert", "convert"], ["extract-audio", "audio"], ["video-to-gif", "gif"]]),

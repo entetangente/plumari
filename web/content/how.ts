@@ -57,6 +57,14 @@ export const TOOL_HOW: Record<string, L10n<string[]>> = {
     en: ["Add your PDFs.", "Put them in the right order.", "Merge and download."],
     de: ["PDFs hinzufügen.", "In die richtige Reihenfolge bringen.", "Zusammenfügen und herunterladen."],
   },
+  "pdf-to-table": {
+    en: ["Drop a PDF.", "Compare the table with the original and correct it.", "Save it as Word, Excel or CSV."],
+    de: ["PDF ablegen.", "Tabelle mit dem Original vergleichen und korrigieren.", "Als Word, Excel oder CSV speichern."],
+  },
+  "pdf-compress": {
+    en: ["Drop your PDF.", "Choose how small, or set a limit in MB.", "Download the smaller PDF."],
+    de: ["PDF ablegen.", "Wählen, wie klein, oder eine Grenze in MB angeben.", "Kleineres PDF herunterladen."],
+  },
   "csv-json": {
     en: ["Paste CSV or drop a .csv file.", "Check the delimiter and header option.", "Copy or download the JSON."],
     de: ["CSV einfügen oder .csv-Datei ablegen.", "Trennzeichen und Kopfzeile prüfen.", "JSON kopieren oder herunterladen."],

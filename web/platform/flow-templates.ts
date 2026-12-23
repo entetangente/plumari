@@ -52,9 +52,9 @@ export const FLOW_TEMPLATES: FlowTemplate[] = [
   },
   {
     id: "tpl-invoice-table",
-    name: { en: "Check e-invoices and list them", de: "E-Rechnungen prüfen und auflisten" },
+    name: { en: "Check invoices and list them", de: "Rechnungen prüfen und auflisten" },
     result: { en: "A checked table for Excel: one invoice with its items, several as a list.", de: "Eine geprüfte Tabelle für Excel: eine Rechnung mit ihren Positionen, mehrere als Liste." },
-    takes: ["einvoice", "xml"],
+    takes: ["einvoice", "invoicepdf", "xml"],
     accept: ".xml,.pdf,application/pdf,text/xml,application/xml",
     pick: { en: "Choose invoices", de: "Rechnungen wählen" },
     steps: [

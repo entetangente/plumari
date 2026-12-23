@@ -46,6 +46,7 @@ export default function DateApp({ mode = "diff" }: { mode?: string }) {
   const patch = (p: Partial<St>) => docs.store.set((o) => ({ ...o, ...p }));
   const [today] = useState(todayIso);
 
+  const tab = (d: string) => (Number.isNaN(parseIso(d)) ? d : new Intl.DateTimeFormat(lang === "de" ? "de-DE" : "en-GB", { day: "numeric", month: "numeric", year: "numeric", timeZone: "UTC" }).format(parseIso(d)));
   const fmt = new Intl.DateTimeFormat(lang === "de" ? "de-DE" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const short = new Intl.DateTimeFormat(lang === "de" ? "de-DE" : "en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   const nf = new Intl.NumberFormat(lang === "de" ? "de-DE" : "en-GB");
@@ -101,7 +102,7 @@ export default function DateApp({ mode = "diff" }: { mode?: string }) {
         docs.store.newDoc({ ...st, mode: "diff", a: d < t ? d : t, b: d < t ? t : d, year: +d.slice(0, 4) });
       }}
       shareSettings={() => ({ mode: st.mode, region: st.region, week: st.week, incl: st.incl, unit: st.unit })}
-      autoTitle={(x) => (x.mode === "year" ? `${S[lang].modes.year} ${x.year}` : x.mode === "add" ? `${x.a} ${x.n >= 0 ? "+" : "−"} ${Math.abs(x.n)}` : `${x.a} → ${x.b}`)}
+      autoTitle={(x) => (x.mode === "year" ? `${S[lang].modes.year} ${x.year}` : x.mode === "add" ? `${tab(x.a)} ${x.n >= 0 ? "+" : "−"} ${Math.abs(x.n)}` : `${tab(x.a)} → ${tab(x.b)}`)}
       exports={st.mode === "year" && hols.length ? [{ id: "ics", label: s.exportIcs, run: () => downloadText(ics(hols.map((h) => ({ t: h.t, name: s.hol[h.key as keyof typeof s.hol] ?? h.key }))), `feiertage-${st.year}-${st.region}.ics`, "text/calendar") }, { id: "csv", label: "CSV (.csv)", run: () => downloadText(`${s.csvHead}\n${yearText.replace(/\t/g, ";")}`, `feiertage-${st.year}.csv`, "text/csv") }] : []}
       commands={MODES.map((m) => ({ id: `mode-${m}`, label: `${s.mode}: ${s.modes[m]}`, run: () => patch({ mode: m }) }))}
     >

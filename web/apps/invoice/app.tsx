@@ -10,18 +10,21 @@ import { cn, downloadBlob, downloadText, fileText } from "@/lib/utils";
 import { AppFrame, type FileIn } from "@/platform/app-frame";
 import { useDocuments } from "@/platform/documents";
 import type { Command } from "@/platform/commands";
-import { attachments, pdfText } from "@/apps/pdf/lib";
+import { pdfText } from "@/apps/pdf/lib";
 import { qrSvg } from "@/apps/qr/render";
 import { check, dayText, epc, looksLikeInvoice, parseInvoice, profileName, unitName, type Check, type Invoice, type Party, priceText, readTerms } from "./parse";
 import { readablePdf } from "./pdf";
+import { ReadPanel } from "./read-panel";
+import { asInvoice } from "./text";
 import { sampleXml } from "./sample";
 import { S } from "./strings";
 
 /**
- * plumari e-rechnung: makes XRechnung and ZUGFeRD files readable, checks the arithmetic, compares
+ * plumari e-rechnung: reads ordinary PDF invoices from their text (read.ts), makes XRechnung and ZUGFeRD files readable, checks the arithmetic, compares
  * the visible PDF with the data inside it and offers a payment code. Invoices stay on the device.
  */
-type File_ = { id: string; name: string; xml: string; pdf?: Blob; text?: string };
+type File_ = { id: string; name: string; xml: string; pdf?: Blob; text?: string; /** values of an ordinary PDF, corrected by hand if needed; xml is empty then */ read?: Invoice; scan?: boolean };
+const invoiceOf = (f: File_) => f.read ?? parseInvoice(f.xml);
 type St = { files: File_[]; sel: string };
 const APP = "invoice";
 const initial = (): St => ({ files: [], sel: "" });
@@ -35,7 +38,7 @@ export default function InvoiceApp() {
   const docs = useDocuments<St>(APP, { initial, migrate: (x) => {
     const o = { ...initial(), ...(x as Partial<St>) };
     const files = (Array.isArray(o.files) ? o.files : []).filter((f) => f && typeof f.xml === "string" && typeof f.id === "string" && typeof f.name === "string");
-    return { ...o, files: files.map((f) => ({ ...f, pdf: f.pdf instanceof Blob ? f.pdf : undefined, text: typeof f.text === "string" ? f.text : undefined })) };
+    return { ...o, files: files.map((f) => ({ ...f, pdf: f.pdf instanceof Blob ? f.pdf : undefined, text: typeof f.text === "string" ? f.text : undefined, read: f.read ? asInvoice(f.read) : undefined })) };
   } });
   const st = docs.active.state;
   const [msg, setMsg] = useState<string[]>([]);
@@ -43,7 +46,7 @@ export default function InvoiceApp() {
   const rows = useMemo<Row[]>(
     () =>
       st.files.flatMap((f) => {
-        const v = parseInvoice(f.xml);
+        const v = invoiceOf(f);
         if (!v) return [];
         const checks = check(v, f.text);
         return [{ f, v, checks, bad: checks.filter((c) => c.state !== "ok").length }];
@@ -66,7 +69,7 @@ export default function InvoiceApp() {
 
   const add = (f: Omit<File_, "id">) => {
     const id = `iv${Date.now().toString(36)}${seq++}`;
-    docs.store.set((o) => ({ files: [...o.files.filter((x) => x.xml !== f.xml), { ...f, id }], sel: id }));
+    docs.store.set((o) => ({ files: [...o.files.filter((x) => (f.xml ? x.xml !== f.xml : x.name !== f.name || x.pdf?.size !== f.pdf?.size)), { ...f, id }], sel: id }));
   };
   const onOpen = async (f: FileIn) => {
     const name = f.name || (lang === "de" ? "Rechnung.xml" : "invoice.xml");
@@ -74,9 +77,14 @@ export default function InvoiceApp() {
     let why = s.notInvoice(name);
     try {
       if (isPdf && f.blob) {
-        const xml = (await Promise.all((await attachments(f.blob)).map((a) => fileText(new Blob([a.data as BlobPart]))))).find(looksLikeInvoice);
-        if (xml && parseInvoice(xml)) {
-          add({ name, xml, pdf: f.blob, text: await pdfText(f.blob).catch(() => "") });
+        const { readInvoicePdf } = await import("./read");
+        const r = await readInvoicePdf(f.blob);
+        if (r.kind === "data") {
+          add({ name, xml: r.xml, pdf: f.blob, text: await pdfText(f.blob).catch(() => "") });
+          return setMsg([]);
+        }
+        if (r.kind === "scan" || r.sure || r.maybe) {
+          add({ name, xml: "", pdf: f.blob, read: r.invoice, scan: r.kind === "scan" });
           return setMsg([]);
         }
         why = s.plainPdf(name);
@@ -115,10 +123,11 @@ export default function InvoiceApp() {
   const itemsCsv = (v: Invoice) =>
     [[s.item, s.qty, "", s.price, s.vat, s.total].map(q).join(sep), ...v.items.map((i) => [q(i.name), q(String(i.qty).replace(".", lang === "de" ? "," : ".")), q(unitName(i.unit, lang === "de")), q(dec(i.price / i.per)), q(Number.isFinite(i.rate) ? `${num(i.rate)} %` : ""), q(dec(i.total))].join(sep))].join("\n");
   const base = cur ? `${lang === "de" ? "Rechnung" : "invoice"}-${cur.v.number.replace(/[^\w.-]+/g, "-")}` : "";
+  const saveList = () => downloadText(listCsv(), lang === "de" ? "rechnungen.csv" : "invoices.csv", "text/csv");
   const readable = async () => cur && downloadBlob(await readablePdf(cur.v, s as (typeof S)["de"], lang, !!cur.f.pdf), `${base}.pdf`);
 
   const commands: Command[] = [
-    { id: "pdf", label: s.readable, keys: "mod+enter", run: readable, disabled: !cur, inInputs: true },
+    { id: "pdf", label: s.readable, keys: "mod+enter", run: readable, disabled: !cur || !!cur.f.read, inInputs: true },
     { id: "add", label: s.pick, run: pick },
     { id: "sample", label: s.sample, run: () => add({ name: "muster.xml", xml: sampleXml() }) },
   ];
@@ -134,16 +143,16 @@ export default function InvoiceApp() {
       exports={
         cur
           ? [
-              { id: "pdf", label: s.readable, run: readable },
-              { id: "xml", label: s.xml, run: () => downloadText(cur.f.xml, `${base}.xml`, "application/xml") },
+              ...(cur.f.read ? [] : [{ id: "pdf", label: s.readable, run: readable },
+              { id: "xml", label: s.xml, run: () => downloadText(cur.f.xml, `${base}.xml`, "application/xml") }]),
               ...(cur.f.pdf ? [{ id: "orig", label: s.original, run: () => downloadBlob(cur.f.pdf!, cur.f.name) }] : []),
-              { id: "items", label: s.itemsCsv, run: () => downloadText(itemsCsv(cur.v), `${base}.csv`, "text/csv") },
-              { id: "list", label: s.listCsv, run: () => downloadText(listCsv(), lang === "de" ? "rechnungen.csv" : "invoices.csv", "text/csv") },
+              ...(cur.v.items.length ? [{ id: "items", label: s.itemsCsv, run: () => downloadText(itemsCsv(cur.v), `${base}.csv`, "text/csv") }] : []),
+              { id: "list", label: s.listCsv, run: saveList },
             ]
           : []
       }
       commands={commands}
-      autoTitle={(x) => (x.files.length > 1 ? s.list(x.files.length) : x.files[0] ? parseInvoice(x.files[0].xml)?.seller.name.slice(0, 28) : null)}
+      autoTitle={(x) => (x.files.length > 1 ? s.list(x.files.length) : x.files[0] ? invoiceOf(x.files[0])?.seller.name.slice(0, 28) : null)}
     >
       <div className="flex flex-col gap-4">
         {msg.length > 0 && (
@@ -189,7 +198,10 @@ export default function InvoiceApp() {
               <Button onClick={pick}><FilePlus2 size={16} aria-hidden />{s.add}</Button>
             </div>
             <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-              {paper()}
+              {cur.f.read ? (
+                <ReadPanel key={cur.f.id} v={cur.v} pdf={cur.f.pdf} scan={!!cur.f.scan} s={s} lang={lang} onSave={saveList}
+                  onChange={(read, field) => docs.store.set((o) => ({ ...o, files: o.files.map((x) => (x.id === cur.f.id ? { ...x, read } : x)) }), field)} />
+              ) : paper()}
               {side()}
             </div>
           </>
@@ -321,7 +333,7 @@ export default function InvoiceApp() {
               <p className="mb-3 text-[13px] leading-snug text-muted">{s.payHint}</p>
             </>
           ) : (
-            <p className="text-sm text-muted">{credit ? s.refund : ["49", "59"].includes(v.pay.code) ? s.debit : s.noPay}</p>
+            <p className="text-sm text-muted">{credit ? s.refund : ["49", "59"].includes(v.pay.code) ? s.debit : v.pay.code === "paid" ? s.paid : cur!.f.read ? s.noCode : s.noPay}</p>
           )}
           {v.pay.iban && (
             <dl className="flex flex-col gap-2 text-sm">

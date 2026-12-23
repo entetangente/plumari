@@ -30,6 +30,8 @@ export const TOOL_SLUGS: Record<string, Slug> = {
   "image-compress": { en: "image-compressor", de: "bilder-verkleinern" },
   "image-convert": { en: "image-converter", de: "bilder-umwandeln" },
   "pdf-merge": { en: "merge-pdf", de: "pdf-zusammenfuegen" },
+  "pdf-to-table": { en: "pdf-to-table", de: "pdf-zu-tabelle" },
+  "pdf-compress": { en: "compress-pdf", de: "pdf-verkleinern" },
   "csv-json": { en: "csv-to-json", de: "csv-zu-json" },
   "word-counter": { en: "word-counter", de: "woerter-zaehlen" },
   "case-converter": { en: "case-converter", de: "gross-kleinschreibung" },

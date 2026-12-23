@@ -1,5 +1,6 @@
 "use client";
 import { withoutPhotoData } from "@/lib/photo-meta";
+import { linesOf } from "./lines";
 /** PDF helpers: page count and building output with pdf-lib, thumbnails with pdf.js. */
 export type PFile = { id: string; name: string; blob: Blob; pages: number };
 export type PPage = { fid: string; i: number; rot: number };
@@ -70,11 +71,12 @@ export function parseRanges(src: string, n: number): number[][] | null {
   return groups.length ? groups : null;
 }
 
+/** The legacy build also runs in the older WebKit of a Mac with macOS 14, which the desktop app supports. */
 type PdfJs = typeof import("pdfjs-dist");
 let lib: Promise<PdfJs> | null = null;
 const cache = new WeakMap<Blob, Promise<import("pdfjs-dist").PDFDocumentProxy>>();
 function pdfjs() {
-  lib ??= import("pdfjs-dist").then((m) => {
+  lib ??= (import("pdfjs-dist/legacy/build/pdf.mjs") as Promise<PdfJs>).then((m) => {
     m.GlobalWorkerOptions.workerSrc = "/vendor/pdf.worker.min.mjs";
     return m;
   });
@@ -85,6 +87,8 @@ async function open(blob: Blob) {
   if (!cache.has(blob)) cache.set(blob, blob.arrayBuffer().then((b) => m.getDocument({ data: new Uint8Array(b) }).promise));
   return cache.get(blob)!;
 }
+/** The document for reading more than a picture of it. Opened once per file. */
+export const openPdf = (blob: Blob) => open(blob);
 export async function renderThumb(blob: Blob, index: number, canvas: HTMLCanvasElement, width: number) {
   const doc = await open(blob);
   const page = await doc.getPage(index + 1);
@@ -106,6 +110,14 @@ export async function attachments(blob: Blob): Promise<{ name: string; data: Uin
     if (data) out.push({ name: a.filename ?? id, data });
   }
   return out;
+}
+
+/** Printed lines of the first pages, with positions, for reading forms and invoices. */
+export async function pdfLines(blob: Blob, maxPages = 6) {
+  const doc = await open(blob);
+  const out: ReturnType<typeof linesOf> = [];
+  for (let i = 1; i <= Math.min(maxPages, doc.numPages); i++) out.push(...linesOf(await (await doc.getPage(i)).getTextContent()));
+  return { lines: out, pages: doc.numPages };
 }
 
 /** Plain text of the first pages. */

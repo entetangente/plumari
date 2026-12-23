@@ -7,7 +7,8 @@ export type Extra = { charge: boolean; amount: number; reason: string; percent: 
 export type Item = { id: string; name: string; desc: string; note: string; qty: number; unit: string; price: number; per: number; rate: number; cat: string; total: number; extras: Extra[]; /** heading or remark inside the list, its amount is already part of other lines */ info?: boolean };
 export type Tax = { cat: string; rate: number; basis: number; amount: number; reason: string };
 export type Invoice = {
-  syntax: "UBL" | "CII";
+  /** TEXT: read from the printed words of an ordinary PDF, see text.ts */
+  syntax: "UBL" | "CII" | "TEXT";
   profile: string;
   type: string;
   number: string;
@@ -317,6 +318,16 @@ export function check(v: Invoice, pdf?: string, today = localDay()): Check[] {
   const n = (x: number) => (Number.isFinite(x) ? x.toFixed(2) : "–");
   const s = v.sums;
 
+  if (v.syntax === "TEXT") {
+    // Read from the page, so only what can be worked out is checked, and nothing is said about the law.
+    const gaps = [!v.seller.name && "seller", !v.number && "number", !v.date && "date", !Number.isFinite(s.gross) && "amount"].filter(Boolean) as string[];
+    if (gaps.length) add("unread", "warn", gaps.join(","));
+    if (Number.isFinite(s.net) && Number.isFinite(s.tax) && Number.isFinite(s.gross)) add("gross", near(s.net + s.tax, s.gross) ? "ok" : "err", n(s.net + s.tax), n(s.gross));
+    if (v.pay.iban) add("iban", ibanOk(v.pay.iban) ? "ok" : "err");
+    if (isDay(v.due) && v.due < today && !PAID.includes(v.pay.code)) add("due", "warn", v.due);
+    return out;
+  }
+
   const missing = [
     !v.number && "number",
     !v.date && "date",
@@ -376,12 +387,14 @@ export function check(v: Invoice, pdf?: string, today = localDay()): Check[] {
   return out;
 }
 
+/** Collected by the seller (49, 59) or already paid: a payment code would make people pay twice. */
+const PAID = ["49", "59", "paid"];
+
 /** Payload of the "GiroCode" (EPC069-12, version 002), read by German and Austrian banking apps. */
 export function epc(v: Invoice): string | null {
   const credit = v.type === "381" || v.type === "261";
   if (credit || v.currency !== "EUR" || !ibanOk(v.pay.iban) || !(v.sums.payable > 0) || v.sums.payable > 999999999.99) return null;
-  // Direct debits are collected by the seller, so there is nothing to transfer.
-  if (["49", "59"].includes(v.pay.code)) return null;
+  if (PAID.includes(v.pay.code)) return null;
   const clean = (s: string, n: number) => s.replace(/\s+/g, " ").trim().slice(0, n);
   const name = clean(v.pay.name || v.payee || v.seller.name, 70);
   const text = clean(v.pay.reference || v.number, 140);

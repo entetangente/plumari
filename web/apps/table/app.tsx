@@ -1,16 +1,18 @@
 "use client";
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Loader2,
   Plus,
   Search,
   Trash2,
 } from "lucide-react";
 import { useLang } from "@/components/providers/lang";
-import { Panel, Stat, Toolbar } from "@/components/tool/panel";
+import { Dropzone } from "@/components/tool/dropzone";
+import { ErrorNote, Panel, Stat, Toolbar } from "@/components/tool/panel";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Checkbox, Input, Select } from "@/components/ui/field";
@@ -38,6 +40,10 @@ import {
   toXlsx,
   type Grid,
 } from "./lib";
+import { openPdf } from "@/apps/pdf/lib";
+import { toDocx } from "./docx";
+import { best, MAX_PAGES, PdfProblem, readPdf, type Found } from "./pdf";
+import { Original, SourceBar, type Source } from "./pdf-panel";
 import { S } from "./strings";
 
 /** plumari tabellen: open, edit, clean, analyse and convert tables (CSV, TSV, Excel, JSON, Markdown, SQL). */
@@ -56,6 +62,8 @@ type St = {
   nest: boolean;
   table: string;
   sort?: { col: number; dir: 1 | -1 };
+  /** the PDF this table was taken from */
+  pdf?: Source;
 };
 const APP = "table";
 const SAMPLE: Grid = [
@@ -85,6 +93,21 @@ const DELIMS: [string, string][] = [
 ];
 const PAGE = 200;
 
+const strings = (g: unknown): Grid => square((Array.isArray(g) ? g : []).filter(Array.isArray).map((r) => r.map((c) => (typeof c === "string" ? c : String(c ?? "")))));
+/** A PDF from storage: only with its file and at least one part that is a real table. */
+function source(x: unknown): Source | undefined {
+  const o = x as Partial<Source> | undefined;
+  if (!(o?.blob instanceof Blob) || !Array.isArray(o.list)) return undefined;
+  const list = o.list.filter((f) => f && typeof f === "object").map((f): Found => ({ kind: oneOf(f.kind, ["table", "text", "all"], "table"), page: Math.max(0, Math.trunc(Number(f.page)) || 0), pages: Math.max(1, Math.trunc(Number(f.pages)) || 1), title: String(f.title ?? ""), header: f.header !== false, grid: strings(f.grid) })).filter((f) => f.grid.length);
+  if (!list.length) return undefined;
+  return { blob: o.blob, name: String(o.name ?? "PDF"), pages: Math.max(1, Math.trunc(Number(o.pages)) || 1), list, pick: Number.isInteger(o.pick) && list[o.pick!] ? o.pick! : 0, show: o.show !== false };
+}
+/** "21,3" means a decimal comma; then cells are separated by semicolons and numbers read the German way. */
+const commas = (g: Grid) => {
+  const all = g.flat();
+  return all.some((c) => /\d,\d{1,2}(?!\d)/.test(c)) && !all.some((c) => /(?<![\d.])\d+\.\d{1,2}(?![\d.])/.test(c));
+};
+
 export default function TableApp({ mode = "edit" }: { mode?: string }) {
   const { lang } = useLang();
   const s = S[lang];
@@ -104,7 +127,8 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
         delim: oneOf(o.delim, DELIMS.map((d) => d[0]), ","),
         raw: typeof o.raw === "string" ? o.raw : undefined,
         sort: undefined,
-        grid: square((Array.isArray(o.grid) ? o.grid : SAMPLE).filter(Array.isArray).map((r) => r.map((c) => (typeof c === "string" ? c : String(c ?? ""))))),
+        grid: strings(Array.isArray(o.grid) ? o.grid : SAMPLE),
+        pdf: source(o.pdf),
       };
     },
   });
@@ -163,8 +187,58 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
     nl,
   ]);
 
+  const [reading, setReading] = useState<{ i: number; of: number } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const busy = useRef(false);
+  const openPdfFile = async (f: { name: string; blob: Blob }) => {
+    // A file dropped on the drop area reaches the frame around it as well.
+    if (busy.current) return;
+    busy.current = true;
+    const before = docs.active;
+    setProblem(null);
+    setReading({ i: 1, of: 1 });
+    try {
+      let pages = 1;
+      const list = await readPdf(
+        async () => {
+          const d = await openPdf(f.blob);
+          pages = d.numPages;
+          return d;
+        },
+        s.names,
+        (i, of) => setReading({ i, of }),
+      );
+      const pick = best(list);
+      docs.store.newDoc(
+        {
+          ...initial("edit"),
+          grid: list[pick].grid,
+          header: list[pick].header,
+          delim: commas(list[pick].grid) ? ";" : ",",
+          pdf: { blob: f.blob, name: f.name, pages: Math.min(pages, MAX_PAGES), list, pick, show: matchMedia("(min-width: 1024px)").matches },
+        },
+        f.name.replace(/\.pdf$/i, ""),
+      );
+      if (before.updated === 0) docs.store.dropDraft(before.id);
+      if (pages > MAX_PAGES) setProblem(s.pdf.cut(MAX_PAGES));
+    } catch (e) {
+      setProblem(s.pdf.problem[e instanceof PdfProblem ? e.why : "broken"](f.name));
+    } finally {
+      busy.current = false;
+      setReading(null);
+    }
+  };
+  /** Another part of the PDF. Corrections made to the current one stay with it. */
+  const pickPart = (i: number) =>
+    docs.store.set((o) => {
+      if (!o.pdf?.list[i]) return o;
+      const list = o.pdf.list.with(o.pdf.pick, { ...o.pdf.list[o.pdf.pick], grid: o.grid, header: o.header });
+      return { ...o, pdf: { ...o.pdf, list, pick: i }, grid: list[i].grid, header: list[i].header, delim: commas(list[i].grid) ? ";" : ",", raw: undefined, sort: undefined };
+    });
+
   const onOpen = async (f: FileIn) => {
     const name = f.name.replace(/\.[^.]+$/, "");
+    if (f.blob && (f.mime === "application/pdf" || /\.pdf$/i.test(f.name))) return openPdfFile({ name: f.name, blob: f.blob });
     if (f.blob && /sheet|excel|\.xlsx$/i.test(f.mime + f.name)) {
       const g = await fromXlsx(f.blob); // throws for damaged files, AppFrame says so
       docs.store.newDoc(
@@ -180,7 +254,11 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
     );
   };
 
-  const fileBase = (docs.active.title || "tabelle").replace(/[^\w.-]+/g, "-");
+  const fileBase = (docs.active.title || "tabelle").replace(/[^\p{L}\p{N}_.-]+/gu, "-");
+  const saveWord = () => downloadBlob(toDocx(st.grid, st.header, nl), `${fileBase}.docx`);
+  const saveExcel = () => downloadBlob(toXlsx(st.grid, st.header, nl), `${fileBase}.xlsx`);
+  // The page "PDF to table" asks for a PDF first; the example table would only be in the way.
+  const wantsPdf = mode === "pdf" && !st.pdf;
   const EXT: Record<Target, [string, string]> = {
     json: ["json", "application/json"],
     csv: ["csv", "text/csv"],
@@ -206,9 +284,11 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
         ".md",
         ".txt",
         ".xlsx",
+        "application/pdf",
+        ".pdf",
       ]}
       onOpen={onOpen}
-      share={() => st}
+      share={() => ({ ...st, pdf: undefined })}
       shareSettings={() => ({
         mode: st.mode,
         header: st.header,
@@ -219,7 +299,7 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
         nest: st.nest,
         table: st.table,
       })}
-      next={rows ? "table" : null}
+      next={rows && !(wantsPdf && !docs.active.updated) ? "table" : null}
       toTray={() =>
         rows || cols
           ? {
@@ -248,9 +328,9 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
         {
           id: "xlsx",
           label: "Excel (.xlsx)",
-          run: () =>
-            downloadBlob(toXlsx(st.grid, st.header, nl), `${fileBase}.xlsx`),
+          run: saveExcel,
         },
+        { id: "docx", label: "Word (.docx)", run: saveWord },
         {
           id: "tsv",
           label: "TSV (.tsv)",
@@ -351,6 +431,20 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
       }
     >
       <div className="flex flex-col gap-4">
+        <p role="status" className={reading ? "flex items-center gap-2 text-sm font-medium" : "sr-only"}>
+          {reading && (
+            <>
+              <Loader2 size={16} className="animate-spin text-cat" aria-hidden />
+              {s.pdf.reading(reading.i, reading.of)}
+            </>
+          )}
+        </p>
+        {problem && <ErrorNote>{problem}</ErrorNote>}
+        {wantsPdf && (
+          <Dropzone accept="application/pdf,.pdf" multiple={false} compact={docs.active.updated > 0} hint={s.pdf.drop} onFiles={([f]) => f && openPdfFile({ name: f.name, blob: f })} />
+        )}
+        {wantsPdf && !docs.active.updated ? null : (
+          <>
         <div className="flex flex-wrap items-center gap-3">
           <Segmented
             label={s.mode}
@@ -366,15 +460,28 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
           </span>
         </div>
 
-        {st.mode === "edit" && (
-          <Editor
-            st={st}
+        {st.pdf && (
+          <SourceBar
+            src={st.pdf}
             s={s}
-            lang={nl}
-            kinds={kinds}
-            patch={patch}
-            setGrid={setGrid}
+            onPick={pickPart}
+            onShow={() => docs.store.setQuiet((o) => (o.pdf ? { ...o, pdf: { ...o.pdf, show: !o.pdf.show } } : o))}
+            onWord={saveWord}
+            onExcel={saveExcel}
           />
+        )}
+        {st.mode === "edit" && (
+          <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-4", st.pdf?.show && "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]")}>
+            {st.pdf?.show && <Original key={`${docs.active.id}:${st.pdf.pick}`} src={st.pdf} s={s} />}
+            <Editor
+              st={st}
+              s={s}
+              lang={nl}
+              kinds={kinds}
+              patch={patch}
+              setGrid={setGrid}
+            />
+          </div>
         )}
 
         {st.mode === "convert" && (
@@ -492,6 +599,8 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
         {st.mode === "stats" && (
           <Stats grid={grid} header={st.header} s={s} lang={lang} nl={nl} />
         )}
+          </>
+        )}
       </div>
     </AppFrame>
   );
@@ -564,10 +673,16 @@ function Editor({
   const numeric = (x: number) =>
     kinds[x] === "integer" || kinds[x] === "number";
 
+  // Next to the original only what is needed for correcting; hiding it brings the rest back.
+  const beside = !!st.pdf?.show && st.view === "grid" && !q;
+  const size = (x: number) => (st.pdf ? Math.min(24, Math.max(6, ...g.slice(0, 200).map((r) => r[x]?.length ?? 0))) : undefined);
+  // Sentences from a PDF have to be readable to be compared, so they wrap.
+  const long = (g[0] ?? []).map((_, x) => !!st.pdf && g.some((r, y) => y >= start && (r[x]?.length ?? 0) > 28));
+
   return (
-    <div className="flex flex-col gap-3">
-      <Toolbar>
-        <Segmented
+    <div className="flex min-w-0 flex-col gap-3">
+      <Toolbar className={beside ? "py-2" : undefined}>
+        {!beside && <Segmented
           size="sm"
           label={s.view}
           value={st.view}
@@ -576,10 +691,10 @@ function Editor({
             { value: "grid", label: s.views.grid },
             { value: "text", label: s.views.text },
           ]}
-        />
+        />}
         {st.view === "grid" && (
           <>
-            <label className="relative flex items-center">
+            {!beside && <label className="relative flex items-center">
               <Search
                 size={16}
                 aria-hidden
@@ -592,7 +707,7 @@ function Editor({
                 aria-label={s.filter}
                 className="h-9 w-56 pl-9"
               />
-            </label>
+            </label>}
             {q && (
               <span className="text-sm text-muted">{s.matches(matches)}</span>
             )}
@@ -653,7 +768,7 @@ function Editor({
                   {g[0].map((c, x) => (
                     <th
                       key={x}
-                      className="group min-w-[140px] border-b border-l border-line bg-surface-2 p-0 text-left"
+                      className={cn("group border-b border-l border-line bg-surface-2 p-0 text-left", !st.pdf && "min-w-[140px]")}
                     >
                       <div className="flex items-center">
                         {!st.header ? (
@@ -663,6 +778,7 @@ function Editor({
                         ) : (
                         <input
                           value={c}
+                          size={st.pdf ? Math.max(4, Math.min(20, c.length)) : undefined}
                           onChange={(e) => setCell(0, x, e.target.value)}
                           onPaste={(e) => {
                             const t = e.clipboardData.getData("text");
@@ -726,9 +842,11 @@ function Editor({
                   {g[y].map((c, x) => (
                     <td
                       key={x}
-                      className="min-w-[140px] border-b border-l border-line p-0"
+                      className={cn("border-b border-l border-line p-0", long[x] ? "w-[70%] min-w-[260px]" : !st.pdf && "min-w-[140px]")}
                     >
-                      <input
+                      <Cell
+                        long={long[x]}
+                        size={size(x)}
                         value={c}
                         onChange={(e) => setCell(y, x, e.target.value)}
                         onPaste={(e) => {
@@ -766,7 +884,18 @@ function Editor({
           )}
         </div>
       )}
-      <p className="text-[13px] text-muted">{s.pasteHint}</p>
+      <p className="text-[13px] text-muted">{!st.pdf ? s.pasteHint : st.pdf.list[st.pdf.pick]?.kind === "table" ? s.pdf.compare : s.pdf.check}</p>
+    </div>
+  );
+}
+
+/** A field of one line, or one that grows with its text: the hidden copy gives the height. */
+function Cell({ long, size, className, ...props }: { long: boolean; size?: number; value: string; className: string } & Pick<React.ComponentProps<"input">, "aria-label"> & { onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void; onPaste: (e: React.ClipboardEvent) => void }) {
+  if (!long) return <input {...props} size={size} className={className} />;
+  return (
+    <div className="grid leading-snug">
+      <span aria-hidden className="invisible col-start-1 row-start-1 min-h-9 px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{props.value + " "}</span>
+      <textarea {...props} rows={1} className="col-start-1 row-start-1 h-full w-full resize-none overflow-hidden bg-transparent px-3 py-2 outline-none [overflow-wrap:anywhere] focus:bg-cat-tint" />
     </div>
   );
 }

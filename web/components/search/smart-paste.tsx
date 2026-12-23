@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowDownToLine, ClipboardPaste, FileUp, ShieldCheck, X } from "lucide-react";
@@ -8,7 +8,8 @@ import { useLang } from "@/components/providers/lang";
 import { Button } from "@/components/ui/button";
 import { Emblem } from "@/components/brand/emblem";
 import { cn } from "@/lib/utils";
-import { CATCH_EVENT, detect, resolve, type Match } from "@/platform/content";
+import { CATCH_EVENT, detect, detectPaste, resolve, type Match } from "@/platform/content";
+import { lookInside } from "@/platform/inspect";
 import { handOff, type Handoff } from "@/platform/handoff";
 import { flowsFor, startFlow, useFlows } from "@/platform/flows";
 import { FlowCommands } from "@/platform/flows-section";
@@ -24,13 +25,16 @@ const T = {
   en: {
     found: (k: string) => `That looks like ${k}.`,
     files: (n: number, k: string) => `These are ${n} ${k}.`,
+    looking: "plumari is taking a look inside.",
     tryIt: "Try it with",
     zone: "Paste or drop anything here",
+    zoneTouch: "Paste something or choose a file",
     zoneSub: "Text, a table, a link, a date, a PDF, images. plumari recognises it on your device and opens the right app.",
     pasteBtn: "Paste",
     pick: "Choose files",
     keys: (mac: boolean) => (mac ? "or press ⌘V anywhere on the page" : "or press Ctrl+V anywhere on the page"),
-    clipEmpty: "The clipboard holds no text. Press Ctrl+V or ⌘V instead, or drop a file.",
+    clipEmpty: "Nothing arrived from the clipboard. Press Ctrl+V or ⌘V instead, or choose a file.",
+    clipEmptyTouch: "Nothing arrived from the clipboard. Hold the search field above and tap Paste, or choose a file.",
     samples: { json: "JSON", table: "a table", url: "a link", unit: "350 °F" },
     local: "Recognised on your device",
     drop: "Drop it, plumari will recognise it",
@@ -41,13 +45,16 @@ const T = {
   de: {
     found: (k: string) => `Das sieht aus wie ${k}.`,
     files: (n: number, k: string) => `Das sind ${n} ${k}.`,
+    looking: "plumari sieht kurz hinein.",
     tryIt: "Ausprobieren mit",
     zone: "Hier etwas einfügen oder Datei hineinziehen",
+    zoneTouch: "Etwas einfügen oder Datei auswählen",
     zoneSub: "Text, eine Tabelle, ein Link, ein Datum, ein PDF, Bilder. plumari erkennt es auf deinem Gerät und öffnet die passende App.",
     pasteBtn: "Einfügen",
     pick: "Dateien auswählen",
     keys: (mac: boolean) => (mac ? "oder irgendwo auf der Seite ⌘V drücken" : "oder irgendwo auf der Seite Strg+V drücken"),
-    clipEmpty: "In der Zwischenablage ist kein Text. Drück stattdessen ⌘V oder Strg+V, oder leg eine Datei ab.",
+    clipEmpty: "Aus der Zwischenablage kam nichts an. Drück stattdessen Strg+V oder ⌘V, oder wähle eine Datei.",
+    clipEmptyTouch: "Aus der Zwischenablage kam nichts an. Halte das Suchfeld oben gedrückt und tippe auf „Einsetzen“ oder „Einfügen“, oder wähle eine Datei.",
     samples: { json: "JSON", table: "einer Tabelle", url: "einem Link", unit: "350 °F" },
     local: "Auf deinem Gerät erkannt",
     drop: "Loslassen, plumari erkennt die Datei",
@@ -64,7 +71,7 @@ const SAMPLES = {
   unit: "350 °F",
 };
 
-type Caught = { match: Match | null; content: Handoff[] };
+type Caught = { match: Match | null; content: Handoff[]; /** still looking inside the files, so no buttons yet */ looking?: boolean };
 const CATCH = CATCH_EVENT;
 
 const noop = () => () => {};
@@ -73,23 +80,67 @@ const noop = () => () => {};
 const CATCH_FILES = "plumari:catch-files";
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
+/** Text or a copied picture, such as a screenshot. One call only, because Safari asks each time. */
+async function readClipboard(): Promise<{ text: string; files: File[] }> {
+  if (!navigator.clipboard.read) return { text: await navigator.clipboard.readText(), files: [] };
+  const files: File[] = [];
+  let text = "";
+  for (const item of await navigator.clipboard.read()) {
+    if (item.types.includes("text/plain")) text += await (await item.getType("text/plain")).text();
+    else {
+      const type = item.types.find((x) => x.startsWith("image/"));
+      if (type) files.push(new File([await item.getType(type)], `bild.${type.split("/")[1].replace("jpeg", "jpg").replace("svg+xml", "svg")}`, { type }));
+    }
+  }
+  return { text, files: text.trim() ? [] : files };
+}
+
 /**
  * Start page drop zone under the search: says plainly that you can paste or drop here,
  * with buttons for people who would rather click. It hides while a suggestion is showing.
  */
+/**
+ * Slots React has taken over. Putting the card into server HTML that is still waiting for hydration
+ * makes React throw that part of the page away, and the card with it.
+ */
+const readySlots = new Set<HTMLElement>();
+const slotListeners = new Set<() => void>();
+let slotVersion = 0;
+const slotsChanged = () => {
+  slotVersion++;
+  slotListeners.forEach((f) => f());
+};
+const watchSlots = (f: () => void) => {
+  slotListeners.add(f);
+  return () => void slotListeners.delete(f);
+};
+
 export function SmartPaste() {
+  const slotRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = slotRef.current;
+    if (!el) return;
+    readySlots.add(el);
+    slotsChanged();
+    return () => {
+      readySlots.delete(el);
+      slotsChanged();
+    };
+  }, []);
   const { lang } = useLang();
   const s = T[lang];
   const mac = useSyncExternalStore(noop, isMac, () => true);
   const [note, setNote] = useState("");
   const paste = async () => {
+    const empty = matchMedia("(pointer: coarse)").matches ? s.clipEmptyTouch : s.clipEmpty;
     setNote("");
     try {
-      const text = await navigator.clipboard.readText();
-      if (text.trim()) window.dispatchEvent(new CustomEvent(CATCH, { detail: text }));
-      else setNote(s.clipEmpty);
+      const { text, files } = await readClipboard();
+      if (files.length) window.dispatchEvent(new CustomEvent(CATCH_FILES, { detail: files }));
+      else if (text.trim()) window.dispatchEvent(new CustomEvent(CATCH, { detail: text }));
+      else setNote(empty);
     } catch {
-      setNote(s.clipEmpty);
+      setNote(empty);
     }
   };
   const pick = () => {
@@ -100,14 +151,14 @@ export function SmartPaste() {
     i.click();
   };
   return (
-    <div id="paste-slot" className="mt-3">
+    <div ref={slotRef} id="paste-slot" className="mt-3">
       <div className="paste-zone flex flex-col gap-3 rounded-md border-2 border-dashed border-line-strong bg-surface/70 p-4 transition-colors [#paste-slot:has([data-caught])_&]:hidden [[data-dragging]_&]:border-primary [[data-dragging]_&]:bg-primary/8">
         <div className="flex items-start gap-3">
           <span aria-hidden className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-sm bg-primary/10 text-primary">
             <ArrowDownToLine size={19} />
           </span>
           <div className="min-w-0">
-            <p className="text-[16px] font-semibold">{s.zone}</p>
+            <p className="text-[16px] font-semibold"><span className="pointer-coarse:hidden">{s.zone}</span><span className="pointer-fine:hidden">{s.zoneTouch}</span></p>
             <p className="mt-0.5 text-[13px] leading-relaxed text-muted max-sm:hidden">{s.zoneSub}</p>
           </div>
         </div>
@@ -139,6 +190,7 @@ export function SmartPaste() {
 const typing = (el: EventTarget | null) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el as HTMLElement)?.isContentEditable;
 
 export function ContentCatcher() {
+  useSyncExternalStore(watchSlots, () => slotVersion, () => 0);
   const { lang } = useLang();
   const s = T[lang];
   const router = useRouter();
@@ -154,8 +206,11 @@ export function ContentCatcher() {
   }
 
   useEffect(() => {
+    // Only the latest drop may show its card, and only once.
+    let asked = 0;
     const fromText = (text: string) => {
-      const m = detect({ text });
+      asked++;
+      const m = detectPaste(text);
       if (!m) return false;
       setC({ match: m, content: [{ app: "", name: "", mime: m.type.mime, text: m.text ?? text }] });
       return true;
@@ -164,7 +219,32 @@ export function ContentCatcher() {
       if (!files.length) return false;
       const m = detect({ file: { name: files[0].name, type: files[0].type } });
       const same = m ? files.filter((f) => detect({ file: { name: f.name, type: f.type } })?.type.id === m.type.id) : [];
-      setC({ match: m, content: same.map((f) => ({ app: "", name: f.name, mime: f.type, text: "", blob: f })) });
+      const caught = (match: Match | null, list: File[]): Caught => ({ match, content: list.map((f) => ({ app: "", name: f.name, mime: f.type, text: "", blob: f })) });
+      const turn = ++asked;
+      const first = caught(m, same);
+      const inside = lookInside(files);
+      if (!inside) {
+        setC(first);
+        return true;
+      }
+      // Whether a PDF is an invoice shows only inside it. That takes a moment, so the buttons wait
+      // instead of changing under someone's finger.
+      const wait: Caught = { ...first, looking: true };
+      setC(wait);
+      let shown = false;
+      const show = () => {
+        if (!shown && turn === asked) setC((now) => (now === wait ? first : now));
+        shown = true;
+      };
+      const timer = setTimeout(show, 2500);
+      void inside.then((better) => {
+        clearTimeout(timer);
+        if (!better) return show();
+        if (turn !== asked) return;
+        // Closed in the meantime means closed.
+        setC((now) => (now === wait || now === first ? caught(better, files) : now));
+        shown = true;
+      });
       return true;
     };
     const onPaste = (e: ClipboardEvent) => {
@@ -255,7 +335,7 @@ export function ContentCatcher() {
         <Emblem cat={m?.type.cat ?? "everyday"} size={32} />
         <div className="min-w-0 flex-1">
           <p className="text-[15px] font-semibold">
-            {m ? (c.content.length > 1 ? s.files(c.content.length, (m.type.many ?? m.type.name)[lang]) : s.found(m.type.name[lang])) : s.unknown}
+            {c.looking ? s.looking : m ? (c.content.length > 1 ? s.files(c.content.length, (m.type.many ?? m.type.name)[lang]) : s.found(m.type.name[lang])) : s.unknown}
           </p>
           <p className="flex items-center gap-1.5 text-[13px] text-muted">
             <ShieldCheck size={14} className="text-ok" aria-hidden />
@@ -265,7 +345,7 @@ export function ContentCatcher() {
         </div>
         <Button size="iconSm" variant="ghost" aria-label={s.close} onClick={() => setC(null)}><X size={16} /></Button>
       </div>
-      {m && (
+      {m && !c.looking && (
         <div className="flex flex-wrap gap-2">
           {m.type.actions.slice(0, slot ? 4 : 3).map((x, i) => (
             <Button key={i} size="sm" variant={i === 0 ? "cat" : "secondary"} autoFocus={i === 0} onClick={() => go(i)} className="h-auto min-h-9 max-w-full shrink py-1.5 text-left whitespace-normal">
@@ -277,13 +357,14 @@ export function ContentCatcher() {
               key={f.id}
               size="sm"
               variant="ink"
+              className="h-auto min-h-9 max-w-full shrink py-1.5 text-left whitespace-normal"
               onClick={() => {
                 const tool = startFlow(f, c.content);
                 setC(null);
                 if (tool) router.push(toolHref(lang, tool));
               }}
             >
-              <Workflow size={15} aria-hidden />
+              <Workflow size={15} aria-hidden className="shrink-0" />
               {s.flow(f.name)}
             </Button>
           ))}
@@ -295,7 +376,7 @@ export function ContentCatcher() {
   return (
     <>
       <FlowCommands />
-      {card && (slot ? createPortal(card, slot) : card)}
+      {card && (slot ? readySlots.has(slot) && createPortal(card, slot) : card)}
       {dragging && (
         <div className="pointer-events-none fixed inset-3 z-[60] flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-primary/8 backdrop-blur-[1px]">
           <span className="flex items-center gap-2 rounded-md bg-surface px-4 py-3 text-base font-semibold shadow-lg">

@@ -3,7 +3,7 @@
 import { startTransition, useDeferredValue, useEffect, useMemo, useState, ViewTransition } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Search, Star, Check, X } from "lucide-react";
-import { CATEGORIES, TOOLS, searchTools, type CatId } from "@/lib/catalog";
+import { CATEGORIES, TOOLS, searchNear, searchTools, type CatId } from "@/lib/catalog";
 import { useLang } from "@/components/providers/lang";
 import { useFavorites } from "@/components/providers/favorites";
 import { ToolCard } from "./tool-card";
@@ -36,15 +36,16 @@ export function Explore() {
   }, [q, cats, favOnly, sort, pathname]);
 
   const dq = useDeferredValue(q);
-  const list = useMemo(() => {
+  const { list, near } = useMemo(() => {
     let pool = TOOLS;
     if (cats.length) pool = pool.filter((x) => cats.includes(x.cat));
     if (favOnly) pool = pool.filter((x) => favs.includes(x.id));
     const res = searchTools(dq, lang, pool);
-    if (dq.trim()) return res;
-    return [...res].sort((a, b) =>
+    if (dq.trim()) return res.length ? { list: res, near: false } : { list: searchNear(dq, lang, pool), near: true };
+    const sorted = [...res].sort((a, b) =>
       sort === "az" ? a.name[lang].localeCompare(b.name[lang], lang) : sort === "new" ? (b.updated ?? b.added).localeCompare(a.updated ?? a.added) : b.pop - a.pop,
     );
+    return { list: sorted, near: false };
   }, [dq, cats, favOnly, sort, favs, lang]);
 
   const toggle = (c: CatId) => startTransition(() => setCats((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c])));
@@ -111,7 +112,7 @@ export function Explore() {
       </div>
 
       <p className="mb-4 text-sm text-muted" aria-live="polite">
-        {t.explore.count(list.length)}
+        {near && list.length ? t.search.near : t.explore.count(list.length)}
         {catNames.length > 0 && ` · ${catNames.join(", ")}`}
       </p>
 

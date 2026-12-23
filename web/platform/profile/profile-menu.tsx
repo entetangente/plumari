@@ -26,7 +26,7 @@ export function ProfileMenu({ bare = false }: { bare?: boolean }) {
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger aria-label={active.name ? `${s.label}: ${active.name}` : s.label} title={s.label} className={cn("relative inline-flex items-center justify-center text-ink transition-colors hover:bg-surface-2", bare ? "size-11 rounded-sm" : "size-10 rounded-[10px] border border-line bg-surface hover:border-line-strong")}>
-        <PersonalFeather size={24} />
+        <PersonalFeather size={24} plain />
         {trouble && <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-err" />}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>

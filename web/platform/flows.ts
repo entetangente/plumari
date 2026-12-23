@@ -43,8 +43,14 @@ export function listFlows(): Flow[] {
 }
 export const getFlow = (id: string) => templateFlow(id) ?? readPref<Flow | null>(`flow:${id}`, null);
 
+/** The name offered for a new flow, in the language of the page. */
+export const flowTitle = (steps: Step[]) => {
+  const lang = typeof location !== "undefined" && location.pathname.split("/")[1] === "de" ? "de" : "en";
+  return steps.map((s) => toolById(s.tool)?.name[lang] ?? s.app).join(" → ");
+};
+
 export function saveFlow(name: string, steps: Step[]) {
-  const f: Flow = { v: 1, id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: name.trim() || steps.map((s) => s.app).join(" → "), steps, created: Date.now() };
+  const f: Flow = { v: 1, id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: name.trim() || flowTitle(steps), steps, created: Date.now() };
   writePref(`flow:${f.id}`, f);
   ping();
   return f;

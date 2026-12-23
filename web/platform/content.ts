@@ -57,8 +57,29 @@ export const TYPES: Record<string, ContentType> = {
     actions: [a("uuid", "inspect", "Read version and time", "Version und Zeit auslesen"), a("uuid", "make", "Make more", "Weitere erzeugen")],
   },
   calc: {
-    id: "calc", cat: "calc", name: { en: "a calculation", de: "eine Rechnung" }, mime: "text/plain",
+    id: "calc", cat: "calc", name: { en: "a calculation", de: "eine Rechenaufgabe" }, mime: "text/plain",
     actions: [a("note-calculator", "note", "Work it out", "Ausrechnen"), a("word-counter", "count", "Keep as text", "Als Text öffnen")],
+  },
+  numbers: {
+    id: "numbers", cat: "calc", name: { en: "numbers to work with", de: "Zahlen zum Rechnen" }, mime: "text/plain",
+    actions: [a("note-calculator", "note", "Calculate with them", "Damit rechnen"), a("word-counter", "count", "Keep as text", "Als Text öffnen")],
+  },
+  recipe: {
+    id: "recipe", cat: "everyday", name: { en: "a recipe", de: "ein Rezept" }, mime: "text/plain",
+    actions: [a("unit-converter", "recipe", "Change servings and units", "Portionen und Maße umrechnen"), a("word-counter", "count", "Open as text", "Als Text öffnen")],
+  },
+  phone: {
+    id: "phone", cat: "everyday", name: { en: "a phone number", de: "eine Telefonnummer" }, mime: "text/plain",
+    actions: [a("qr-code", "create", "Make a QR code for calling", "QR-Code zum Anrufen")],
+  },
+  mail: {
+    id: "mail", cat: "everyday", name: { en: "an e-mail address", de: "eine E-Mail-Adresse" }, mime: "text/plain",
+    actions: [a("qr-code", "create", "Make a QR code for writing", "QR-Code zum Schreiben")],
+  },
+  /** Only for things people paste on purpose, see detectPaste. */
+  short: {
+    id: "short", cat: "text", name: { en: "a short text", de: "ein kurzer Text" }, mime: "text/plain",
+    actions: [a("qr-code", "create", "Make a QR code", "QR-Code erstellen"), a("word-counter", "count", "Write and count", "Schreiben und zählen"), a("case-converter", "case", "Change case, clean up", "Schreibweise ändern, aufräumen")],
   },
   date: {
     id: "date", cat: "calc", name: { en: "a date", de: "ein Datum" }, mime: "text/plain",
@@ -83,6 +104,14 @@ export const TYPES: Record<string, ContentType> = {
   einvoice: {
     id: "einvoice", cat: "files", name: { en: "an e-invoice", de: "eine E-Rechnung" }, many: { en: "e-invoices", de: "E-Rechnungen" }, mime: "application/xml",
     actions: [a("e-invoice", undefined, "Read and check invoice", "Rechnung lesen und prüfen")],
+  },
+  invoicepdf: {
+    id: "invoicepdf", cat: "files", name: { en: "an invoice", de: "eine Rechnung" }, many: { en: "invoices", de: "Rechnungen" }, mime: "application/pdf",
+    actions: [a("e-invoice", undefined, "Read and check invoice", "Rechnung lesen und prüfen"), a("pdf-merge", "merge", "Merge", "Zusammenfügen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+  },
+  tablepdf: {
+    id: "tablepdf", cat: "files", name: { en: "a PDF with a table", de: "ein PDF mit einer Tabelle" }, mime: "application/pdf",
+    actions: [a("pdf-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("pdf-merge", "merge", "Merge", "Zusammenfügen"), a("pdf-merge", "organize", "Arrange pages", "Seiten ordnen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
   },
   xml: {
     id: "xml", cat: "files", name: { en: "an XML file", de: "eine XML-Datei" }, many: { en: "XML files", de: "XML-Dateien" }, mime: "application/xml",
@@ -116,7 +145,7 @@ export const TYPES: Record<string, ContentType> = {
   },
   pdf: {
     id: "pdf", cat: "files", name: { en: "a PDF", de: "ein PDF" }, many: { en: "PDFs", de: "PDFs" }, mime: "application/pdf",
-    actions: [a("pdf-merge", "merge", "Merge", "Zusammenfügen"), a("pdf-merge", "organize", "Arrange pages", "Seiten ordnen"), a("pdf-merge", "split", "Split", "Aufteilen"), a("e-invoice", undefined, "Read as e-invoice", "Als E-Rechnung lesen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+    actions: [a("pdf-merge", "merge", "Merge", "Zusammenfügen"), a("pdf-compress", "shrink", "Make smaller", "Verkleinern"), a("pdf-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("pdf-merge", "organize", "Arrange pages", "Seiten ordnen"), a("e-invoice", undefined, "Read as invoice", "Als Rechnung lesen"), a("pdf-merge", "split", "Split", "Aufteilen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
   },
   video: {
     id: "video", cat: "files", name: { en: "a video", de: "ein Video" }, many: { en: "videos", de: "Videos" }, mime: "video/*",
@@ -155,6 +184,8 @@ function looksLikeSums(t: string) {
   const lines = t.split(/\r?\n/).filter((l) => l.trim());
   const amount = /[€$£]\s?\d|\d\s?(?:€|\$|£|EUR|USD|CHF)(?!\p{L})/u;
   const sum = /(?:\d|\))\s*(?:%|[€$£]|\p{L}{1,3})?\s*(?:[+*/×÷^]|\s[-−–x:]\s)\s*[($€£]?\s*\d/u;
+  // A reference such as "12 O 345/21" is no division.
+  if (/\d\s\p{Lu}{1,3}\s\d+\/\d/u.test(t)) return false;
   // Dates, phone numbers and paths have slashes and dashes too, so whole prose lines do not count.
   const hits = lines.filter((l) => l.length < 90 && !/\w\/\w*\/|^\+\d/.test(l) && (sum.test(l) || (amount.test(l) && lines.length > 1))).length;
   return hits > 0 && hits / lines.length >= 0.6;
@@ -170,6 +201,34 @@ function looksLikeCss(t: string) {
   if (/^(?:(?:repeating-)?(?:linear|radial|conic)-gradient|cubic-bezier)\(.*\);?$/i.test(t)) return true;
   if (/^(?:background(?:-image)?|box-shadow|border-radius|transition(?:-timing-function)?)\s*:\s*[^\n]+;?$/i.test(t)) return true;
   return /^(?:\/\*[\s\S]*?\*\/\s*)?(?:[.#:*@a-z][^{}<>;]*)\{\s*(?:\/\*[\s\S]*?\*\/\s*)?(?:--)?[\w-]+\s*:[^{}]+;?\s*\}/i.test(t) && !/^(?:const|let|var|function|class|interface|type|export|import|if|for)\b/.test(t);
+}
+
+const MONTHS = ["jan", "feb", "m[aä]r", "apr", "ma[iy]", "jun", "jul", "aug", "sep", "o[ck]t", "nov", "de[cz]"];
+/** "24. Dezember 2026", "24 Dec 2026" and "December 24, 2026" as 2026-12-24. */
+function writtenDate(t: string) {
+  const x = /^(\d{1,2})(?:\.|st|nd|rd|th)?\s+(\p{L}{3,9})\.?,?\s+(\d{4})$/u.exec(t);
+  const y = x ? null : /^(\p{L}{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/u.exec(t);
+  const [d, name, year] = x ? [x[1], x[2], x[3]] : y ? [y[2], y[1], y[3]] : [];
+  const i = name ? MONTHS.findIndex((m) => new RegExp(`^${m}`, "i").test(name)) : -1;
+  return i < 0 ? null : `${year}-${String(i + 1).padStart(2, "0")}-${d!.padStart(2, "0")}`;
+}
+
+/** Amounts with a kitchen unit or a plain count on most lines. */
+function looksLikeRecipe(t: string) {
+  const lines = t.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 2 || lines.length > 80 || /[€$£;\t|]/.test(t)) return false;
+  const amount = "(?:[-*•]\\s*)?(?:ca\\.?\\s*)?(?:\\d+(?:[.,/]\\d+)?|[½¼¾⅓⅔])(?:\\s*[-–]\\s*\\d+)?\\s*";
+  const unit = new RegExp(`^${amount}(?:g|kg|ml|cl|dl|l|EL|TL|Tassen?|Prisen?|Msp\\.?|Pck\\.?|Päckchen|Bund|Zehen?|Dosen?|Becher|cups?|tbsp|tsp|oz|lbs?|pinch|cloves?)\\.?\\s+\\p{L}`, "u");
+  const count = new RegExp(`^${amount}\\p{L}`, "u");
+  const units = lines.filter((l) => unit.test(l)).length;
+  return units >= 2 && lines.filter((l) => count.test(l)).length / lines.length >= 0.5;
+}
+
+/** A single price or a column of nothing but numbers. */
+function looksLikeNumbers(t: string) {
+  const lines = t.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const price = /^(?:[€$£]\s?-?\d[\d.,]*|-?\d[\d.,]*\s?(?:€|EUR|Euro|\$|USD|£|GBP|CHF))$/;
+  return lines.length === 1 ? price.test(t) : lines.length <= 5000 && lines.every((l) => price.test(l) || /^-?\d+(?:[.,]\d+)*$/.test(l));
 }
 
 /** One short entry per line, as in a list of names or things. */
@@ -202,9 +261,16 @@ function fromText(raw: string): Match | null {
   if (/^1[5-9]\d{8}(\d{3})?$/.test(t)) return m("timestamp");
   if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/.test(t)) return m("timestamp");
   if (/^\d{4}-\d{2}-\d{2}$|^\d{1,2}\.\d{1,2}\.\d{4}$/.test(t)) return m("date");
+  const written = writtenDate(t);
+  if (written) return { ...m("date"), text: written };
+  if (/^[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}$/i.test(t)) return m("mail");
+  if (/^(?:\+|00)[1-9][\d ()/-]{6,20}$|^\(?0[1-9]\d{1,4}\)?[ /-][\d -]{4,14}$/.test(t)) return m("phone");
   if (/^\/.+\/[dgimsuvy]*$/.test(t) && !/\s/.test(t.slice(1, 3)) && /\\[dwsbDWSB.]|[[(^$+*?|]/.test(t.slice(1, t.lastIndexOf("/")))) return m("regex");
   if (parseQuantity(t)) return m("quantity");
   if (/^(https?:\/\/|www\.)\S+$/i.test(t)) return m("url");
+  if (looksLikeRecipe(t)) return m("recipe");
+  if (looksLikeNumbers(t)) return m("numbers");
+  if (/^-?\d+(?:[.,]\d+)?\s?(?:%|Prozent|percent)\s(?:von|of)\s-?\d[\d.,]*\s?[€$£]?$/i.test(t)) return m("calc");
   if (looksLikeFinance(t)) return m("finance");
   if (looksLikeSums(t)) return m("calc");
   if (looksTabular(t)) return m("table");
@@ -246,6 +312,14 @@ export function detect(input: Input): Match | null {
   return input.text != null ? fromText(input.text) : null;
 }
 
+/**
+ * For things people put in on purpose: whatever it is, something can be done with it.
+ * The search and open apps use detect(), where "not recognised" is a useful answer.
+ */
+export function detectPaste(text: string): Match | null {
+  return detect({ text }) ?? (text.trim() ? { type: TYPES.short, text: text.trim() } : null);
+}
+
 /** Where an action leads and whether the target app can take the content along. */
 export function resolve(action: Action, lang: Locale) {
   const tool = toolById(action.tool);
@@ -258,5 +332,6 @@ export function resolve(action: Action, lang: Locale) {
 export function nextSteps(typeId: string, from?: { app: string; mode?: string }) {
   const t = TYPES[typeId];
   if (!t) return [];
-  return t.actions.filter((x) => !from || appForTool(x.tool)?.app.id !== from.app);
+  // A PDF someone has just put together from pages or photos is no e-invoice, and no table either.
+  return t.actions.filter((x) => !from || (appForTool(x.tool)?.app.id !== from.app && !(typeId === "pdf" && (x.tool === "e-invoice" || x.tool === "pdf-to-table"))));
 }

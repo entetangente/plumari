@@ -30,6 +30,7 @@ const PARTS = [
   "lib/i18n.ts",
   "lib/number.ts",
   "lib/photo-meta.ts",
+  "lib/search-words.ts",
   "lib/slugs.ts",
   "lib/utils.ts",
   "app/globals.css",
@@ -67,23 +68,17 @@ patch("{share && !shareSettings && <IconBtn", "{LINKS && share && !shareSettings
 patch("{shareSettings && (\n            <DropdownMenu.Root", "{LINKS && shareSettings && (\n            <DropdownMenu.Root");
 writeFileSync(frame, code);
 
-// Files inside documents get their own store, see src/files-store.ts.
-const db = join(to, "platform/idb.ts");
-code = readFileSync(db, "utf8");
-patch('const DB_NAME = "plumari";', 'import { emptyFiles, pack, sweep, unpack } from "~/files-store";\n\nconst DB_NAME = "plumari";');
-patch("return wrap((await store(name)).get(key)) as Promise<T | undefined>;", "return unpack(await (wrap((await store(name)).get(key)) as Promise<T | undefined>));");
-patch("return wrap((await store(name)).getAll()) as Promise<T[]>;", "return unpack(await (wrap((await store(name)).getAll()) as Promise<T[]>));");
-patch("return wrap((await store(name)).index(index).getAll(value)) as Promise<T[]>;", "return unpack(await (wrap((await store(name)).index(index).getAll(value)) as Promise<T[]>));");
-patch('return wrap((await store(name, "readwrite")).put(value, key));', 'const packed = await pack(value);\n    return wrap((await store(name, "readwrite")).put(packed, key));');
-patch('return wrap((await store(name, "readwrite")).clear());', `await wrap((await store(name, "readwrite")).clear());
-    if (!(await Promise.all((["docs", "tray", "kv"] as const).map(async (n) => wrap((await store(n)).count())))).some(Boolean)) await emptyFiles();`);
-code += `
-/** At the start: removes files of documents that are gone. */
-export async function tidyFiles() {
-  await sweep(await Promise.all((["docs", "tray", "kv"] as const).map(async (n) => wrap((await store(n)).getAll()))));
-}
-`;
-writeFileSync(db, code);
+// Versions up to 0.1.3 stored each file as it is, without the record around it. Those stay readable.
+const files = join(to, "platform/files-store.ts");
+code = readFileSync(files, "utf8");
+patch("type Stored = {", "type Old = Blob;\ntype Stored = {");
+patch("function read(st: Stored | undefined): Blob {", "function read(st: Stored | Old | undefined): Blob {\n  if (st instanceof Blob) return st;");
+patch("return run<Stored | undefined>(", "return run<Stored | Old | undefined>(");
+patch("const st = await run<Stored | undefined>(", "const st = await run<Stored | Old | undefined>(");
+patch("if (!st || now - st.at > GRACE)", "if (!st || st instanceof Blob || now - st.at > GRACE)");
+writeFileSync(files, code);
+// The reader for PDFs has to be the same version as the package.
+cpSync(join(root, "node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs"), join(root, "public/vendor/pdf.worker.min.mjs"));
 
 // The same words, but for a program instead of a website.
 const WORDS = [

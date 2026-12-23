@@ -5,9 +5,10 @@ const DE = { number: "Rechnungsnummer", date: "Datum", seller: "Verkäufer", sel
 
 export const S = {
   en: {
-    dropTitle: "Drop your e-invoices here", dropText: "XRechnung as XML, ZUGFeRD and Factur-X as PDF. Several at once are fine.", pick: "Choose files", sample: "Show an example",
+    dropTitle: "Drop your invoices here", dropText: "PDF invoices and e-invoices such as XRechnung or ZUGFeRD. Several at once are fine.", pick: "Choose files", sample: "Show an example",
     list: (n: number) => `${n} ${n === 1 ? "invoice" : "invoices"}`, add: "Add", remove: "Remove", clear: "Remove all",
-    notInvoice: (n: string) => `${n} contains no e-invoice.`, plainPdf: (n: string) => `${n} is an ordinary PDF without invoice data inside.`, encrypted: (n: string) => `${n} could not be read.`,
+    notInvoice: (n: string) => `${n} contains no e-invoice.`, plainPdf: (n: string) => `${n} does not look like an invoice.`, encrypted: (n: string) => `${n} could not be read.`,
+    read: "Read from the PDF", readHint: "plumari read these values from the text. Compare them with the page and correct them if needed.", scanHint: "This PDF is a picture without text, so plumari cannot read it. Enter the values by hand.", asTable: "Save as table", pageOf: (n: number) => `Page ${n} of the invoice`, invoiceNo: "Invoice number", amount: "Amount", paid: "The invoice says it is already paid.", noCode: "For a payment code, fill in the amount and a valid IBAN.",
     types: { "380": "Invoice", "381": "Credit note", "384": "Corrected invoice", "326": "Partial invoice", "386": "Prepayment invoice", "389": "Self-billed invoice", "875": "Partial construction invoice", "876": "Partial final construction invoice", "877": "Final construction invoice" } as Record<string, string>,
     from: "From", to: "To", number: "Number", date: "Date", due: "Due", delivery: "Delivered", period: "Service period", order: "Order", contract: "Contract", buyerRef: "Buyer reference", preceding: "Refers to", vatId: "VAT ID", taxId: "Tax number", register: "Register",
     item: "Item", qty: "Quantity", price: "Price", vat: "VAT", total: "Total", net: "Net", gross: "Gross", taxOn: (r: string, b: string) => `VAT ${r} on ${b}`, sumLines: "Sum of items", prepaid: "Already paid", rounding: "Rounding", payable: "Amount due", per: "per",
@@ -17,6 +18,7 @@ export const S = {
     readable: "Readable PDF", xml: "Invoice data (.xml)", original: "Original PDF", itemsCsv: "Items (.csv)", listCsv: "All invoices as table (.csv)", readNote: "Reading copy made from the invoice data. The electronic original is what counts.",
     status: "Check", ok: "ok", look: "look", seller: "Seller", currency: "Currency",
     check: {
+      unread: (a: Args) => `Not found: ${list(a[0], EN)}`,
       required: (a: Args) => (a[0] ? `Missing: ${list(a[0], EN)}` : "All mandatory details present"),
       delivery: () => "No delivery date or service period given",
       profile: () => "Reduced profile without full details. In Germany it does not count as an e-invoice",
@@ -38,9 +40,10 @@ export const S = {
     taxOk: "VAT calculated correctly", taxBad: "VAT does not add up",  ibanBad: "The IBAN is invalid", ibanGood: "IBAN is valid",
   },
   de: {
-    dropTitle: "Leg deine E-Rechnungen hier ab", dropText: "XRechnung als XML, ZUGFeRD und Factur-X als PDF. Auch mehrere auf einmal.", pick: "Dateien wählen", sample: "Beispiel ansehen",
+    dropTitle: "Leg deine Rechnungen hier ab", dropText: "PDF-Rechnungen und E-Rechnungen wie XRechnung oder ZUGFeRD. Auch mehrere auf einmal.", pick: "Dateien wählen", sample: "Beispiel ansehen",
     list: (n: number) => `${n} ${n === 1 ? "Rechnung" : "Rechnungen"}`, add: "Hinzufügen", remove: "Entfernen", clear: "Alle entfernen",
-    notInvoice: (n: string) => `${n} enthält keine E-Rechnung.`, plainPdf: (n: string) => `${n} ist ein gewöhnliches PDF ohne Rechnungsdaten.`, encrypted: (n: string) => `${n} konnte nicht gelesen werden.`,
+    notInvoice: (n: string) => `${n} enthält keine E-Rechnung.`, plainPdf: (n: string) => `${n} sieht nicht wie eine Rechnung aus.`, encrypted: (n: string) => `${n} konnte nicht gelesen werden.`,
+    read: "Aus dem PDF gelesen", readHint: "Diese Werte hat plumari aus dem Text gelesen. Vergleiche sie mit der Seite und berichtige sie, wenn nötig.", scanHint: "Dieses PDF ist ein Bild ohne Text, plumari kann es nicht lesen. Trag die Werte von Hand ein.", asTable: "Als Tabelle speichern", pageOf: (n: number) => `Seite ${n} der Rechnung`, invoiceNo: "Rechnungsnummer", amount: "Betrag", paid: "Laut Rechnung ist sie schon bezahlt.", noCode: "Für den Zahlungscode fehlen noch Betrag oder eine gültige IBAN.",
     types: { "380": "Rechnung", "381": "Gutschrift", "384": "Rechnungskorrektur", "326": "Teilrechnung", "386": "Vorauszahlungsrechnung", "389": "Selbst ausgestellte Rechnung", "875": "Abschlagsrechnung (Bau)", "876": "Teilschlussrechnung (Bau)", "877": "Schlussrechnung (Bau)" } as Record<string, string>,
     from: "Von", to: "An", number: "Nummer", date: "Datum", due: "Fällig", delivery: "Geliefert", period: "Leistungszeitraum", order: "Bestellung", contract: "Vertrag", buyerRef: "Käuferreferenz", preceding: "Bezug", vatId: "USt-IdNr.", taxId: "Steuernummer", register: "Register",
     item: "Position", qty: "Menge", price: "Preis", vat: "USt.", total: "Betrag", net: "Netto", gross: "Brutto", taxOn: (r: string, b: string) => `USt. ${r} auf ${b}`, sumLines: "Summe der Positionen", prepaid: "Bereits bezahlt", rounding: "Rundung", payable: "Zu zahlen", per: "je",
@@ -50,6 +53,7 @@ export const S = {
     readable: "Lesbares PDF", xml: "Rechnungsdaten (.xml)", original: "Original-PDF", itemsCsv: "Positionen (.csv)", listCsv: "Alle Rechnungen als Tabelle (.csv)", readNote: "Lesefassung aus den Rechnungsdaten. Maßgeblich ist das elektronische Original.",
     status: "Prüfung", ok: "ok", look: "ansehen", seller: "Verkäufer", currency: "Währung",
     check: {
+      unread: (a: Args) => `Nicht gefunden: ${list(a[0], DE)}`,
       required: (a: Args) => (a[0] ? `Es fehlt: ${list(a[0], DE)}` : "Alle Pflichtangaben vorhanden"),
       delivery: () => "Weder Lieferdatum noch Leistungszeitraum angegeben",
       profile: () => "Verkürztes Profil ohne alle Angaben. In Deutschland gilt es nicht als E-Rechnung",

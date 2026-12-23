@@ -1,8 +1,10 @@
 /**
  * Minimal IndexedDB wrapper. Everything plumari stores lives in one database on this device.
  * Stores: docs (documents of every app), tray (items passed between apps), kv (small values).
+ * Files inside records live apart in files-store.ts, because WebKit loses a stored Blob when its record is rewritten.
  */
-import { emptyFiles, pack, sweep, unpack } from "~/files-store";
+const STORES: StoreName[] = ["docs", "tray", "kv"];
+import { emptyFiles, pack, sweep, unpack } from "./files-store";
 
 const DB_NAME = "plumari";
 const DB_VERSION = 1;
@@ -24,7 +26,11 @@ function open(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains("tray")) db.createObjectStore("tray", { keyPath: "id" });
       if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      resolve(req.result);
+      // Once per page: files of documents deleted earlier (or in another tab) go away.
+      setTimeout(() => void tidyFiles().catch(() => {}), 5000);
+    };
     req.onerror = () => {
       dbp = null;
       reject(req.error);
@@ -60,11 +66,15 @@ export const idb = {
     return wrap((await store(name, "readwrite")).put(packed, key));
   },
   async del(name: StoreName, key: IDBValidKey) {
-    return wrap((await store(name, "readwrite")).delete(key));
+    await wrap((await store(name, "readwrite")).delete(key));
+    soonTidy();
   },
   async clear(name: StoreName) {
     await wrap((await store(name, "readwrite")).clear());
-    if (!(await Promise.all((["docs", "tray", "kv"] as const).map(async (n) => wrap((await store(n)).count())))).some(Boolean)) await emptyFiles();
+    // Everything gone: the files go too, at once. Otherwise only what nothing mentions any more.
+    const left = await Promise.all(STORES.map(async (n) => wrap((await store(n)).count())));
+    if (!left.some(Boolean)) await emptyFiles();
+    else soonTidy();
   },
 };
 
@@ -91,7 +101,12 @@ export function onRemote(f: (msg: { store: StoreName; app?: string }) => void) {
   return () => channel?.removeEventListener("message", h);
 }
 
-/** At the start: removes files of documents that are gone. */
-export async function tidyFiles() {
-  await sweep(await Promise.all((["docs", "tray", "kv"] as const).map(async (n) => wrap((await store(n)).getAll()))));
+/** Removes stored files that no record mentions any more. */
+export async function tidyFiles(now?: number) {
+  await sweep(await Promise.all(STORES.map(async (n) => wrap((await store(n)).getAll()))), now);
+}
+let tidyTimer: ReturnType<typeof setTimeout> | undefined;
+function soonTidy() {
+  clearTimeout(tidyTimer);
+  tidyTimer = setTimeout(() => void tidyFiles().catch(() => {}), 1500);
 }

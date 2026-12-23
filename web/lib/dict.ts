@@ -13,6 +13,7 @@ const en = {
     short: "Search tools",
     submit: "Search",
     none: "No tool matches",
+    near: "No tool fits exactly. These come closest:",
     noneHint: "Try a shorter word, or browse the categories.",
     results: (n: number) => `${n} ${n === 1 ? "tool" : "tools"}`,
     open: "Open search",
@@ -26,9 +27,9 @@ const en = {
     recent: "New and updated",
     isNew: "New",
     isUpdated: "Updated",
-    conceptTitle: "Many feathers, one picture",
+    conceptTitle: "Many stitches, one picture",
     conceptText:
-      "The plumarii were artists who laid single feathers into one image. plumari works the same way: each tool is small and does one job well. Together they cover a lot of ground.",
+      "In ancient Rome an embroiderer was called a plumarius, from pluma, the feather. Many small stitches made one picture. plumari works the same way: each tool is small and does one job well. Together they cover a lot of ground.",
     privacyTitle: "Private by default",
     privacyText:
       "Tools run on your device. Your files and text never leave your device. No sign-up, no upload limits, no tricks.",
@@ -117,6 +118,7 @@ const de: Dict = {
     short: "Tools suchen",
     submit: "Suchen",
     none: "Kein Tool passt zu",
+    near: "Kein Tool passt genau. Am nächsten kommen:",
     noneHint: "Versuch ein kürzeres Wort oder schau in die Kategorien.",
     results: (n: number) => `${n} ${n === 1 ? "Tool" : "Tools"}`,
     open: "Suche öffnen",
@@ -130,9 +132,9 @@ const de: Dict = {
     recent: "Neu und aktualisiert",
     isNew: "Neu",
     isUpdated: "Aktualisiert",
-    conceptTitle: "Viele Federn, ein Bild",
+    conceptTitle: "Viele Stiche, ein Bild",
     conceptText:
-      "Die Plumarii waren Künstler, die einzelne Federn zu einem Bild legten. plumari funktioniert genauso: Jedes Tool ist klein und erledigt eine Aufgabe gut. Zusammen decken sie eine Menge ab.",
+      "Im alten Rom hieß ein Kunststicker plumarius, nach pluma, der Feder. Aus vielen kleinen Stichen entstand ein Bild. plumari funktioniert genauso: Jedes Tool ist klein und erledigt eine Aufgabe gut. Zusammen decken sie eine Menge ab.",
     privacyTitle: "Privat von Anfang an",
     privacyText:
       "Die Tools laufen auf deinem Gerät. Deine Dateien und Texte verlassen dein Gerät nicht. Keine Anmeldung, keine Upload-Grenzen, keine Tricks.",

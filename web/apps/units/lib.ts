@@ -75,7 +75,7 @@ const FIXED = /^\s*(?:\d+[.)]\s|\d+(?:[.,]\d+)?(?:\s*(?:-|–|bis|to)\s*\d+(?:[.
 /** The ingredient named at the end of a word wins, the longest name first: "Buttermilch" is milk, not butter. */
 const density = (text: string) =>
   DENSITY.flatMap((d) => d.words.filter((w) => new RegExp(`${w}(?!\\p{L})`, "iu").test(text)).map((w) => ({ d, n: w.length }))).sort((x, y) => y.n - x.n)[0]?.d;
-const NUM = String.raw`(?:\d+(?:[.,]\d+)?(?:\s+\d+\/\d+)?|\d+\/\d+|\d*\s?[½⅓⅔¼¾⅛⅕])`;
+const NUM = String.raw`(?:\d*\s?[½⅓⅔¼¾⅛⅕]|\d+\/\d+|\d+(?:[.,]\d+)?(?:\s+\d+\/\d+)?)`;
 const LINE = new RegExp(String.raw`^(\s*[-*•]?\s*)(${NUM})(?:\s*(?:-|–|bis|to)\s*(${NUM}))?\s*([a-zA-ZäöüÄÖÜß.]+(?:\s?oz)?)?\.?\s*(.*)$`);
 
 export type RecipeOpts = { from: number; to: number; metric: boolean; lang: "de" | "en" };

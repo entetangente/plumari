@@ -299,6 +299,16 @@ export class DocStore<S> {
     this.emit();
   };
 
+  /** Opened content takes the place of an empty document nobody has touched, instead of standing next to it. */
+  dropDraft = (id: string) => {
+    const old = this.docs.find((d) => d.id === id);
+    if (!old || old.updated > 0 || this.activeId === id) return;
+    this.hist.delete(id);
+    this.docs = this.docs.filter((d) => d.id !== id).map((d) => (d.id === this.activeId ? { ...d, n: old.n } : d));
+    this.touch(this.activeId);
+    this.emit();
+  };
+
   close = (id: string) => {
     const i = this.docs.findIndex((d) => d.id === id);
     if (i < 0) return;

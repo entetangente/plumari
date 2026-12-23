@@ -12,6 +12,7 @@ import { csvCell, parseCsv } from "@/lib/csv";
 import { downloadBlob, downloadText } from "@/lib/utils";
 import { entry, linesFromTable, sheetPdf, SHEETS, type PerPage } from "./labels";
 import { AppFrame, type FileIn } from "@/platform/app-frame";
+import { detect } from "@/platform/content";
 import { useDocuments } from "@/platform/documents";
 import { PresetPicker } from "@/platform/preset-picker";
 import type { Command } from "@/platform/commands";
@@ -201,6 +202,12 @@ export default function QrApp() {
 
   const onOpen = (f: FileIn) => {
     if (f.mime === "text/uri-list") return docs.store.newDoc({ ...st, mode: "create", kind: "url", url: f.text.trim() });
+    if (f.mime === "text/plain" && !f.name && !f.text.trim().includes("\n")) {
+      // Pasted: an address or a number gets the code that writes or calls, anything else stays text.
+      const t = f.text.trim(), type = detect({ text: t })?.type.id;
+      if (type === "mail") return docs.store.newDoc({ ...st, mode: "create", kind: "email", email: { to: t, subject: "", body: "" } });
+      return docs.store.newDoc({ ...st, mode: "create", kind: "text", text: type === "phone" ? `tel:${t.replace(/[^\d+]/g, "")}` : t });
+    }
     // A table gives codes and their labels; a plain list is taken line by line, commas included.
     const lines = (/csv|tab-sep/.test(f.mime) || /\.csv$/i.test(f.name) ? linesFromTable(parseCsv(f.text)) : f.text.split(/\r?\n/).map((l) => l.trim())).filter(Boolean);
     docs.store.newDoc({ ...st, mode: "batch", batch: lines.join("\n") }, f.name.replace(/\.[^.]+$/, ""));

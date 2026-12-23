@@ -3,6 +3,7 @@ import { CircleHelp, ClipboardPaste, Copy, CornerDownLeft, FileUp, X } from "luc
 import { useLang } from "@/components/providers/lang";
 import { Emblem } from "@/components/brand/emblem";
 import { detect, resolve, type Match } from "@/platform/content";
+import { lookInside } from "@/platform/inspect";
 import { flowsFor, useFlows, type Flow } from "@/platform/flows";
 import { searchTools, type CatId } from "@/lib/catalog";
 import { cn, copyText } from "@/lib/utils";
@@ -51,12 +52,26 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seed]);
 
-  const match: Match | null = useMemo(() => (files.length ? guess(files[0]) : text.trim() ? detect({ text }) : null), [text, files]);
+  // An invoice is only a PDF by its name, so plumari looks inside before it suggests anything.
+  const [inside, setInside] = useState<{ files: File[]; match: Match | null } | null>(null);
+  const search = useMemo(() => lookInside(files), [files]);
+  useEffect(() => {
+    let on = true;
+    void search?.then((m) => on && setInside({ files, match: m }));
+    return () => {
+      on = false;
+    };
+  }, [search, files]);
+  const better = inside?.files === files ? inside.match : null;
+  const looking = !!search && inside?.files !== files;
+
+  const match: Match | null = useMemo(() => (files.length ? (better ?? guess(files[0])) : text.trim() ? detect({ text }) : null), [text, files, better]);
   const answer = useMemo(() => (files.length ? null : instant(text, lang)), [text, files, lang]);
-  const same = useMemo(() => (match && files.length ? files.filter((f) => guess(f)?.type.id === match.type.id) : files), [files, match]);
+  const same = useMemo(() => (match && files.length && !better ? files.filter((f) => guess(f)?.type.id === match.type.id) : files), [files, match, better]);
 
   const rows = useMemo<Row[]>(() => {
     const out: Row[] = [];
+    if (looking) return out;
     if (answer)
       out.push({
         id: "answer",
@@ -88,7 +103,7 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
     if (!files.length && q && q.length < 40 && !q.includes("\n") && (!match || !answer))
       searchTools(q, lang).slice(0, match ? 2 : 6).forEach((t) => out.push({ id: `t-${t.id}`, cat: t.cat, title: t.name[lang], sub: t.desc[lang], run: () => pass(t.id, undefined, undefined, true) }));
     return out;
-  }, [answer, match, text, files, same, lang, quick, flows, onOpen, onDone, s]);
+  }, [answer, match, looking, text, files, same, lang, quick, flows, onOpen, onDone, s]);
 
   const at = Math.min(active, Math.max(0, rows.length - 1));
   const lit = rows.length ? (rows[at]?.cat ?? null) : null;
@@ -126,7 +141,9 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
     i.click();
   };
 
-  const said = files.length
+  const said = looking
+    ? s.looking
+    : files.length
     ? match
       ? same.length > 1
         ? s.many(same.length, (match.type.many ?? match.type.name)[lang])

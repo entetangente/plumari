@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Dialog, DropdownMenu, Popover } from "radix-ui";
 import { Download, FolderOpen, History, RotateCcw, CopyPlus, Inbox, Keyboard, Link2, Maximize2, Minimize2, Plus, Redo2, Settings2, Trash2, Undo2, X, ArrowDownToLine, Send, Workflow } from "lucide-react";
 import { useLang } from "@/components/providers/lang";
@@ -21,7 +21,7 @@ import { takeHandoff } from "./handoff";
 import { detect, nextSteps, resolve } from "./content";
 import { handOff } from "./handoff";
 import { usePathname, useRouter } from "next/navigation";
-import { clearTrail, extendTrail, getFlow, getRun, saveFlow, setRun, updateLastStep, useFlowState, type Run, type Step as FlowStep } from "./flows";
+import { clearTrail, extendTrail, flowTitle, getFlow, getRun, saveFlow, setRun, updateLastStep, useFlowState, type Run, type Step as FlowStep } from "./flows";
 import { appForTool } from "@/lib/catalog";
 import { toolIdFromSlug } from "@/lib/slugs";
 
@@ -112,7 +112,11 @@ export function AppFrame<S>({
   // Files the OS hands over when plumari is installed as an app (manifest file_handlers).
   const openRef = useRef(onOpen);
   useEffect(() => {
-    openRef.current = onOpen;
+    openRef.current = async (f) => {
+      const before = store.get().active;
+      await onOpen(f);
+      if (before.updated === 0) store.dropDraft(before.id);
+    };
   });
   /** Read a file and hand it to the app. A damaged file is named instead of failing silently. */
   const open = async (name: string, mime: string, blob: Blob, path?: string) => {
@@ -380,20 +384,9 @@ export function AppFrame<S>({
           <span aria-hidden className="mx-1 h-6 w-px bg-line max-sm:hidden" />
           <IconBtn label={p.open} keys={kbd("open")} onClick={() => pick()}><FolderOpen size={18} /></IconBtn>
           {exports.length > 0 && (
-            <DropdownMenu.Root modal={false}>
-              <DropdownMenu.Trigger asChild>
-                <Button variant="ghost" size="iconSm" aria-label={p.export} title={hint(p.export, kbd("export"))}><Download size={18} /></Button>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content align="end" sideOffset={6} className="menu-pop z-50 min-w-[200px] rounded-md border border-line bg-surface p-1 shadow-lg">
-                  {exports.map((e) => (
-                    <DropdownMenu.Item key={e.id} onSelect={e.run} className="flex h-9 cursor-pointer items-center rounded-sm px-3 text-sm outline-none data-[highlighted]:bg-surface-2">
-                      {e.label}
-                    </DropdownMenu.Item>
-                  ))}
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
+            <ExportMenu exports={exports}>
+              <Button variant="ghost" size="iconSm" aria-label={p.export} title={hint(p.export, kbd("export"))}><Download size={18} /></Button>
+            </ExportMenu>
           )}
           <VersionsPopover versions={active.versions ?? []} p={p} keys={kbd("version")} onSave={saveVersion}
             onRestore={(v) => { store.restoreVersion(v.id); say(p.restored(v.name)); }}
@@ -471,6 +464,11 @@ export function AppFrame<S>({
                 {p.flowContinue(resolve({ tool: runNext.tool, mode: runNext.mode, label: { en: "", de: "" } }, lang)?.appName ?? runNext.app)}
               </Button>
             )}
+            {!runNext && exports.length > 0 && (
+              <ExportMenu exports={exports}>
+                <Button size="sm" variant="primary"><Download size={16} aria-hidden />{p.flowSaveResult}</Button>
+              </ExportMenu>
+            )}
             <Button size="sm" variant="ghost" onClick={endRun} aria-label={p.flowEnd} title={p.flowEnd}><X size={16} aria-hidden /><span className="max-sm:hidden">{p.flowEnd}</span></Button>
           </div>
         </div>
@@ -497,7 +495,7 @@ export function AppFrame<S>({
                   doSaveFlow();
                 }}
               >
-                <input autoFocus value={flowName} onChange={(e) => setFlowName(e.target.value)} placeholder={fl.trail.map((t) => t.app).join(" → ")} aria-label={p.flowName}
+                <input autoFocus value={flowName} onChange={(e) => setFlowName(e.target.value)} placeholder={flowTitle(fl.trail)} aria-label={p.flowName}
                   className="h-9 w-56 rounded-sm border border-line bg-bg px-2.5 text-sm outline-none focus-visible:border-cat" />
                 <Button size="sm" type="submit" variant="ink">{p.save}</Button>
               </form>
@@ -554,6 +552,23 @@ export function AppFrame<S>({
         </Dialog.Portal>
       </Dialog.Root>
     </div>
+  );
+}
+
+function ExportMenu({ exports, children }: { exports: ExportFormat[]; children: ReactNode }) {
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger asChild>{children}</DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={6} className="menu-pop z-50 min-w-[200px] rounded-md border border-line bg-surface p-1 shadow-lg">
+          {exports.map((e) => (
+            <DropdownMenu.Item key={e.id} onSelect={e.run} className="flex h-9 cursor-pointer items-center rounded-sm px-3 text-sm outline-none data-[highlighted]:bg-surface-2">
+              {e.label}
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
 

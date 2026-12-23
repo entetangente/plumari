@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useHero } from "@/components/hero/hero-state";
 import { useRouter } from "next/navigation";
 import { Search, CornerDownLeft } from "lucide-react";
-import { searchTools, popularTools, catById, toolHref, type Tool } from "@/lib/catalog";
+import { searchNear, searchTools, popularTools, catById, toolHref, type Tool } from "@/lib/catalog";
 import { pageHref } from "@/lib/slugs";
 import { useLang } from "@/components/providers/lang";
 import { Emblem } from "@/components/brand/emblem";
@@ -24,8 +24,10 @@ export function ToolSearch({ variant = "hero", autoFocus, onPick }: { variant?: 
   const id = useId();
   const listId = `${id}-list`;
 
-  const results: Tool[] = useMemo(() => (q.trim() ? searchTools(q, lang).slice(0, 7) : variant === "dialog" ? popularTools(6) : []), [q, lang, variant]);
-  const recognised = !results.length && q.trim() ? detect({ text: q }) : null;
+  const exact: Tool[] = useMemo(() => (q.trim() ? searchTools(q, lang).slice(0, 7) : variant === "dialog" ? popularTools(6) : []), [q, lang, variant]);
+  const recognised = !exact.length && q.trim() ? detect({ text: q }) : null;
+  const near = !exact.length && !recognised && q.trim() ? searchNear(q, lang) : [];
+  const results = exact.length ? exact : near;
   const showList = open && (results.length > 0 || q.trim().length > 0);
 
   const go = (tool: Tool) => {
@@ -97,7 +99,7 @@ export function ToolSearch({ variant = "hero", autoFocus, onPick }: { variant?: 
             // Content instead of a search term: hand it to content recognition, which offers the next steps.
             const text = e.clipboardData.getData("text/plain");
             const m = detect({ text });
-            if (!m || (m.type.id === "text" && !text.includes("\n"))) return;
+            if ((!m || (m.type.id === "text" && !text.includes("\n"))) && (!text.trim() || searchTools(text, lang).length)) return;
             e.preventDefault();
             setQ("");
             onPick?.();
@@ -134,6 +136,7 @@ export function ToolSearch({ variant = "hero", autoFocus, onPick }: { variant?: 
             hero && "absolute inset-x-0 top-[calc(100%+8px)] z-30 overflow-hidden rounded-[14px] border border-line bg-surface shadow-lg",
           )}
         >
+          {near.length > 0 && <p className="px-4 pt-3 text-[13px] text-muted" role="status">{t.search.near}</p>}
           {results.length > 0 ? (
             <ul id={listId} role="listbox" aria-label={t.search.label} className="max-h-[min(60vh,420px)] overflow-auto p-2">
               {results.map((tool, i) => (
