@@ -3,13 +3,21 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { useHero } from "@/components/hero/hero-state";
 import { useRouter } from "next/navigation";
-import { Search, CornerDownLeft } from "lucide-react";
-import { searchNear, searchTools, popularTools, catById, toolHref, type Tool } from "@/lib/catalog";
+import { Copy, Search, CornerDownLeft } from "lucide-react";
+import { searchNear, searchTools, popularTools, catById, toolHref, type CatId, type Tool } from "@/lib/catalog";
 import { pageHref } from "@/lib/slugs";
 import { useLang } from "@/components/providers/lang";
 import { Emblem } from "@/components/brand/emblem";
-import { cn } from "@/lib/utils";
+import { cn, copyText } from "@/lib/utils";
+import type { Answer } from "@/platform/answers";
+import { searchTasks, taskTool, toolLeads } from "@/platform/areas";
+import { startTask } from "@/platform/areas-view";
 import { CATCH_EVENT, detect } from "@/platform/content";
+
+const COPY = { de: "Kopieren", en: "Copy" }, COPIED = { de: "Kopiert", en: "Copied" };
+type Hit = { id: string; cat: CatId; title: string; sub: string; run: () => void; answer?: Answer };
+/** Only what may have an answer loads the engines behind it. */
+const ASKS = /\d|^#|(?:^|\s)(?:tage|days|uhrzeit|time|kw)(?:\s|$)/i;
 
 /**
  * Combobox search over all tools. Arrow keys move, Enter opens, Escape clears.
@@ -27,14 +35,45 @@ export function ToolSearch({ variant = "hero", autoFocus, onPick }: { variant?: 
   const exact: Tool[] = useMemo(() => (q.trim() ? searchTools(q, lang).slice(0, 7) : variant === "dialog" ? popularTools(6) : []), [q, lang, variant]);
   const recognised = !exact.length && q.trim() ? detect({ text: q }) : null;
   const near = !exact.length && !recognised && q.trim() ? searchNear(q, lang) : [];
-  const results = exact.length ? exact : near;
-  const showList = open && (results.length > 0 || q.trim().length > 0);
+  const [found, setFound] = useState<{ q: string; answer: Answer | null } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const asks = variant === "dialog" && ASKS.test(q);
+  useEffect(() => {
+    if (!asks) return;
+    let on = true;
+    void import("@/platform/answers").then((m) => on && setFound({ q, answer: m.answer(q, lang) }));
+    return () => {
+      on = false;
+    };
+  }, [asks, q, lang]);
+  const answer = asks && found?.q === q ? found.answer : null;
 
   const go = (tool: Tool) => {
     onPick?.();
     setOpen(false);
     router.push(toolHref(lang, tool));
   };
+  const tasks = variant === "dialog" ? searchTasks(q, lang, exact) : [];
+  // Guesses are only for those who would get nothing else.
+  const tools = exact.length || answer || tasks.length ? exact : near;
+  const taskHits: Hit[] = tasks.map(({ task: x, area }) => ({
+    id: `task-${x.id}`,
+    cat: taskTool(x).cat,
+    title: x.text[lang],
+    sub: `${area.name[lang]}, ${taskTool(x).name[lang]}`,
+    run: () => {
+      onPick?.();
+      setOpen(false);
+      router.push(startTask(x, lang));
+    },
+  }));
+  const toolHits: Hit[] = tools.slice(0, answer ? 3 : 7 - tasks.length).map((x) => ({ id: x.id, cat: x.cat, title: x.name[lang], sub: x.desc[lang], run: () => go(x) }));
+  const results: Hit[] = [
+    ...(answer ? [{ id: "answer", cat: answer.cat, title: answer.value, sub: answer.note, answer, run: async () => setCopied(await copyText(answer.value)) }] : []),
+    ...(toolLeads(q, lang, exact) ? [...toolHits, ...taskHits] : [...taskHits, ...toolHits]),
+  ];
+
+  const showList = open && (results.length > 0 || q.trim().length > 0);
 
   const submit = () => {
     const m = !results.length && detect({ text: q });
@@ -44,7 +83,7 @@ export function ToolSearch({ variant = "hero", autoFocus, onPick }: { variant?: 
       window.dispatchEvent(new CustomEvent(CATCH_EVENT, { detail: q }));
       return setQ("");
     }
-    if (results[active]) go(results[active]);
+    if (results[active]) results[active].run();
     else if (q.trim()) {
       onPick?.();
       router.push(`${pageHref(lang, "tools")}?q=${encodeURIComponent(q.trim())}`);
@@ -93,6 +132,7 @@ export function ToolSearch({ variant = "hero", autoFocus, onPick }: { variant?: 
           onChange={(e) => {
             setQ(e.target.value);
             setActive(0);
+            setCopied(false);
             setOpen(true);
           }}
           onPaste={(e) => {
@@ -136,27 +176,31 @@ export function ToolSearch({ variant = "hero", autoFocus, onPick }: { variant?: 
             hero && "absolute inset-x-0 top-[calc(100%+8px)] z-30 overflow-hidden rounded-[14px] border border-line bg-surface shadow-lg",
           )}
         >
-          {near.length > 0 && <p className="px-4 pt-3 text-[13px] text-muted" role="status">{t.search.near}</p>}
+          {near.length > 0 && tools === near && <p className="px-4 pt-3 text-[13px] text-muted" role="status">{t.search.near}</p>}
           {results.length > 0 ? (
             <ul id={listId} role="listbox" aria-label={t.search.label} className="max-h-[min(60vh,420px)] overflow-auto p-2">
-              {results.map((tool, i) => (
+              {results.map((hit, i) => (
                 <li
-                  key={tool.id}
+                  key={hit.id}
                   id={`${id}-opt-${i}`}
                   role="option"
                   aria-selected={i === active}
                   onMouseDown={(e) => e.preventDefault()}
                   onMouseEnter={() => setActive(i)}
-                  onClick={() => go(tool)}
-                  data-cat={tool.cat}
+                  onClick={hit.run}
+                  data-cat={hit.cat}
                   className={cn("flex min-h-12 cursor-pointer items-center gap-3 rounded-[10px] px-2.5 py-2", i === active && "bg-cat-tint")}
                 >
-                  <Emblem cat={tool.cat} size={32} />
+                  {hit.answer?.swatch ? <span aria-hidden className="tile-shape size-8 shrink-0 border border-line" style={{ background: hit.answer.swatch }} /> : <Emblem cat={hit.cat} size={32} />}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{tool.name[lang]}</span>
-                    <span className="block truncate text-[13px] text-muted">{tool.desc[lang]}</span>
+                    <span className={cn("block truncate font-semibold", hit.answer && "text-[20px] tracking-tight tabular-nums")}>{hit.title}</span>
+                    <span className="block truncate text-[13px] text-muted">{hit.sub}</span>
                   </span>
-                  <span className="hidden text-[13px] font-semibold text-cat sm:inline">{catById(tool.cat).name}</span>
+                  {hit.answer ? (
+                    <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-cat" role="status">{copied ? COPIED[lang] : <Copy size={16} aria-label={COPY[lang]} />}</span>
+                  ) : (
+                    <span className="hidden text-[13px] font-semibold text-cat sm:inline">{catById(hit.cat).name}</span>
+                  )}
                   {i === active && <CornerDownLeft size={16} className="text-muted" aria-hidden />}
                 </li>
               ))}

@@ -177,10 +177,10 @@ export function relatedTools(t: Tool, n = 4) {
 }
 
 /** "Wörter" and "worter" are the same to someone typing quickly. */
-const fold = (x: string) => x.toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+export const fold = (x: string) => x.toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const FILLER = new Set("in im zu zum zur als fur von vom nach aus auf der die das den dem ein eine einen mein meine meinen und oder mit ohne bis wie ich online kostenlos gratis machen berechnen ausrechnen a an the to of for from with and or into my how free make calculate".split(" "));
 /** Common endings, so that "Farben" finds "Farbe" and "images" finds "image". */
-const stem = (x: string) => (x.length > 4 ? x.replace(/(?:en|er|es|e|n|s)$/, "") : x);
+export const stem = (x: string) => (x.length > 4 ? x.replace(/(?:en|er|es|e|n|s)$/, "") : x);
 
 const termScore = (t: Tool, lang: Locale, term: string): number => {
   const name = fold(t.name[lang]), other = fold(t.name[lang === "en" ? "de" : "en"]);
@@ -194,7 +194,7 @@ const termScore = (t: Tool, lang: Locale, term: string): number => {
   if (root.length > 2 && (name.includes(root) || other.includes(root) || words.startsWith(root) || words.includes(` ${root}`))) return 2;
   return ` ${fold(t.desc[lang])} ${catById(t.cat).name.toLowerCase()}`.includes(` ${term}`) ? 1 : 0;
 };
-const searchTerms = (q: string) => {
+export const searchTerms = (q: string) => {
   const all = fold(q).split(/[\s,;:?!]+/).filter(Boolean);
   const real = all.filter((x) => !FILLER.has(x));
   return real.length ? real : all;

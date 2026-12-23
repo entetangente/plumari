@@ -106,7 +106,7 @@ type Side = { name: string; lines: string[] };
 const LEGAL = /(?<!\p{L})(?:g?gmbh(?:\s?&\s?co\.?\s?kgaa?)?|mbh|ag|ug(?:\s?\(haftungsbeschränkt\))?|kg|kgaa|ohg|gbr|e\.\s?k\.?|e\.\s?v\.?|eg|se|partg(?:\s?mbb)?|ltd\.?|limited|inc\.?|llc|corp\.?|s\.?\s?à\.?\s?r\.?\s?l\.?|sàrl|sarl|sas|s\.a\.|b\.?v\.?|plc|oy|gesmbh)(?!\p{L})/iu;
 const TOWN = /(?<!\d)(?:D-|DE-|A-|CH-)?\d{4,5}\s+\p{Lu}[\p{L}.\-/ ]+/u;
 const STREET = /\p{L}[\p{L}.\- ]*(?:str(?:\.|a(?:ß|ss)e)|weg|platz|allee|gasse|ring|damm|ufer|street|road|avenue|rue)\b.*\d|postfach\s*\d/iu;
-const NO_NAME = /^(?:attn|seite|page|rechnung|\S+rechnung|invoice|facture|avoir|credit note|kunden(?:-?nr|nummer)|(?:liefer|rechnungs|kunden)?(?:adresse|anschrift)|(?:delivery|shipping|billing) address|adresse de|name|nummer|globale|gln|waren|liefer(?:ant|schein)$|käufer|verkäufer|betreff|bemerkung|positions?|beschreibung|description|[\d[(*]|datum|date|tel|fax|telefon|e-?mail|www|http|iban|bic|bank|ust|steuer|an\b|to\b|von\b|from\b|original|kopie|duplikat|\W*$)|[\w.]+@|@/i;
+const NO_NAME = /^(?:attn|(?:firmen|haupt)?sitz(?!\p{L})|geschäftsf|bankverb|registerg|seite|page|rechnung|\S+rechnung|invoice|facture|avoir|credit note|kunden(?:-?nr|nummer)|(?:liefer|rechnungs|kunden)?(?:adresse|anschrift)|(?:delivery|shipping|billing) address|adresse de|name|nummer|globale|gln|waren|liefer(?:ant|schein)$|käufer|verkäufer|betreff|bemerkung|positions?|beschreibung|description|[\d[(*]|datum|date|tel|fax|telefon|e-?mail|www|http|iban|bic|bank|ust|steuer|an\b|to\b|von\b|from\b|original|kopie|duplikat|\W*$)|[\w.]+@|@/iu;
 
 /** Sender line above the address field, then the address itself. */
 function parties(lines: Line[], text: string): { seller: Side; buyer: Side } {
@@ -134,7 +134,7 @@ function parties(lines: Line[], text: string): { seller: Side; buyer: Side } {
       up.unshift(c.t);
       edge = i;
     }
-    return { name: up.length > 1 ? up[0].replace(/^(?:firma|herrn?|frau)$/i, up[1]) : "", lines: up.slice(1), at: town.i };
+    return { name: up.length > 1 ? up[0].replace(/^(?:firma|herrn?|frau)$/i, up[1]).replace(/^(?:herrn?|frau)\s+(?=\p{L})/iu, "") : "", lines: up.slice(1), at: town.i };
   }).filter((b) => b.name && b.lines.length);
   // Forms name both sides: "Verkäufer", "Bill to", and the name stands below or behind "Name:".
   const headed = (label: RegExp): Side | null => {
@@ -182,7 +182,10 @@ function sums(lines: Line[], credit: boolean) {
     rows.forEach((r, i) => {
       if (!label.test(r) || not?.test(r)) return;
       const own = amounts(r);
-      if (own.length) return void out.push(own[own.length - 1]);
+      // "(Netto: 147,48 €) sind 28,02 € enthalten": in a sentence the amount right behind the word counts.
+      const next = new RegExp(`(?:${label.source})\\s*:?\\s*(?:€|EUR)?\\s*(?=\\d)`, label.flags).exec(r);
+      const close = next && own.length > 1 && /[()]|\p{L}{3,}.*\p{L}{3,}.*\d.*\p{L}{3,}/u.test(r) ? amounts(r.slice(next.index + next[0].length).split(/\s(?=\p{L})/u)[0])[0] : undefined;
+      if (own.length) return void out.push(close ?? own[own.length - 1]);
       // A heading row with the amounts below it, unless it is the heading of the item list.
       if (label !== NET && /menge|anzahl|quantity|\bqty\b|einzelpreis|unit|beschreibung|bezeichnung|description|artikel|produkt|product|qté|aantal/i.test(r)) return;
       const k = lines[i].findIndex((c) => label.test(c.t) && !not?.test(c.t));
@@ -216,7 +219,8 @@ function sums(lines: Line[], credit: boolean) {
   const fits = (g: number) => {
     for (const n of [...net, ...all]) {
       const t = g - n;
-      if (n === g || !(Math.abs(t) > 0.004) || Math.abs(n) >= Math.abs(g)) continue;
+      // No tax is higher than what it is charged on, otherwise the two have been mixed up.
+      if (n === g || !(Math.abs(t) > 0.004) || Math.abs(n) >= Math.abs(g) || Math.abs(t) > Math.abs(n)) continue;
       const known = net.includes(n) && all.some((x) => near(x, t));
       const together = rows.some((r) => [g, n, t].every((x) => amounts(r).some((y) => near(x, y))));
       if (known || together || taxed.some((x) => near(x, t)) || (all.some((x) => near(x, t)) && RATES.some((r) => Math.abs((n * r) / 100 - t) < 0.02 + Math.abs(n) * 0.00005))) return { gross: g, net: n, tax: Math.round(t * 100) / 100 };
@@ -274,10 +278,22 @@ export function readText(input: Line[]): Found {
   const s = sums(lines, credit);
   const notMine = rows.filter((r) => !/(?<!\p{L})(?:ihre|kunden|your|customer|buyer|käufer)/iu.test(r)).join("\n");
   const vat = /(?<![A-Z0-9])(DE\s?(?:\d\s?){9}|ATU\s?\d{8}|CHE[- ]?\d{3}\.?\d{3}\.?\d{3}|(?:FR|NL|BE|IT|ES|PL|LU|IE|GB|DK|SE|CZ|PT|FI)\s?[0-9A-Z]{2}\s?\d{5,10}(?:B\d{2})?)(?![\dA-Z])/;
-  const vatId = [notMine, text].map((t) => vat.exec(t.split("\n").filter((r) => /ust|umsatzsteuer|vat|tva|btw|uid|steuer|tax/i.test(r)).join("\n"))?.[1]).find(Boolean) ?? "";
-  const taxId = /(?:steuer\s?-?\s?(?:nummer|nr\b\.?)|st\.?\s?-?\s?nr\b\.?|tax (?:no|number)\b\.?)\s*:?\s*(\d{2,3}\s?\/\s?\d{3,4}\s?\/\s?\d{4,5}|\d{10,13})/i.exec(notMine)?.[1] ?? "";
-  const iban = ibans(notMine)[0] ?? ibans(text)[0] ?? "";
-  const bic = /(?:bic|swift)[^A-Z0-9\n]*(?:code)?[^A-Z0-9\n]*([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)(?![A-Z0-9])/i.exec(text)?.[1]?.toUpperCase() ?? "";
+  const vatId = [notMine, text].map((t) => vat.exec(t.split("\n").filter((r) => /ust|umsatzsteuer|vat|tva|btw|uid|steuer|tax/i.test(r)).join("\n"))?.[1]).find(Boolean) ?? labelled(lines, /ust\.?\s?-?\s?id(?:ent)?\.?(?:\s?-?\s?(?:nr|nummer)\.?)?|vat (?:id|no|number)/i, (t) => vat.exec(t)?.[1] ?? "")?.v ?? "";
+  const no = "\\d{2,3}\\s?\\/\\s?\\d{3,4}\\s?\\/\\s?\\d{4,5}|\\d{5}\\s?\\/\\s?\\d{5}|\\d{10,13}";
+  const taxLabel = "(?:steuer\\s?-?\\s?(?:nummer|nr\\b\\.?)|st\\.?\\s?-?\\s?nr\\b\\.?|tax (?:no|number)\\b\\.?)";
+  const taxId = new RegExp(`${taxLabel}\\s*:?\\s*(${no})`, "i").exec(notMine)?.[1]
+    ?? labelled(lines, new RegExp(`(?<!\\p{L})${taxLabel}`, "iu"), (t) => new RegExp(`^\\s*(${no})\\s*$`).exec(t)?.[1] ?? "")?.v ?? "";
+  // In a narrow footer the last digits of an IBAN wrap into the next line of the same column.
+  const wrapped = lines.flatMap((l, i) => l.filter((c) => /[A-Z]{2}\s?\d{2}(?:\s?[\dA-Z]){6,}\s*$/.test(c.t) && !ibans(c.t).length).flatMap((c) => {
+    const below = lines[i + 1]?.find((b) => Math.abs(b.x - c.x) < 6);
+    return below && /^[\dA-Z ]{1,16}$/.test(below.t) ? ibans(`${c.t} ${below.t}`) : [];
+  }));
+  const iban = ibans(notMine)[0] ?? wrapped[0] ?? ibans(text)[0] ?? "";
+  // The customer's own bank may stand in the text as well: the BIC closest to the IBAN belongs to it.
+  const at = rows.findIndex((r, i) => iban && ibans(`${r} ${rows[i + 1] ?? ""}`).includes(iban));
+  const bic = rows
+    .flatMap((r, i) => [...r.matchAll(/(?:bic|swift)[^A-Z0-9]*(?:code)?[^A-Z0-9]*([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)(?![A-Z0-9])/gi)].map((m) => ({ v: m[1].toUpperCase(), far: at < 0 ? i : Math.abs(i - at) })))
+    .sort((a, b) => a.far - b.far)[0]?.v ?? "";
   const currency = /CHF|SFr\b/.test(text) && !/€|\bEUR\b/.test(text) ? "CHF" : /€|\bEUR\b/i.test(text) ? "EUR" : /\$|\bUSD\b/.test(text) ? "USD" : /£|\bGBP\b/.test(text) ? "GBP" : /₹|\bINR\b|\bRs\b/.test(text) ? "INR" : "EUR";
   // A payment code for something already paid or collected would make people pay twice.
   const paid = /bereits (?:bezahlt|beglichen)|betrag (?:dankend )?erhalten|dankend erhalten|bezahlt (?:per|mit|am|via)|zahlung(?:sart)?\s*:?\s*(?:per\s+)?(?:paypal|kreditkarte|karte|bar\b|vorkasse|klarna)|paid (?:by|with|via|on|in full)|payment received|\bPAID\b/i.test(text);
@@ -294,7 +310,8 @@ export function readText(input: Line[]): Found {
     files: [],
   };
   const named = /rechnung|invoice|faktura|gutschrift|credit note|factuur|facture/i.test(text);
-  const other = rows.slice(0, 40).some((r) => r.split("  ").some((c) => OTHER.test(c))) && !rows.slice(0, 40).some((r) => /^\W*(?:rechnung|invoice)\b/i.test(r));
+  // "Auftragsbestätigung / Rechnung" is both, and the invoice is what counts.
+  const other = rows.slice(0, 40).some((r) => r.split("  ").some((c) => OTHER.test(c) && !/(?<!\p{L})(?:rechnung|invoice)(?!\p{L})/iu.test(c))) && !rows.slice(0, 40).some((r) => /^\W*(?:rechnung|invoice)\b/i.test(r));
   const proof = [number, vatId || taxId, iban, Number.isFinite(s.tax), issued].filter(Boolean).length + (number && issued ? 1 : 0);
   return { invoice, maybe: named && !other, sure: named && !other && Number.isFinite(s.gross) && proof >= 3 };
 }

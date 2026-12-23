@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Dialog, DropdownMenu, Popover } from "radix-ui";
-import { Download, FolderOpen, History, RotateCcw, CopyPlus, Inbox, Keyboard, Link2, Maximize2, Minimize2, Plus, Redo2, Settings2, Trash2, Undo2, X, ArrowDownToLine, Send, Workflow } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Ellipsis, FolderOpen, History, RotateCcw, CopyPlus, Inbox, Keyboard, Link2, Maximize2, Minimize2, Plus, Redo2, Settings2, Trash2, Undo2, X, ArrowDownToLine, Send, Workflow } from "lucide-react";
 import { useLang } from "@/components/providers/lang";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input } from "@/components/ui/field";
@@ -17,7 +17,7 @@ import { usePref } from "./prefs";
 import { shareUrl } from "./share";
 import { accepts, addToTray, clearTray, removeFromTray, trayItemText, useTray, type TrayItem } from "./tray";
 import { useFocusMode } from "./focus";
-import { takeHandoff } from "./handoff";
+import { takeHandoff, takeSetup } from "./handoff";
 import { detect, nextSteps, resolve } from "./content";
 import { handOff } from "./handoff";
 import { usePathname, useRouter } from "next/navigation";
@@ -25,6 +25,7 @@ import { clearTrail, extendTrail, flowTitle, getFlow, getRun, saveFlow, setRun, 
 import { appForTool } from "@/lib/catalog";
 import { toolIdFromSlug } from "@/lib/slugs";
 
+/** Links to share lead to the website. The desktop app switches them off (scripts/sync-web.mjs there). */
 const LINKS = false as boolean;
 export type Result = { name: string; mime: string; text?: string; blob?: Blob };
 /** Apps that work on a pile of files. All others get the one selected result. */
@@ -156,6 +157,7 @@ export function AppFrame<S>({
   useEffect(() => {
     if (!docs.ready) return;
     const list = takeHandoff(app);
+    const setup = takeSetup(app);
     let r = getRun();
     const f = r && getFlow(r.flow);
     if (r && f?.steps[r.i]?.tool !== toolId) {
@@ -177,6 +179,15 @@ export function AppFrame<S>({
       // After the page has put the app into its own mode.
       if (fs) queueMicrotask(() => applyQuiet(fs));
       else if (!r) clearTrail();
+      if (!fs && setup) {
+        // A chosen task starts on a clean page, earlier work stays in its own tab.
+        if (docs.active.updated > 0) docs.store.newDoc();
+        queueMicrotask(() => {
+          const old = docs.store.get().active.state as Record<string, unknown>;
+          const plain = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v);
+          applyQuiet(Object.fromEntries(Object.entries(setup).map(([k, v]) => [k, plain(v) && plain(old[k]) ? { ...(old[k] as object), ...(v as object) } : v])));
+        });
+      }
       return;
     }
     (async () => {
@@ -285,7 +296,8 @@ export function AppFrame<S>({
   useCommands(all, app);
 
   const router = useRouter();
-  const steps = next ? nextSteps(next, { app }).slice(0, 4) : [];
+  const steps = next ? nextSteps(next, { app }) : [];
+  const [allSteps, setAllSteps] = useState(false);
   const here = (): FlowStep => {
     const st = active.state as { mode?: unknown };
     return { tool: toolId, app, mode: typeof st?.mode === "string" ? st.mode : undefined, settings: (shareSettings?.() as Record<string, unknown> | undefined) ?? undefined };
@@ -343,6 +355,7 @@ export function AppFrame<S>({
     say(p.flowSaved(f.name));
   };
 
+  const takeTrayItem = async (it: TrayItem) => onOpen(isText(it.mime, it.name) ? { name: it.name, text: await trayItemText(it), mime: it.mime } : { name: it.name, text: "", mime: it.mime, blob: it.blob });
   const usable = tray.filter((t) => raw || accepts(accept, t.mime));
   const title = (d: (typeof list)[number]) => docTitle(d, autoTitle, p.untitled);
 
@@ -388,51 +401,41 @@ export function AppFrame<S>({
               <Button variant="ghost" size="iconSm" aria-label={p.export} title={hint(p.export, kbd("export"))}><Download size={18} /></Button>
             </ExportMenu>
           )}
-          <VersionsPopover versions={active.versions ?? []} p={p} keys={kbd("version")} onSave={saveVersion}
-            onRestore={(v) => { store.restoreVersion(v.id); say(p.restored(v.name)); }}
-            onOpen={(v) => store.versionAsDoc(v.id)} onDelete={(v) => store.deleteVersion(v.id)} />
-          {LINKS && share && !shareSettings && <IconBtn label={p.share} keys={kbd("share")} onClick={() => doShare()}><Link2 size={18} /></IconBtn>}
-          {LINKS && shareSettings && (
-            <DropdownMenu.Root modal={false}>
-              <DropdownMenu.Trigger asChild>
-                <Button variant="ghost" size="iconSm" aria-label={p.share} title={hint(p.share, kbd("share"))}><Link2 size={18} /></Button>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content align="end" sideOffset={6} className="menu-pop z-50 w-[280px] rounded-md border border-line bg-surface p-1 shadow-lg">
-                  {share && (
-                    <DropdownMenu.Item onSelect={() => doShare()} className="flex h-9 cursor-pointer items-center rounded-sm px-3 text-sm outline-none data-[highlighted]:bg-surface-2">{p.shareDoc}</DropdownMenu.Item>
-                  )}
-                  <DropdownMenu.Item onSelect={() => doShare(true)} className="flex cursor-pointer flex-col items-start gap-0.5 rounded-sm px-3 py-2 text-sm outline-none data-[highlighted]:bg-surface-2">
-                    {p.shareSettings}
-                    <span className="text-[13px] leading-snug text-muted">{p.shareSettingsHint}</span>
-                  </DropdownMenu.Item>
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
+          {tray.length > 0 && (
+            <TrayPopover items={tray} usable={usable} p={p} onUse={takeTrayItem} />
           )}
-          {toTray && <IconBtn label={p.send} keys={kbd("tray")} onClick={doTray}><Send size={17} /></IconBtn>}
-          <TrayPopover items={tray} usable={usable} p={p} onUse={async (it) => onOpen(isText(it.mime, it.name) ? { name: it.name, text: await trayItemText(it), mime: it.mime } : { name: it.name, text: "", mime: it.mime, blob: it.blob })} />
-          <span aria-hidden className="mx-1 h-6 w-px bg-line max-sm:hidden" />
-          <Popover.Root>
-            <Popover.Trigger asChild>
-              <Button variant="ghost" size="iconSm" aria-label={p.settings} title={p.settings}><Settings2 size={18} /></Button>
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Content align="end" sideOffset={6} className="menu-pop z-50 flex w-[320px] flex-col gap-3 rounded-md border border-line bg-surface p-4 shadow-lg">
-                <Field label={p.docName} htmlFor={`${fileId}-name`}>
-                  <Input id={`${fileId}-name`} value={active.title ?? ""} placeholder={title(active)} onChange={(e) => store.rename(active.id, e.target.value, true)} className="h-10" />
-                </Field>
-                <Checkbox label={p.autosave} checked={docs.autosave} onChange={(e) => store.setAutosave(e.target.checked)} />
-                <p className="text-[13px] leading-snug text-muted">{docs.autosave ? p.autosaveOn : p.autosaveOff}</p>
-                {shareSettings && <AppDefaults app={app} current={shareSettings} />}
-                {settings}
-              </Popover.Content>
-            </Popover.Portal>
-          </Popover.Root>
-          <IconBtn label={focus ? p.focusOff : p.focus} keys={kbd("focus")} onClick={() => setFocus(!focus)} pressed={focus} className={cn(!focus && "max-sm:hidden")}>
-            {focus ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-          </IconBtn>
-          <IconBtn label={p.keys} keys={kbd("keys")} onClick={() => setKeysOpen(true)} className="max-sm:hidden"><Keyboard size={18} /></IconBtn>
+          {focus && <IconBtn label={p.focusOff} keys={kbd("focus")} onClick={() => setFocus(false)} pressed><Minimize2 size={18} /></IconBtn>}
+          <MoreMenu
+            p={p}
+            dot={!!active.versions?.length}
+            groups={[
+              [
+                { id: "versions", label: p.versions, icon: <History size={17} />, keys: kbd("version"), panel: (
+                  <VersionsPanel versions={active.versions ?? []} p={p} onSave={saveVersion}
+                    onRestore={(v) => { store.restoreVersion(v.id); say(p.restored(v.name)); }}
+                    onOpen={(v) => store.versionAsDoc(v.id)} onDelete={(v) => store.deleteVersion(v.id)} />
+                ) },
+                toTray && { id: "send", label: p.send, icon: <Send size={16} />, keys: kbd("tray"), run: doTray },
+                LINKS && share && { id: "share", label: shareSettings ? p.shareDoc : p.share, icon: <Link2 size={17} />, keys: kbd("share"), run: () => doShare() },
+                LINKS && shareSettings && { id: "share-settings", label: p.shareSettings, icon: <Link2 size={17} />, run: () => doShare(true) },
+              ],
+              [
+                { id: "settings", label: p.settings, icon: <Settings2 size={17} />, panel: (
+                  <>
+                    <Field label={p.docName} htmlFor={`${fileId}-name`}>
+                      <Input id={`${fileId}-name`} value={active.title ?? ""} placeholder={title(active)} onChange={(e) => store.rename(active.id, e.target.value, true)} className="h-10" />
+                    </Field>
+                    <Checkbox label={p.autosave} checked={docs.autosave} onChange={(e) => store.setAutosave(e.target.checked)} />
+                    <p className="text-[13px] leading-snug text-muted">{docs.autosave ? p.autosaveOn : p.autosaveOff}</p>
+                    {shareSettings && <AppDefaults app={app} current={shareSettings} />}
+                    {settings}
+                  </>
+                ) },
+                !focus && { id: "focus", label: p.focus, icon: <Maximize2 size={16} />, keys: kbd("focus"), run: () => setFocus(true), wide: true },
+                { id: "keys", label: p.keys, icon: <Keyboard size={17} />, keys: kbd("keys"), run: () => setKeysOpen(true), wide: true },
+              ],
+            ]}
+          />
         </div>
       </div>
 
@@ -477,7 +480,7 @@ export function AppFrame<S>({
       {!runHere && (steps.length > 0 || canSave) && (
         <nav aria-label={p.nextStep} className="next-bar flex flex-wrap items-center gap-2 rounded-md border border-dashed border-line-strong px-3 py-2">
           <span className="mr-1 text-sm font-semibold">{p.nextStep}</span>
-          {steps.map((x, i) => {
+          {(allSteps || steps.length === 4 ? steps : steps.slice(0, 3)).map((x, i) => {
               const r = resolve(x, lang);
               return (
                 <Button key={i} size="sm" variant="secondary" onClick={() => goNext(i)} className="h-auto min-h-9 max-w-full shrink flex-wrap gap-x-1.5 py-1.5 text-left whitespace-normal">
@@ -486,6 +489,7 @@ export function AppFrame<S>({
                 </Button>
               );
             })}
+          {!allSteps && steps.length > 4 && <Button size="sm" variant="ghost" onClick={() => setAllSteps(true)}>{p.moreSteps(steps.length - 3)}</Button>}
           {canSave &&
             (naming ? (
               <form
@@ -572,10 +576,9 @@ function ExportMenu({ exports, children }: { exports: ExportFormat[]; children: 
   );
 }
 
-function VersionsPopover<S>({ versions, p, keys, onSave, onRestore, onOpen, onDelete }: {
+function VersionsPanel<S>({ versions, p, onSave, onRestore, onOpen, onDelete }: {
   versions: Version<S>[];
   p: PStrings;
-  keys: string;
   onSave: (name: string) => void;
   onRestore: (v: Version<S>) => void;
   onOpen: (v: Version<S>) => void;
@@ -585,44 +588,88 @@ function VersionsPopover<S>({ versions, p, keys, onSave, onRestore, onOpen, onDe
   const { lang } = useLang();
   const when = (t: number) => new Date(t).toLocaleString(lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   return (
-    <Popover.Root>
+    <>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave(name);
+          setName("");
+        }}
+      >
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={p.versionName} aria-label={p.versionName}
+          className="h-9 min-w-0 flex-1 rounded-sm border border-line bg-bg px-2.5 text-sm outline-none focus-visible:border-cat" />
+        <Button size="sm" type="submit">{p.saveVersion}</Button>
+      </form>
+      {versions.length === 0 ? (
+        <p className="text-[13px] leading-snug text-muted">{p.noVersions}</p>
+      ) : (
+        <ul className="-mx-1 flex max-h-[300px] flex-col overflow-auto">
+          {versions.map((v) => (
+            <li key={v.id} className="group flex items-center gap-1 rounded-sm px-1 py-1 hover:bg-surface-2">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{v.name}</p>
+                <p className="text-[12px] text-muted">{when(v.at)}</p>
+              </div>
+              <IconBtn label={p.restore} onClick={() => onRestore(v)}><RotateCcw size={16} /></IconBtn>
+              <IconBtn label={p.openAsDoc} onClick={() => onOpen(v)}><CopyPlus size={16} /></IconBtn>
+              <IconBtn label={p.deleteVersion} onClick={() => onDelete(v)}><Trash2 size={16} /></IconBtn>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+type MoreItem = { id: string; label: string; icon: ReactNode; keys?: string; /** left out on phones */ wide?: boolean } & ({ run: () => void; panel?: undefined } | { panel: ReactNode; run?: undefined });
+
+/** Everything that is not needed all the time, by name instead of as one more unlabelled icon. */
+function MoreMenu({ groups, p, dot }: { groups: (MoreItem | false | null | undefined)[][]; p: PStrings; dot: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState<string | null>(null);
+  const items = groups.map((g) => g.filter((x): x is MoreItem => !!x));
+  const shown = at ? items.flat().find((x) => x.id === at) : undefined;
+  return (
+    <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); if (o) setAt(null); }}>
       <Popover.Trigger asChild>
-        <Button variant="ghost" size="iconSm" aria-label={p.versions} title={hint(p.versions, keys)} className="relative">
-          <History size={18} />
-          {versions.length > 0 && <span aria-hidden className="absolute top-1 right-1 size-1.5 rounded-full bg-cat" />}
+        <Button variant="ghost" size="iconSm" aria-label={p.more} title={p.more} className="relative">
+          <Ellipsis size={18} />
+          {dot && <span aria-hidden className="absolute top-1 right-1 size-1.5 rounded-full bg-cat" />}
         </Button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} className="menu-pop z-50 flex w-[340px] max-w-[calc(100vw-24px)] flex-col gap-3 rounded-md border border-line bg-surface p-4 shadow-lg">
-          <p className="text-sm font-semibold">{p.versions}</p>
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              onSave(name);
-              setName("");
-            }}
-          >
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={p.versionName} aria-label={p.versionName}
-              className="h-9 min-w-0 flex-1 rounded-sm border border-line bg-bg px-2.5 text-sm outline-none focus-visible:border-cat" />
-            <Button size="sm" type="submit">{p.saveVersion}</Button>
-          </form>
-          {versions.length === 0 ? (
-            <p className="text-[13px] leading-snug text-muted">{p.noVersions}</p>
+        <Popover.Content align="end" sideOffset={6} aria-label={shown?.label ?? p.more} className={cn("menu-pop z-50 max-w-[calc(100vw-24px)] rounded-md border border-line bg-surface shadow-lg", shown ? "w-[340px] p-4" : "w-[290px] p-1")}>
+          {shown?.panel ? (
+            <div className="flex flex-col gap-3">
+              <button type="button" autoFocus onClick={() => setAt(null)} aria-label={`${p.back}: ${shown.label}`} className="-mt-1 -ml-2 flex h-9 items-center gap-1.5 self-start rounded-sm pr-3 pl-1.5 text-sm font-semibold hover:bg-surface-2">
+                <ChevronLeft size={17} aria-hidden />
+                {shown.label}
+              </button>
+              {shown.panel}
+            </div>
           ) : (
-            <ul className="-mx-1 flex max-h-[300px] flex-col overflow-auto">
-              {versions.map((v) => (
-                <li key={v.id} className="group flex items-center gap-1 rounded-sm px-1 py-1 hover:bg-surface-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{v.name}</p>
-                    <p className="text-[12px] text-muted">{when(v.at)}</p>
-                  </div>
-                  <IconBtn label={p.restore} onClick={() => onRestore(v)}><RotateCcw size={16} /></IconBtn>
-                  <IconBtn label={p.openAsDoc} onClick={() => onOpen(v)}><CopyPlus size={16} /></IconBtn>
-                  <IconBtn label={p.deleteVersion} onClick={() => onDelete(v)}><Trash2 size={16} /></IconBtn>
-                </li>
-              ))}
-            </ul>
+            items.map((g, i) => (
+              <ul key={i} className={cn(i > 0 && "mt-1 border-t border-line pt-1")}>
+                {g.map((x) => (
+                  <li key={x.id} className={cn(x.wide && "max-sm:hidden")}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (x.panel) return setAt(x.id);
+                        setOpen(false);
+                        x.run?.();
+                      }}
+                      className="flex h-10 w-full items-center gap-3 rounded-sm px-3 text-left text-sm hover:bg-surface-2 focus-visible:bg-surface-2"
+                    >
+                      <span aria-hidden className="flex w-[18px] justify-center text-muted">{x.icon}</span>
+                      <span className="flex-1 truncate">{x.label}</span>
+                      {x.panel ? <ChevronRight size={15} aria-hidden className="text-subtle" /> : x.keys && <kbd aria-hidden className="font-mono text-[11px] text-muted max-sm:hidden">{x.keys}</kbd>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ))
           )}
         </Popover.Content>
       </Popover.Portal>

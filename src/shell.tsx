@@ -11,10 +11,11 @@ import { CATEGORIES, appForTool, toolById, toolHref, toolsInCat, type CatId, typ
 import { toolIdFromSlug } from "@/lib/slugs";
 import { cn } from "@/lib/utils";
 import { TOOL_HOW } from "@/content/how";
+import { areaBySlug, AREAS } from "@/platform/areas";
+import { AreaPage, areaHref, AreaRow, takeTask } from "@/platform/areas-view";
 import { useCommands } from "@/platform/commands";
 import { ContinueSection } from "@/platform/continue-section";
 import { AppErrorBoundary } from "@/platform/error-boundary";
-import { FlowGallery } from "@/platform/flow-gallery";
 import { FlowCommands, FlowsSection } from "@/platform/flows-section";
 import { usePref } from "@/platform/prefs";
 import Link from "next/link";
@@ -39,7 +40,8 @@ export function Shell() {
   const s = S[lang];
   const { path, n } = usePlace();
   const [, first, second] = path.split("/").filter(Boolean);
-  const tool = second ? toolById(toolIdFromSlug(second)) : undefined;
+  const area = second && (first === "bereich" || first === "area") ? areaBySlug(second) : undefined;
+  const tool = second && !area ? toolById(toolIdFromSlug(second)) : undefined;
 
   useEffect(() => {
     if (!native) return;
@@ -63,6 +65,7 @@ export function Shell() {
 
   useCommands([
     { id: "app-home", label: s.home, keys: "mod+1", run: () => push(`/${lang}`) },
+    ...AREAS.map((a) => ({ id: `app-area-${a.id}`, label: a.title[lang], run: () => push(areaHref(lang, a)) })),
     { id: "app-help", label: s.help.title, run: () => push(`/${lang}/help`) },
     { id: "app-idea", label: s.idea.title, run: () => push(`/${lang}/idea`) },
     { id: "app-settings", label: s.settings, keys: "mod+,", run: () => push(`/${lang}/settings`) },
@@ -73,7 +76,7 @@ export function Shell() {
       <Rail tool={tool} place={first} />
       <main id="main" tabIndex={-1} className="relative overflow-x-hidden overflow-y-auto outline-none">
         <div data-tauri-drag-region className="page-top absolute inset-x-0 top-0 z-10 h-7" />
-        {tool ? <ToolView key={`${tool.id}-${n}`} tool={tool} /> : first === "settings" ? <Settings /> : first === "idea" ? <Idea /> : first === "help" ? <Help key={n} /> : first ? <Lost /> : <Nest />}
+        {tool ? <ToolView key={`${tool.id}-${n}`} tool={tool} /> : area ? <AreaPage key={area.id} area={area} ideaHref={`/${lang}/idea`} /> : first === "settings" ? <Settings /> : first === "idea" ? <Idea /> : first === "help" ? <Help key={n} /> : first ? <Lost /> : <Nest />}
       </main>
       <FlowCommands />
       <SavedNote />
@@ -104,11 +107,11 @@ function Nest() {
       <div className="mx-auto w-full max-w-[940px] px-8">
         <Catcher feather={feather} onOpen={(t: Target) => openTarget(t, lang)} />
       </div>
+      <div className="-mt-5 mx-auto w-full max-w-[940px] px-8"><AreaRow /></div>
       <div className="mx-auto w-full max-w-[940px] px-8"><Wing onFeather={setFeather} /></div>
       <div className="nest-more flex flex-col gap-12">
         <ContinueSection />
         <FlowsSection />
-        <FlowGallery />
       </div>
     </div>
   );
@@ -118,14 +121,16 @@ function ToolView({ tool }: { tool: Tool }) {
   const { lang, t } = useLang();
   const s = S[lang];
   const app = appForTool(tool.id);
+  // Whoever came for a task reads that task, and the name of the tool below it.
+  const [task] = useState(() => takeTask(tool.id));
   const View = app && APP_VIEWS[app.app.id];
   return (
     <div data-cat={tool.cat} className="tool-page min-h-full">
       <header className="tool-chrome tool-head flex items-center gap-4 px-7 pt-9 pb-4">
         <Emblem cat={tool.cat} size={42} />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[23px] leading-tight font-bold">{tool.name[lang]}</h1>
-          <p className="truncate text-[14px] text-muted">{tool.desc[lang]}</p>
+          <h1 className="truncate text-[23px] leading-tight font-bold">{task ? task.text[lang] : tool.name[lang]}</h1>
+          <p className="truncate text-[14px] text-muted">{task ? tool.name[lang] : tool.desc[lang]}</p>
         </div>
         <span className="hidden items-center gap-1.5 text-[13px] font-medium text-ok min-[1080px]:inline-flex"><ShieldCheck size={15} aria-hidden />{s.local}</span>
         <Dialog.Root>

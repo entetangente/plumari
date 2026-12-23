@@ -4,6 +4,8 @@ import { resolve } from "@/platform/content";
 import { startFlow } from "@/platform/flows";
 import { handOff, type Handoff } from "@/platform/handoff";
 import type { Target } from "~/catcher";
+import { AREAS, taskById } from "@/platform/areas";
+import { areaHref, startTask } from "@/platform/areas-view";
 import { askHelp } from "~/help";
 import { push } from "~/router";
 
@@ -13,6 +15,11 @@ export function openTarget(t: Target, lang: Locale) {
     askHelp(t.text);
     return push(`/${lang}/help`);
   }
+  const area = AREAS.find((a) => t.tool === `area:${a.id}`);
+  if (area) return push(areaHref(lang, area));
+  // "task:wifi": a task from an area, which brings its own settings.
+  const task = t.tool.startsWith("task:") ? taskById(t.tool.slice(5)) : undefined;
+  if (task) return push(startTask(task, lang));
   const tool = toolById(t.tool);
   if (!tool) return;
   const app = resolve({ tool: t.tool, mode: t.mode, label: { de: "", en: "" } }, lang)?.app ?? `tool:${t.tool}`;

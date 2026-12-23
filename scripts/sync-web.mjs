@@ -61,11 +61,7 @@ const patch = (a, b) => {
 };
 const frame = join(to, "platform/app-frame.tsx");
 code = readFileSync(frame, "utf8");
-patch("export type Result =", "const LINKS = false as boolean;\nexport type Result =");
-patch('...(share ? [{ id: "share"', '...(LINKS && share ? [{ id: "share"');
-patch('...(shareSettings ? [{ id: "share-settings"', '...(LINKS && shareSettings ? [{ id: "share-settings"');
-patch("{share && !shareSettings && <IconBtn", "{LINKS && share && !shareSettings && <IconBtn");
-patch("{shareSettings && (\n            <DropdownMenu.Root", "{LINKS && shareSettings && (\n            <DropdownMenu.Root");
+patch("const LINKS = true as boolean;", "const LINKS = false as boolean;");
 writeFileSync(frame, code);
 
 // Versions up to 0.1.3 stored each file as it is, without the record around it. Those stay readable.

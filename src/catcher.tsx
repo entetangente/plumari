@@ -1,7 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { CircleHelp, ClipboardPaste, Copy, CornerDownLeft, FileUp, X } from "lucide-react";
+import { ChevronDown, CircleHelp, ClipboardPaste, Copy, CornerDownLeft, FileUp, X } from "lucide-react";
 import { useLang } from "@/components/providers/lang";
 import { Emblem } from "@/components/brand/emblem";
+import { answer as answerTo } from "@/platform/answers";
+import { areaByName, searchTasks, taskTool, toolLeads } from "@/platform/areas";
 import { detect, resolve, type Match } from "@/platform/content";
 import { lookInside } from "@/platform/inspect";
 import { flowsFor, useFlows, type Flow } from "@/platform/flows";
@@ -9,7 +11,7 @@ import { searchTools, type CatId } from "@/lib/catalog";
 import { cn, copyText } from "@/lib/utils";
 import { cheer, clipboardText, native } from "~/native";
 import { helpAsked } from "~/help";
-import { instant } from "~/instant";
+import { Bird } from "@/components/brand/bird";
 import { LiveBird } from "~/live-bird";
 import { S, family } from "~/strings";
 
@@ -32,6 +34,8 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
   const [active, setActive] = useState(0);
   const [over, setOver] = useState(false);
   const [note, setNote] = useState("");
+  /** The content for which all suggestions are shown. */
+  const [all, setAll] = useState<unknown>(null);
   const [fromClip, setFromClip] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const flows = useFlows();
@@ -42,7 +46,7 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
     setNote("");
     setActive(0);
     // Only offer the clipboard when plumari can do something with it. Half a sentence is not worth it.
-    const known = !!seed.text.trim() && !!(detect({ text: seed.text }) || instant(seed.text, lang));
+    const known = !!seed.text.trim() && !!(detect({ text: seed.text }) || answerTo(seed.text, lang));
     setText(known ? seed.text : "");
     setFromClip(known);
     requestAnimationFrame(() => {
@@ -66,9 +70,10 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
   const looking = !!search && inside?.files !== files;
 
   const match: Match | null = useMemo(() => (files.length ? (better ?? guess(files[0])) : text.trim() ? detect({ text }) : null), [text, files, better]);
-  const answer = useMemo(() => (files.length ? null : instant(text, lang)), [text, files, lang]);
+  const answer = useMemo(() => (files.length ? null : answerTo(text, lang)), [text, files, lang]);
   const same = useMemo(() => (match && files.length && !better ? files.filter((f) => guess(f)?.type.id === match.type.id) : files), [files, match, better]);
 
+  const key: unknown = files.length ? files : text;
   const rows = useMemo<Row[]>(() => {
     const out: Row[] = [];
     if (looking) return out;
@@ -90,20 +95,32 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
     const pass = (tool: string, mode?: string, flow?: Flow, plain = false) =>
       onOpen({ tool, mode, flow, text: plain || files.length ? "" : (match?.text ?? text), mime: match?.type.mime ?? "text/plain", files: same });
     if (match) {
-      match.type.actions.slice(0, quick ? 4 : 5).forEach((x, i) => {
+      const next = match.type.actions.flatMap((x, i): Row[] => {
         const r = resolve(x, lang);
-        if (r) out.push({ id: `a${i}`, cat: match.type.cat, title: x.label[lang], sub: r.appName, run: () => pass(x.tool, x.mode) });
+        return r ? [{ id: `a${i}`, cat: match.type.cat, title: x.label[lang], sub: r.appName, run: () => pass(x.tool, x.mode) }] : [];
       });
       // Flows need the files themselves, so they start in the main window only.
-      if (!quick) flowsFor(match.type.id, flows).slice(0, 2).forEach((f) => out.push({ id: f.id, cat: match.type.cat, title: f.name, sub: lang === "de" ? "Ablauf" : "Flow", run: () => pass(f.steps[0].tool, f.steps[0].mode, f) }));
+      const ways = quick ? [] : flowsFor(match.type.id, flows).slice(0, 2).map((f): Row => ({ id: f.id, cat: match.type.cat, title: f.name, sub: lang === "de" ? "Ablauf" : "Flow", run: () => pass(f.steps[0].tool, f.steps[0].mode, f) }));
+      const list = [...next.slice(0, 2), ...ways.slice(0, 1), ...next.slice(2), ...ways.slice(1)];
+      // Three suggestions at a glance, the rest on request. A single hidden one would only be a riddle.
+      const few = all !== key && list.length > 4;
+      out.push(...(few ? list.slice(0, 3) : list));
+      if (few) out.push({ id: "more", cat: match.type.cat, title: s.moreRows(list.length - 3), icon: <ChevronDown size={20} aria-hidden className="mx-1 text-muted" />, run: () => { setAll(key); setActive(3); } });
     }
     const help = files.length ? null : helpAsked(text);
     if (help) out.push({ id: "help", cat: "everyday", title: s.help.title, sub: help[1] ?? s.help.sub, icon: <CircleHelp size={28} strokeWidth={1.8} aria-hidden className="text-cat" />, run: () => onOpen({ tool: "help", text: help[1] ?? "", mime: "text/plain", files: [] }) });
     const q = help ? (help[1] ?? "") : text.trim();
-    if (!files.length && q && q.length < 40 && !q.includes("\n") && (!match || !answer))
-      searchTools(q, lang).slice(0, match ? 2 : 6).forEach((t) => out.push({ id: `t-${t.id}`, cat: t.cat, title: t.name[lang], sub: t.desc[lang], run: () => pass(t.id, undefined, undefined, true) }));
+    if (!files.length && q && q.length < 40 && !q.includes("\n") && (!match || !answer)) {
+      const found = searchTools(q, lang).slice(0, match ? 2 : 6);
+      const area = help || match ? undefined : areaByName(q, lang);
+      if (area) out.push({ id: `area-${area.id}`, cat: "everyday", title: area.title[lang], sub: s.areaSub, icon: <Bird size={28} />, run: () => pass(`area:${area.id}`, undefined, undefined, true) });
+      const tasks = help || match || area ? [] : searchTasks(q, lang, found);
+      const tools = found.slice(0, answer ? 3 : 6 - tasks.length).map((t): Row => ({ id: `t-${t.id}`, cat: t.cat, title: t.name[lang], sub: t.desc[lang], run: () => pass(t.id, undefined, undefined, true) }));
+      const jobs = tasks.map(({ task: x, area }): Row => ({ id: `task-${x.id}`, cat: taskTool(x).cat, title: x.text[lang], sub: area.name[lang], run: () => pass(`task:${x.id}`, undefined, undefined, true) }));
+      out.push(...(toolLeads(q, lang, found) ? [...tools, ...jobs] : [...jobs, ...tools]));
+    }
     return out;
-  }, [answer, match, looking, text, files, same, lang, quick, flows, onOpen, onDone, s]);
+  }, [answer, match, looking, text, files, same, lang, quick, flows, onOpen, onDone, s, all, key]);
 
   const at = Math.min(active, Math.max(0, rows.length - 1));
   const lit = rows.length ? (rows[at]?.cat ?? null) : null;
@@ -268,7 +285,7 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
                 <span className={cn("block truncate font-semibold", r.big ? "font-mono text-[22px] tracking-tight tabular-nums" : "shrink-0 text-[15px]")}>{r.title}</span>
                 {r.sub && <span className="block truncate text-[13px] text-muted">{r.sub}</span>}
               </span>
-              {r.big ? <Copy size={16} aria-label={s.copy} className="text-cat" /> : <span className="text-[12px] font-semibold text-cat">{i === at || r.id === "help" ? "" : family(r.cat, lang)}</span>}
+              {r.big ? <Copy size={16} aria-label={s.copy} className="text-cat" /> : <span className="text-[12px] font-semibold text-cat">{i === at || r.id === "help" || r.id === "more" || r.id.startsWith("area-") ? "" : family(r.cat, lang)}</span>}
               {i === at && <CornerDownLeft size={16} aria-hidden className="text-muted" />}
             </li>
           ))}

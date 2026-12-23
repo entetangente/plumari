@@ -112,3 +112,27 @@ export function parseQuantity(raw: string): Parsed | null {
   if (/\.\d{3}(?:,|$)/.test(value) && value.includes(",")) value = value.replace(/\./g, "");
   return { q, from, to: PAIR[from] ?? from, value };
 }
+
+/** Only read next to a second unit ("80 kg in Pfund"), alone they would catch too much. */
+const EXTRA: Record<string, [string, string]> = {
+  pfund: ["mass", "pfd"], t: ["mass", "t"], tonne: ["mass", "t"], tonnen: ["mass", "t"], tonnes: ["mass", "t"],
+  k: ["temp", "K"], ms: ["time", "ms"], s: ["time", "s"], sek: ["time", "s"], sekunde: ["time", "s"], sekunden: ["time", "s"], second: ["time", "s"], seconds: ["time", "s"],
+  d: ["time", "d"], tagen: ["time", "d"], monat: ["time", "mo"], monate: ["time", "mo"], monaten: ["time", "mo"], month: ["time", "mo"], months: ["time", "mo"],
+  jahr: ["time", "yr"], jahre: ["time", "yr"], jahren: ["time", "yr"], year: ["time", "yr"], years: ["time", "yr"],
+  metern: ["length", "m"], kilometern: ["length", "km"], zentimetern: ["length", "cm"], litern: ["volume", "l"], ar: ["area", "a"],
+  wh: ["energy", "Wh"], j: ["energy", "J"], joule: ["energy", "J"], kalorien: ["energy", "kcal"], kilojoule: ["energy", "kJ"], pa: ["pressure", "Pa"], kpa: ["pressure", "kPa"],
+};
+const known = (w: string) => {
+  const t = w.toLowerCase().replace(/[\s()]+/g, "").replace(/\.$/, "");
+  return Object.hasOwn(ALIAS, t) ? ALIAS[t] : Object.hasOwn(EXTRA, t) ? EXTRA[t] : null;
+};
+const BOTH = /^(-?\d[\d.,\s]*?)\s*([^\d\s][^\d]{0,15}?|l\/100\s?km|m2|m3|cm2|km2|ft2)\s+(?:in|nach|to|zu|as|als)\s+(\S.{0,20})$/i;
+
+/** "5 km in Meilen", "350 F to C": number, unit and wanted unit. The value stays as written. */
+export function parseConversion(raw: string): Parsed | null {
+  const m = BOTH.exec(raw.trim().replace(/\s*(?:→|->|=)\s*/, " in ").replace(/[−–]/g, "-").replace(/\s*\?$/, ""));
+  const a = m && known(m[2]);
+  const b = m && known(m[3]);
+  // Feet or a stone of time: the same quantity on both sides, or it is not a conversion.
+  return a && b && a[0] === b[0] && a[1] !== b[1] ? { q: a[0], from: a[1], to: b[1], value: m![1].replace(/\s/g, "") } : null;
+}

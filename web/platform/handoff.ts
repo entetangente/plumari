@@ -33,3 +33,12 @@ export function takeHandoff(app: string): Handoff[] {
   } catch {}
   return list;
 }
+
+/** Settings without content: a task from an area opens its tool ready to use, for example the Wi-Fi code. */
+let setup: { app: string; set: Record<string, unknown> } | null = null;
+export const openWith = (app: string, set: Record<string, unknown>) => void (setup = { app, set });
+export function takeSetup(app: string) {
+  const s = setup?.app === app ? setup.set : null;
+  setup = null;
+  return s;
+}
