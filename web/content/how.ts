@@ -65,6 +65,18 @@ export const TOOL_HOW: Record<string, L10n<string[]>> = {
     en: ["Drop your PDF.", "Choose how small, or set a limit in MB.", "Download the smaller PDF."],
     de: ["PDF ablegen.", "Wählen, wie klein, oder eine Grenze in MB angeben.", "Kleineres PDF herunterladen."],
   },
+  "grade-calculator": {
+    en: ["Enter grades and ECTS, leave open modules without a grade.", "Read your average, exact and as it appears on the certificate.", "Enter the grade you aim for and see what you still need."],
+    de: ["Noten und ECTS eintragen, offene Module ohne Note lassen.", "Schnitt ablesen, genau und wie er auf dem Zeugnis steht.", "Wunschnote eintragen und sehen, was du noch brauchst."],
+  },
+  "study-timer": {
+    en: ["Start the first round.", "Take the break when plumari rings. It starts by itself.", "Come back and start the next round."],
+    de: ["Die erste Runde starten.", "Pause machen, wenn plumari klingelt. Sie beginnt von selbst.", "Zurückkommen und die nächste Runde starten."],
+  },
+  citation: {
+    en: ["Add sources by hand, or paste BibTeX or RIS.", "Choose the style and the language of your paper.", "Copy the short reference into your text and the list to the end."],
+    de: ["Quellen eintragen oder BibTeX oder RIS einfügen.", "Stil und Sprache deiner Arbeit wählen.", "Kurzbeleg in den Text und das Verzeichnis ans Ende kopieren."],
+  },
   "csv-json": {
     en: ["Paste CSV or drop a .csv file.", "Check the delimiter and header option.", "Copy or download the JSON."],
     de: ["CSV einfügen oder .csv-Datei ablegen.", "Trennzeichen und Kopfzeile prüfen.", "JSON kopieren oder herunterladen."],

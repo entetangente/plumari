@@ -12,13 +12,14 @@ import { cn } from "@/lib/utils";
 import { AppFrame, type FileIn } from "@/platform/app-frame";
 import { useDocuments, useEntryMode } from "@/platform/documents";
 import { city, fmtOffset, fromWall, offset, planner, readStamp, toWall, validZone } from "./lib";
+import { FocusPanel } from "./focus-panel";
 import { S } from "./strings";
 
-/** plumari zeit: time zones side by side, a meeting planner that finds hours that suit everyone, and Unix timestamps. */
-type Mode = "zones" | "meet" | "stamp";
+/** plumari zeit: time zones side by side, a meeting planner that finds hours that suit everyone, Unix timestamps and a study timer. */
+type Mode = "zones" | "meet" | "stamp" | "focus";
 type St = { mode: Mode; zones: string[]; local: string; day: string; work: [number, number]; stamp: string };
 const APP = "time";
-const MODES: Mode[] = ["zones", "meet", "stamp"];
+const MODES: Mode[] = ["zones", "meet", "stamp", "focus"];
 const DEFAULTS = ["Europe/Berlin", "Europe/London", "America/New_York", "America/Los_Angeles", "Asia/Tokyo"];
 const oneOf = <T extends string>(v: unknown, list: readonly T[], fb: T): T => (list.includes(v as T) ? (v as T) : fb);
 const here = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -76,7 +77,7 @@ export default function TimeApp({ mode = "zones" }: { mode?: string }) {
       {all.filter((z) => !st.zones.includes(z)).map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}
     </Select>
   );
-  const summary = instant ? st.zones.map((z) => `${city(z)}: ${date(instant, z)}, ${time(instant, z)}`).join("\n") : "";
+  const summary = instant && st.mode !== "focus" ? st.zones.map((z) => `${city(z)}: ${date(instant, z)}, ${time(instant, z)}`).join("\n") : "";
 
   return (
     <AppFrame
@@ -89,7 +90,7 @@ export default function TimeApp({ mode = "zones" }: { mode?: string }) {
       }}
       shareSettings={() => ({ mode: st.mode, zones: st.zones, work: st.work })}
       toTray={() => (summary ? { name: "zeiten.txt", mime: "text/plain", text: summary } : null)}
-      autoTitle={(x) => (x.mode === "stamp" ? S[lang].modes.stamp : x.zones.map(city).slice(0, 3).join(", "))}
+      autoTitle={(x) => (x.mode === "stamp" || x.mode === "focus" ? S[lang].modes[x.mode] : x.zones.map(city).slice(0, 3).join(", "))}
       commands={MODES.map((m) => ({ id: `mode-${m}`, label: `${s.mode}: ${s.modes[m]}`, run: () => patch({ mode: m }) }))}
     >
       <div className="flex flex-col gap-4">
@@ -198,7 +199,7 @@ export default function TimeApp({ mode = "zones" }: { mode?: string }) {
             </Panel>
           </div>
         )}
-        <p className="text-[13px] text-muted">{s.dst}</p>
+        {st.mode === "focus" ? <FocusPanel lang={lang} /> : <p className="text-[13px] text-muted">{s.dst}</p>}
       </div>
     </AppFrame>
   );

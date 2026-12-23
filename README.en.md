@@ -5,7 +5,7 @@
 <h1 align="center">plumari</h1>
 
 <p align="center">
-  47 small tools in one app for Mac and Windows.<br>
+  52 small tools in one app for Mac and Windows.<br>
   No account, no uploads, your data stays with you.
 </p>
 
@@ -39,12 +39,12 @@ The app speaks English and German, and has a light and a dark look. The pictures
 
 | | |
 |---|---|
-| **Files** | compress and convert images, merge PDFs, read e-invoices, open and create ZIP files, cut and convert video, video to GIF, extract audio, CSV to JSON |
-| **Calculate** | percentages, units, date difference, VAT, note calculator, loans, savings, inflation |
-| **Text** | word counter, case converter, text diff, anonymise text, lorem ipsum |
+| **Files** | compress and convert images, merge and compress PDFs, get tables out of PDFs, read invoices, open and create ZIP files, cut and convert video, video to GIF, extract audio, CSV to JSON |
+| **Calculate** | percentages, units, date difference, VAT, note calculator, loans, savings, inflation, grade calculator |
+| **Text** | word counter, case converter, text diff, anonymise text, cite sources, lorem ipsum |
 | **Design** | colour converter, contrast checker, SVG optimiser, favicons and app icons |
 | **Dev** | JSON, Base64, URL, UUID, JWT, regex, CSS gradient, shadow and easing, fluid type scale, CSS formatter |
-| **Everyday** | QR codes, passwords, time zones, draw winners and teams, random numbers, dice and coin |
+| **Everyday** | QR codes, passwords, time zones, study timer, draw winners and teams, random numbers, dice and coin |
 
 ## Where the name comes from
 

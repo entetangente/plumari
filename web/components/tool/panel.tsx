@@ -35,7 +35,7 @@ export function Panel({
             </TitleTag>
           )}
           {meta && <div className="flex min-w-0 items-center gap-2 text-[13px] text-muted">{meta}</div>}
-          {actions && <div className="ml-auto flex items-center gap-1.5">{actions}</div>}
+          {actions && <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">{actions}</div>}
         </div>
       )}
       <div className={cn("min-h-0 flex-1", bodyClassName)}>{children}</div>

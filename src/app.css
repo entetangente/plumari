@@ -52,7 +52,7 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 @keyframes nest-row { from { opacity: 0; transform: translateY(-6px); } }
 
 /* ---------- The wing: every tool in six feathers ---------- */
-.wing { display: flex; height: 264px; }
+.wing { display: flex; height: calc(76px + var(--rows) * 30px); }
 .wing-feather {
   position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; color: #fff;
   background: linear-gradient(200deg, color-mix(in oklab, var(--cat-solid) 86%, white), var(--cat-solid) 42%, color-mix(in oklab, var(--cat-solid) 86%, black));

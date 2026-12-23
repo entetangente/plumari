@@ -1,5 +1,6 @@
 import { appForTool, toolById, toolHref, type CatId } from "@/lib/catalog";
 import type { Locale } from "@/lib/i18n";
+import { looksLikeSources } from "@/apps/write/looks-like-sources";
 import { parseQuantity } from "@/apps/units/parse";
 
 /**
@@ -126,6 +127,10 @@ export const TYPES: Record<string, ContentType> = {
     id: "markdown", cat: "text", name: { en: "Markdown", de: "Markdown" }, many: { en: "Markdown files", de: "Markdown-Dateien" }, mime: "text/markdown",
     actions: [a("word-counter", "count", "Write and preview", "Schreiben und Vorschau"), a("case-converter", "case", "Clean up, sort, change case", "Aufräumen, sortieren, Schreibweise")],
   },
+  sources: {
+    id: "sources", cat: "text", name: { en: "a source for your paper", de: "eine Literaturangabe" }, many: { en: "files with sources", de: "Dateien mit Literaturangaben" }, mime: "text/plain",
+    actions: [a("citation", "cite", "Cite it", "Quelle zitieren")],
+  },
   text: {
     id: "text", cat: "text", name: { en: "a text", de: "ein Text" }, many: { en: "text files", de: "Textdateien" }, mime: "text/plain",
     actions: [a("word-counter", "count", "Count and check", "Zählen und prüfen"), a("anonymize-text", "hide", "Hide personal details", "Anonymisieren"), a("case-converter", "case", "Clean up, sort, change case", "Aufräumen, sortieren, Schreibweise"), a("diff-checker", "diff", "Compare", "Vergleichen"), a("regex-tester", "test", "Search with a pattern", "Mit Muster durchsuchen")],
@@ -251,6 +256,7 @@ function fromText(raw: string): Match | null {
   }
   if (/^<svg[\s>]/i.test(t) || (/^<\?xml/.test(t) && /<svg[\s>]/i.test(t))) return m("svg");
   if (/^(\uFEFF)?<(\?xml|[\w:]*(Invoice|CreditNote|CrossIndustryDocument)\b)/.test(t) && /CrossIndustry(Invoice|Document)\b|oasis:names:specification:ubl:schema:xsd:(Invoice|CreditNote)/.test(t)) return m("einvoice");
+  if (looksLikeSources(t)) return m("sources");
   if (/^eyJ[\w-]+\.eyJ[\w-]*\.[\w-]*$/.test(t)) return m("jwt");
   if (COLOR.test(t)) return m("color");
   if (looksLikeCss(t)) return m("css");
@@ -299,6 +305,7 @@ function fromFile(f: { name: string; type: string }): Match | null {
   if (ty === "text/css" || n.endsWith(".css")) return m("css");
   if (/csv|tab-separated/.test(ty) || /\.(csv|tsv)$/.test(n)) return m("table");
   if (/json/.test(ty) || n.endsWith(".json")) return m("json");
+  if (/\.(bib|ris)$/.test(n)) return m("sources");
   if (/markdown/.test(ty) || /\.(md|markdown)$/.test(n)) return m("markdown");
   if (ty.startsWith("video/") && !/\.tsx?$/.test(n) || /\.(mp4|m4v|mov|webm|mkv)$/.test(n)) return m("video");
   if (ty.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|opus|flac|aac)$/.test(n)) return m("audio");

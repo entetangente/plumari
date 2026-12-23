@@ -1,6 +1,6 @@
 export const S = {
   en: {
-    mode: "Mode", modes: { zones: "Time zones", meet: "Find a meeting time", stamp: "Unix timestamp" },
+    mode: "Mode", modes: { zones: "Time zones", meet: "Find a meeting time", stamp: "Unix timestamp", focus: "Study timer" },
     when: (c: string) => `Date and time in ${c}`, now: "Now", add: "Add a place", times: "Local times", home: "reference",
     nextDay: "next day", prevDay: "previous day", makeHome: (c: string) => `Use ${c} as reference`, remove: (c: string) => `Remove ${c}`,
     day: "Day", workHours: "Working hours", workEnd: "End of working hours",
@@ -13,7 +13,7 @@ export const S = {
     dst: "Summer time is taken into account for every date, also when it changes.",
   },
   de: {
-    mode: "Modus", modes: { zones: "Zeitzonen", meet: "Termin finden", stamp: "Unix-Zeitstempel" },
+    mode: "Modus", modes: { zones: "Zeitzonen", meet: "Termin finden", stamp: "Unix-Zeitstempel", focus: "Lerntimer" },
     when: (c: string) => `Datum und Uhrzeit in ${c}`, now: "Jetzt", add: "Ort hinzufügen", times: "Ortszeiten", home: "Bezug",
     nextDay: "nächster Tag", prevDay: "Vortag", makeHome: (c: string) => `${c} als Bezug nehmen`, remove: (c: string) => `${c} entfernen`,
     day: "Tag", workHours: "Arbeitszeit", workEnd: "Ende der Arbeitszeit",

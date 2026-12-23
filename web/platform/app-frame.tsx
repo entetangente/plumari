@@ -33,7 +33,7 @@ export type ExportFormat = { id: string; label: string; run: () => void };
 /** A file handed to an app. Text formats arrive as text, binary ones (images, PDF) as blob. */
 export type FileIn = { name: string; text: string; mime: string; blob?: Blob; /** where the file sat in a dropped folder */ path?: string };
 /** Whether a file is read as text for the app (FileIn.text); every file also keeps its blob. */
-export const isText = (mime: string, name: string) => !/officedocument|opendocument|zip/.test(mime) && (/^text\/|json|xml|yaml|toml|svg|csv|css|javascript|typescript/.test(mime) || /\.(json|csv|tsv|txt|md|ya?ml|xml|toml|svg|css|html?|jsx?|tsx?|mjs|py|rb|go|rs|java|kt|swift|php|sql|ini|env|sh|log|diff|patch)$/i.test(name));
+export const isText = (mime: string, name: string) => !/officedocument|opendocument|zip/.test(mime) && (/^text\/|json|xml|yaml|toml|svg|csv|css|javascript|typescript/.test(mime) || /\.(json|csv|tsv|txt|md|ya?ml|xml|toml|svg|css|html?|jsx?|tsx?|mjs|py|rb|go|rs|java|kt|swift|php|sql|ini|env|sh|log|diff|patch|bib|ris)$/i.test(name));
 
 /**
  * Shared frame for every plumari app: document tabs, undo/redo, open, export, share link,
@@ -715,7 +715,7 @@ function TrayPopover({ items, usable, p, onUse }: { items: TrayItem[]; usable: T
 
 export function guessMime(name: string) {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
-  const m: Record<string, string> = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", avif: "image/avif", gif: "image/gif", json: "application/json", csv: "text/csv", tsv: "text/tab-separated-values", txt: "text/plain", css: "text/css", md: "text/markdown", yaml: "application/yaml", yml: "application/yaml", xml: "application/xml", svg: "image/svg+xml", toml: "application/toml", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", zip: "application/zip", tar: "application/x-tar", gz: "application/gzip", tgz: "application/gzip", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", mkv: "video/x-matroska", mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac" };
+  const m: Record<string, string> = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", avif: "image/avif", gif: "image/gif", json: "application/json", csv: "text/csv", tsv: "text/tab-separated-values", txt: "text/plain", bib: "text/plain", ris: "text/plain", css: "text/css", md: "text/markdown", yaml: "application/yaml", yml: "application/yaml", xml: "application/xml", svg: "image/svg+xml", toml: "application/toml", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", zip: "application/zip", tar: "application/x-tar", gz: "application/gzip", tgz: "application/gzip", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", mkv: "video/x-matroska", mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac" };
   return m[ext] ?? "application/octet-stream";
 }
 

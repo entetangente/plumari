@@ -99,6 +99,10 @@ const WORDS = [
   ["your browser's secure", "your device's secure"],
   ["Dein Browser kann", "Dein Gerät kann"],
   ["Your browser cannot", "Your device cannot"],
+  ["wenn der Tab im Hintergrund ist", "wenn plumari im Hintergrund ist"],
+  ["when the tab is in the background", "when plumari is in the background"],
+  ["Lass diesen Tab offen, damit plumari klingeln kann.", "plumari klingelt auch, wenn du das Fenster schließt. Nur beenden darfst du es nicht."],
+  ["Keep this tab open so that plumari can ring.", "plumari rings even when you close the window. Just do not quit it."],
 ];
 for (const f of walk(to).filter((f) => /\.(ts|tsx)$/.test(f))) {
   const old = readFileSync(f, "utf8");

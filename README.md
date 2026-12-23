@@ -5,13 +5,13 @@
 <h1 align="center">plumari</h1>
 
 <p align="center">
-  47 kleine Werkzeuge in einer App für Mac und Windows.<br>
+  52 kleine Werkzeuge in einer App für Mac und Windows.<br>
   Ohne Konto, ohne Hochladen, deine Daten bleiben bei dir.
 </p>
 
 <p align="center">
   <i>Small tools. Big possibilities.</i><br>
-  47 small tools in one app for Mac and Windows. No account, no uploads, your data stays with you. <a href="README.en.md">Read this in English</a>
+  52 small tools in one app for Mac and Windows. No account, no uploads, your data stays with you. <a href="README.en.md">Read this in English</a>
 </p>
 
 <p align="center">
@@ -45,12 +45,12 @@ Mit dieser Frage beginnt plumari. Du tippst etwas ein, fügst es ein oder ziehst
 
 | | |
 |---|---|
-| **Dateien** | Bilder verkleinern und umwandeln, PDFs zusammenfügen, E-Rechnungen lesen, ZIP öffnen und erstellen, Videos schneiden, umwandeln und als GIF speichern, Ton herausziehen, CSV zu JSON |
-| **Rechnen** | Prozent, Einheiten, Datumsdifferenz, Mehrwertsteuer, Notizrechner, Kredit, Sparen, Inflation |
-| **Text** | Wörter zählen, Schreibweise ändern, Texte vergleichen, Text anonymisieren, Lorem Ipsum |
+| **Dateien** | Bilder verkleinern und umwandeln, PDFs zusammenfügen und verkleinern, Tabellen aus PDFs holen, Rechnungen lesen, ZIP öffnen und erstellen, Videos schneiden, umwandeln und als GIF speichern, Ton herausziehen, CSV zu JSON |
+| **Rechnen** | Prozent, Einheiten, Datumsdifferenz, Mehrwertsteuer, Notizrechner, Kredit, Sparen, Inflation, Notenrechner |
+| **Text** | Wörter zählen, Schreibweise ändern, Texte vergleichen, Text anonymisieren, Quellen zitieren, Lorem Ipsum |
 | **Gestalten** | Farben umrechnen, Kontrast prüfen, SVG optimieren, Favicon und App-Icons erstellen |
 | **Entwickeln** | JSON, Base64, URL, UUID, JWT, Regex, CSS-Verlauf, CSS-Schatten, CSS-Bewegung, fließende Schriftgrößen, CSS formatieren |
-| **Alltag** | QR-Codes, Passwörter, Zeitzonen, Gewinner und Teams auslosen, Zufallszahlen, Würfel und Münze |
+| **Alltag** | QR-Codes, Passwörter, Zeitzonen, Lerntimer, Gewinner und Teams auslosen, Zufallszahlen, Würfel und Münze |
 
 ![Der JSON-Formatter mit Eingabe links und Ergebnis rechts](docs/werkzeug.png)
 

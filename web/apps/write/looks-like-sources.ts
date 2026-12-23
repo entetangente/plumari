@@ -1,0 +1,2 @@
+/** BibTeX or RIS. In a file of its own, because recognising content is part of every page. */
+export const looksLikeSources = (t: string) => /^\s*(?:%[^\n]*\n\s*)*@(?:article|book|booklet|inbook|incollection|inproceedings|conference|manual|mastersthesis|misc|online|phdthesis|proceedings|techreport|report|thesis|unpublished|electronic|www|string|comment|preamble)\s*[{(]/i.test(t) || /^\s*TY {2}- /.test(t);

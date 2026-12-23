@@ -3,6 +3,7 @@
 
 mod files;
 mod idea;
+mod notify;
 #[cfg(target_os = "macos")]
 mod panel;
 mod update;
@@ -117,6 +118,8 @@ pub fn run() {
             windows::open_in_main,
             windows::set_shortcut,
             idea::open_idea,
+            notify::notify_allowed,
+            notify::notify,
             update::update_find,
             update::update_install,
             update::update_forget,
@@ -134,6 +137,7 @@ pub fn run() {
             } else {
                 update::at_start(&handle);
             }
+            notify::start(&handle);
             #[cfg(target_os = "macos")]
             app.set_menu(app_menu(&handle)?)?;
             #[cfg(target_os = "macos")]

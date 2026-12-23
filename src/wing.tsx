@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useLang } from "@/components/providers/lang";
 import { Emblem } from "@/components/brand/emblem";
 import { CATEGORIES, toolHref, toolsInCat, type CatId } from "@/lib/catalog";
 import { S, family } from "~/strings";
+
+/** As tall as the feather with the most tools needs, in two columns. */
+const ROWS = Math.max(...CATEGORIES.map((c) => Math.ceil(toolsInCat(c.id).length / 2)));
 
 /** All tools as the bird's wing: six feathers side by side, the one you point at spreads. */
 export function Wing({ onFeather }: { onFeather?: (c: CatId | null) => void }) {
@@ -14,7 +17,7 @@ export function Wing({ onFeather }: { onFeather?: (c: CatId | null) => void }) {
     onFeather?.(c);
   };
   return (
-    <section aria-label={S[lang].tools} className="wing" onMouseLeave={() => onFeather?.(null)}>
+    <section aria-label={S[lang].tools} className="wing" style={{ "--rows": ROWS } as CSSProperties} onMouseLeave={() => onFeather?.(null)}>
       {CATEGORIES.map((c, i) => {
         const on = open === c.id;
         return (

@@ -22,6 +22,8 @@
     "allow-set-labels",
     "allow-ready",
     "allow-open-idea",
+    "allow-notify-allowed",
+    "allow-notify",
     "allow-update-find",
     "allow-update-install",
     "allow-update-forget"

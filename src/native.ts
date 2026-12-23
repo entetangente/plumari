@@ -56,6 +56,19 @@ export function installBridge() {
     }),
   });
 
+  // The study timer asks for this like a web page does. The message comes from the system.
+  class SystemNotification {
+    static permission: NotificationPermission = "default";
+    static async requestPermission() {
+      return (SystemNotification.permission = await invoke<NotificationPermission>("notify_allowed", { ask: true }));
+    }
+    constructor(title: string, o?: NotificationOptions) {
+      void invoke("notify", { title, body: o?.body ?? "" }).catch(() => {});
+    }
+  }
+  Object.defineProperty(window, "Notification", { configurable: true, value: SystemNotification });
+  void invoke<NotificationPermission>("notify_allowed", { ask: false }).then((p) => (SystemNotification.permission = p), () => {});
+
   const blobs = new Map<string, Blob>();
   const create = URL.createObjectURL.bind(URL);
   const revoke = URL.revokeObjectURL.bind(URL);

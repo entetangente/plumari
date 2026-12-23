@@ -15,13 +15,14 @@ import { oneOf } from "@/platform/conform";
 import { cents, neutralNum, parseNum } from "@/lib/number";
 import { csvCell } from "@/lib/csv";
 import { nf } from "@/tools/_shared";
+import { GradesPanel, gradeSummary, initialGrades, migrateGrades, type Grades } from "./grades-panel";
 import { discount, itemsFromCsv, margin, percent, vat, type Item, type PKind } from "./calc";
 
 /**
  * plumari prozente & preise: percentages, VAT invoices with several rates, chained discounts,
- * margin and markup. Results can be pinned to a sheet per document and exported as CSV.
+ * margin and markup, grade averages. Results can be pinned to a sheet per document and exported as CSV.
  */
-export type Mode = "percent" | "vat" | "discount" | "margin";
+export type Mode = "percent" | "vat" | "discount" | "margin" | "grades";
 type St = {
   mode: Mode;
   currency: string;
@@ -29,6 +30,7 @@ type St = {
   vat: { kind: "net" | "gross"; items: Item[] };
   disc: { price: string; steps: string[]; off: string };
   mar: { by: "price" | "margin" | "markup"; cost: string; price: string; pct: string };
+  grades: Grades;
   pins: { label: string; value: string }[];
 };
 
@@ -42,6 +44,7 @@ const initial = (mode: Mode = "percent"): St => ({
   vat: { kind: "net", items: [{ id: "i1", label: "", amount: "100", rate: "19" }] },
   disc: { price: "249,90", steps: ["20"], off: "" },
   mar: { by: "price", cost: "60", price: "99", pct: "40" },
+  grades: initialGrades(),
   pins: [],
 });
 
@@ -54,11 +57,12 @@ const migrate = (x: unknown): St => {
   const m = { ...b.mar, ...o.mar };
   return {
     ...o,
-    mode: oneOf(o.mode, ["percent", "vat", "discount", "margin"], "percent"),
+    mode: oneOf(o.mode, ["percent", "vat", "discount", "margin", "grades"], "percent"),
     currency: oneOf(o.currency, CURRENCIES, "EUR"),
     p: { ...p, kind: oneOf(p.kind, ["of", "is", "change", "plus", "minus"], "of") },
     vat: { kind: oneOf(v.kind, ["net", "gross"], "net"), items: Array.isArray(v.items) && v.items.length ? v.items : b.vat.items },
     mar: { ...m, by: oneOf(m.by, ["price", "margin", "markup"], "price") },
+    grades: migrateGrades(o.grades),
     pins: Array.isArray(o.pins) ? o.pins.filter((q) => typeof q?.label === "string" && typeof q?.value === "string") : [],
   };
 };
@@ -66,7 +70,7 @@ const CURRENCIES = ["EUR", "CHF", "USD", "GBP"] as const;
 
 const S = {
   en: {
-    modes: { percent: "Percent", vat: "VAT", discount: "Discount", margin: "Margin" },
+    modes: { percent: "Percent", vat: "VAT", discount: "Discount", margin: "Margin", grades: "Grades" },
     mode: "Calculation",
     kinds: { of: "X % of Y", is: "X is ? % of Y", change: "Change", plus: "Y + X %", minus: "Y − X %" },
     words: { of: ["", "% of", ""], is: ["", "is what % of", ""], change: ["From", "to", ""], plus: ["", "% added to", ""], minus: ["", "% taken off", ""] },
@@ -115,7 +119,7 @@ const S = {
     marginHint: "Margin is profit relative to the price, markup is profit relative to the cost.",
   },
   de: {
-    modes: { percent: "Prozent", vat: "MwSt.", discount: "Rabatt", margin: "Marge" },
+    modes: { percent: "Prozent", vat: "MwSt.", discount: "Rabatt", margin: "Marge", grades: "Noten" },
     mode: "Rechnung",
     kinds: { of: "X % von Y", is: "X sind ? % von Y", change: "Veränderung", plus: "Y + X %", minus: "Y − X %" },
     words: { of: ["", "% von", ""], is: ["", "sind wie viel % von", ""], change: ["Von", "auf", ""], plus: ["", "% Aufschlag auf", ""], minus: ["", "% Abzug von", ""] },
@@ -213,7 +217,9 @@ export default function PercentApp({ mode: entry }: { mode?: string }) {
         ? { label: s.totalGross, value: money(bill.gross) }
         : st.mode === "discount"
           ? { label: `${s.final} (${st.disc.price})`, value: money(disc.final) }
-          : { label: `${s.sell} (${st.mar.cost})`, value: money(mar.sell) };
+          : st.mode === "grades"
+            ? gradeSummary(st.grades, lang)
+            : { label: `${s.sell} (${st.mar.cost})`, value: money(mar.sell) };
 
   const pinIt = () => up("pins", [...st.pins, main] as never);
   const q = (v: string) => csvCell(v, ";");
@@ -233,6 +239,7 @@ export default function PercentApp({ mode: entry }: { mode?: string }) {
       p: { ...st.p, a: n(st.p.a), b: n(st.p.b) },
       vat: { ...st.vat, items: st.vat.items.map((i) => ({ ...i, amount: n(i.amount), rate: n(i.rate) })) },
       disc: { price: n(st.disc.price), steps: st.disc.steps.map(n), off: n(st.disc.off) },
+      grades: { ...st.grades, modules: st.grades.modules.map((m) => ({ ...m, grade: n(m.grade), credits: n(m.credits) })), target: n(st.grades.target), best: n(st.grades.best), pass: n(st.grades.pass), yours: n(st.grades.yours) },
       mar: { ...st.mar, cost: n(st.mar.cost), price: n(st.mar.price), pct: n(st.mar.pct) },
     };
   };
@@ -277,7 +284,7 @@ export default function PercentApp({ mode: entry }: { mode?: string }) {
         <div className="-mx-1 overflow-x-auto px-1 pb-1">
           <Segmented label={s.mode} value={st.mode} onChange={(m) => up("mode", m as never)} options={(Object.keys(s.modes) as Mode[]).map((m) => ({ value: m, label: s.modes[m] }))} />
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+        {st.mode === "grades" ? <GradesPanel g={st.grades} lang={lang} up={(p, key) => up("grades", p, key)} /> : <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="flex min-w-0 flex-col gap-5 rounded-md border border-line bg-surface p-5 sm:p-6">
             {st.mode === "percent" && (
               <>
@@ -414,9 +421,9 @@ export default function PercentApp({ mode: entry }: { mode?: string }) {
             )}
             <Button onClick={pinIt} title="⌘/Ctrl + Enter"><Pin size={16} aria-hidden />{s.pin}</Button>
           </div>
-        </div>
+        </div>}
 
-        <Panel
+        {st.mode !== "grades" && <Panel
           title={s.pins}
           actions={st.pins.length > 0 ? <Button size="sm" variant="ghost" onClick={() => up("pins", [] as never)}><Trash2 size={15} aria-hidden />{lang === "de" ? "Leeren" : "Clear"}</Button> : undefined}
         >
@@ -433,7 +440,7 @@ export default function PercentApp({ mode: entry }: { mode?: string }) {
               ))}
             </ul>
           )}
-        </Panel>
+        </Panel>}
       </div>
     </AppFrame>
   );

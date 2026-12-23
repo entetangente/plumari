@@ -8,23 +8,26 @@ import { Segmented } from "@/components/ui/segmented";
 import { downloadText } from "@/lib/utils";
 import { AppFrame, type FileIn } from "@/platform/app-frame";
 import { oneOf } from "@/platform/conform";
-import { useDocuments } from "@/platform/documents";
+import { useDocuments, useEntryMode } from "@/platform/documents";
+import { bibliography, htmlOf, markdownOf, plain, readSources, source, STYLES, type Lang, type Source, type Style } from "./cite";
+import { looksLikeSources } from "./looks-like-sources";
+import { CitePanel } from "./cite-panel";
 import { analyse, markdown, scoreLabel, WORD } from "./text";
 
-/** plumari schreiben: a writing desk with live counts, goals, readability and Markdown preview. */
+/** plumari schreiben: a writing desk with live counts, goals, readability, Markdown preview and the sources of a paper. */
 type View = "write" | "analyse" | "preview";
-type St = { mode: string; view: View; text: string; goal: string };
+type St = { mode: "count" | "cite"; view: View; text: string; goal: string; sources: Source[]; style: Style; citeLang: Lang | "" };
 const APP = "write";
-const initial = (): St => ({ mode: "count", view: "write", text: "", goal: "" });
+const initial = (mode: St["mode"] = "count"): St => ({ mode, view: "write", text: "", goal: "", sources: [], style: "apa", citeLang: "" });
 
 const migrate = (x: unknown): St => {
   const o = { ...initial(), ...(x as Partial<St>) };
-  return { ...o, view: oneOf(o.view, ["write", "analyse", "preview"], "write") };
+  return { ...o, mode: oneOf(o.mode, ["count", "cite"], "count"), sources: (Array.isArray(o.sources) ? o.sources : []).filter((q) => q && typeof q === "object").slice(0, 2000).map(source), style: oneOf(o.style, STYLES, "apa"), citeLang: oneOf(o.citeLang, ["", "de", "en"], ""), view: oneOf(o.view, ["write", "analyse", "preview"], "write") };
 };
 
 const S = {
   en: {
-    view: "View", views: { write: "Write", analyse: "Analyse", preview: "Preview" },
+    view: "View", views: { write: "Write", analyse: "Analyse", preview: "Preview", cite: "Sources" }, refs: "References",
     placeholder: "Start typing or paste a text. Markdown works: # heading, **bold**, - list.",
     text: "Your text",
     words: "Words", chars: "Characters", noSpace: "without spaces", sentences: "Sentences", paras: "Paragraphs", read: "Reading time", speak: "Speaking time",
@@ -38,7 +41,7 @@ const S = {
     empty: "Write something to see the analysis.",
   },
   de: {
-    view: "Ansicht", views: { write: "Schreiben", analyse: "Analyse", preview: "Vorschau" },
+    view: "Ansicht", views: { write: "Schreiben", analyse: "Analyse", preview: "Vorschau", cite: "Quellen" }, refs: "Literaturverzeichnis",
     placeholder: "Einfach lostippen oder Text einfügen. Markdown geht auch: # Überschrift, **fett**, - Liste.",
     text: "Dein Text",
     words: "Wörter", chars: "Zeichen", noSpace: "ohne Leerzeichen", sentences: "Sätze", paras: "Absätze", read: "Lesezeit", speak: "Sprechzeit",
@@ -53,10 +56,11 @@ const S = {
   },
 };
 
-export default function WriteApp() {
+export default function WriteApp({ mode: entry }: { mode?: string }) {
   const { lang } = useLang();
   const s = S[lang];
-  const docs = useDocuments<St>(APP, { initial, migrate });
+  const docs = useDocuments<St>(APP, { initial: () => initial(entry === "cite" ? "cite" : "count"), migrate });
+  useEntryMode(docs, entry);
   const st = docs.active.state;
   const patch = (p: Partial<St>, key?: string) => docs.store.set((o) => ({ ...o, ...p }), key);
   const text = useDeferredValue(st.text);
@@ -85,8 +89,32 @@ export default function WriteApp() {
     if (at < text.length) marked.push({ t: text.slice(at), long: false });
   }
 
-  const onOpen = (file: FileIn) => docs.store.newDoc({ ...initial(), text: file.text }, file.name.replace(/\.[^.]+$/, ""));
-  const htmlDoc = () => `<!DOCTYPE html>\n<html lang="${a.lang}"><meta charset="utf-8"><title>${(text.split("\n")[0] || "plumari").replace(/[#<>&*_`]/g, "").trim()}</title>\n<body>\n${markdown(st.text)}\n</body></html>\n`;
+  const citeLang: Lang = st.citeLang || lang;
+  /** At the end of the text, in place of an earlier list. */
+  const insertList = () => {
+    const head = `## ${S[citeLang].refs}`;
+    const list = `${head}\n\n${bibliography(st.sources, st.style, citeLang).map((e) => markdownOf(e.pieces)).join("\n\n")}\n`;
+    const at = st.text.lastIndexOf(`${head}\n`);
+    const rest = at < 0 ? "" : /\n#{1,6} [\s\S]*$/.exec(st.text.slice(at + head.length))?.[0] ?? "";
+    const before = (at < 0 ? st.text : st.text.slice(0, at)).trimEnd();
+    patch({ mode: "count", view: "write", text: `${before ? `${before}\n\n` : ""}${list}${rest}` });
+  };
+  const onOpen = (file: FileIn) => {
+    if (looksLikeSources(file.text) || /\.(bib|ris)$/i.test(file.name)) {
+      const got = readSources(file.text);
+      // More sources belong to the paper that is open, unless it has nothing to do with sources yet.
+      if (got.length && (st.mode === "cite" || st.sources.length)) return docs.store.set((o) => ({ ...o, mode: "cite", sources: [...o.sources, ...got] }));
+      if (got.length) return docs.store.newDoc({ ...initial("cite"), sources: got }, file.name.replace(/\.[^.]+$/, ""));
+    }
+    docs.store.newDoc({ ...initial(), text: file.text }, file.name.replace(/\.[^.]+$/, ""));
+  };
+  const refs = () => bibliography(st.sources, st.style, citeLang);
+  // What leaves the app is what you see: the list of references or the text.
+  const cite = st.mode === "cite";
+  const md = () => (cite ? `${refs().map((e) => markdownOf(e.pieces)).join("\n\n")}\n` : st.text);
+  const txt = () => (cite ? `${refs().map((e) => plain(e.pieces)).join("\n")}\n` : st.text);
+  const name = cite ? (citeLang === "de" ? "literaturverzeichnis" : "references") : "text";
+  const htmlDoc = () => cite ? `<!DOCTYPE html>\n<html lang="${citeLang}"><meta charset="utf-8"><title>${S[citeLang].refs}</title>\n<body>\n${htmlOf(refs())}\n</body></html>\n` : `<!DOCTYPE html>\n<html lang="${a.lang}"><meta charset="utf-8"><title>${(text.split("\n")[0] || "plumari").replace(/[#<>&*_`]/g, "").trim()}</title>\n<body>\n${markdown(st.text)}\n</body></html>\n`;
 
   const editor = (
     <Panel title={s.text} titleFor="w-in" meta={<span role="status">{f.format(a.words)} {s.words}</span>}>
@@ -104,22 +132,22 @@ export default function WriteApp() {
     <AppFrame
       app={APP}
       docs={docs}
-      accept={["text/plain", "text/markdown", ".txt", ".md"]}
+      accept={["text/plain", "text/markdown", ".txt", ".md", ".bib", ".ris"]}
       onOpen={onOpen}
       share={() => st}
       shareSettings={() => ({ mode: st.mode, view: st.view, goal: st.goal })}
-      next={st.text.trim() ? "text" : null}
-      toTray={() => (st.text ? { name: "text.md", mime: "text/markdown", text: st.text } : null)}
+      next={!cite && st.text.trim() ? "text" : null}
+      toTray={() => ((cite ? st.sources.length : st.text) ? { name: `${name}.md`, mime: "text/markdown", text: md() } : null)}
       exports={[
-        { id: "md", label: "Markdown (.md)", run: () => downloadText(st.text, "text.md", "text/markdown") },
-        { id: "txt", label: "Text (.txt)", run: () => downloadText(st.text, "text.txt") },
-        { id: "html", label: "HTML (.html)", run: () => downloadText(htmlDoc(), "text.html", "text/html") },
+        { id: "md", label: "Markdown (.md)", run: () => downloadText(md(), `${name}.md`, "text/markdown") },
+        { id: "txt", label: "Text (.txt)", run: () => downloadText(txt(), `${name}.txt`) },
+        { id: "html", label: "HTML (.html)", run: () => downloadText(htmlDoc(), `${name}.html`, "text/html") },
       ]}
-      autoTitle={(x) => x.text.split("\n").find((l) => l.trim())?.replace(/^#+\s*/, "").slice(0, 28) || null}
+      autoTitle={(x) => x.text.split("\n").find((l) => l.trim())?.replace(/^#+\s*/, "").slice(0, 28) || (x.mode === "cite" ? s.views.cite : null)}
     >
       <div className="flex flex-col gap-4">
-        <Segmented label={s.view} value={st.view} onChange={(v) => patch({ view: v })} options={(Object.keys(s.views) as View[]).map((v) => ({ value: v, label: s.views[v] }))} className="self-start" />
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <Segmented label={s.view} value={st.mode === "cite" ? "cite" : st.view} onChange={(v) => patch(v === "cite" ? { mode: "cite" } : { mode: "count", view: v })} options={(Object.keys(s.views) as (View | "cite")[]).map((v) => ({ value: v, label: s.views[v] }))} className="self-start" />
+        {st.mode === "cite" ? <CitePanel sources={st.sources} style={st.style} citeLang={citeLang} lang={lang} onChange={patch} onInsert={insertList} /> : <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           {st.view === "write" && editor}
           {st.view === "preview" && (
             <Panel kind="output" title={s.views.preview}>
@@ -196,7 +224,7 @@ export default function WriteApp() {
               </div>
             )}
           </div>
-        </div>
+        </div>}
       </div>
     </AppFrame>
   );
