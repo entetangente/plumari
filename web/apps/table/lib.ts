@@ -257,6 +257,17 @@ export function toMarkdown(g: Grid, header: boolean, align: ("l" | "r")[]) {
   return [line(rows[0]), sep, ...rows.slice(1).map(line)].join("\n") + "\n";
 }
 
+/** A table for a LaTeX document. The packages it needs are part of every LaTeX installation. */
+export function toLatex(g: Grid, header: boolean, align: ("l" | "r")[]) {
+  if (!g.length) return "";
+  const signs: Record<string, string> = { "\\": "\\textbackslash{}", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}", "€": "\\texteuro{}", "<": "\\textless{}", ">": "\\textgreater{}", "|": "\\textbar{}" };
+  const cell = (s: string) => s.replace(/[\\~^€<>|]|[&%$#_{}]/g, (c) => signs[c] ?? `\\${c}`).replace(/\s*\r?\n\s*/g, " ");
+  // A row that starts with "[" would be read as an option of the line break before it.
+  const line = (r: string[]) => `  ${r.map(cell).join(" & ").replace(/^\[/, "{[}")} \\\\`;
+  const [first, ...rest] = g;
+  return ["\\begin{tabular}{" + first.map((_, i) => align[i] ?? "l").join("") + "}", "  \\hline", ...(header ? [line(first), "  \\hline", ...rest.map(line)] : g.map(line)), "  \\hline", "\\end{tabular}"].join("\n") + "\n";
+}
+
 const h = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export function toHtml(g: Grid, header: boolean) {
   const [first, ...rest] = g;

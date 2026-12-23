@@ -27,7 +27,7 @@ export function sentences(text: string) {
     if (count(s)) out.push(s);
     from = to;
   };
-  for (const m of text.matchAll(/([.!?…]+["'”“»)\]]*)\s+|\n\s*\n|\n(?=\s*(?:[-*+]|#{1,6}|\d+[.)])\s)|(?<=^#{1,6} .*)\n/gm)) {
+  for (const m of text.matchAll(/([.!?…]+["'”“»)\]]*)\s+|\n\s*\n|\n(?=\s*(?:[-*+]|#{1,6}|\d+[.)])\s)|\n(?<=^#{1,6} .*\n)/gm)) {
     const end = m.index + (m[1]?.length ?? 0);
     const paragraph = /\n\s*\n/.test(m[0]);
     if (m[1] && !paragraph) {
@@ -107,6 +107,23 @@ export function scoreLabel(score: number, lang: "en" | "de") {
   return bands[score < 30 ? 0 : score < 50 ? 1 : score < 60 ? 2 : score < 70 ? 3 : score < 80 ? 4 : 5];
 }
 
+/* ---------- Formulas in a text: $…$ and \(…\) in the line, $$…$$ and \[…\] on their own ---------- */
+/** Code is skipped. A $ next to a digit outside, as in "$5 or $10", is money. */
+const MATH = /(```[\s\S]*?(?:```|$)|`[^`\n]+`)|\$\$([^$]+)\$\$|\\\[([\s\S]+?)\\\]|\\\(([^\n]+?)\\\)|(?<![\\$\p{L}\p{N}])\$(?=[^\s$])([^$\n]*?[^\s\\$])\$(?!\d)/gu;
+const MARK = "\u0001";
+export function splitMath(src: string) {
+  const math: { tex: string; display: boolean; raw: string }[] = [];
+  const text = src.replaceAll(MARK, "").replace(MATH, (raw, code, d1, d2, i1, i2) => {
+    // "$10 a month, not US$" is no formula either.
+    if (code || (i2 && /^\d[\d.,]*\s[^\\]*\p{L}{3}/u.test(i2))) return raw;
+    const display = !!(d1 ?? d2);
+    math.push({ tex: (d1 ?? d2 ?? i1 ?? i2).trim(), display, raw });
+    const mark = `${MARK}${math.length - 1}${MARK}`;
+    return display ? `\n\n${mark}\n\n` : mark;
+  });
+  return { text, math };
+}
+
 /* ---------- Markdown → HTML (escaped first, so pasted HTML never runs) ---------- */
 const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 function inline(src: string) {
@@ -125,7 +142,15 @@ function inline(src: string) {
     .replace(/\[([^\]]+)\]\((\u0000\d+\u0000)\)/g, '<a href="$2" rel="noopener noreferrer" target="_blank">$1</a>');
   return html.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[Number(i)]);
 }
-export function markdown(src: string) {
+/** `math` gives the picture or markup of a formula. Without an answer it stays as typed. */
+export function markdown(src: string, math?: (tex: string, display: boolean) => string | undefined): string {
+  if (math) {
+    const m = splitMath(src);
+    return markdown(m.text).replace(/(<p>)?\u0001(\d+)\u0001/g, (_, p = "", i) => {
+      const f = m.math[Number(i)];
+      return `${f.display && p ? '<p class="math">' : p}${math(f.tex, f.display) ?? escHtml(f.raw)}`;
+    });
+  }
   const lines = escHtml(src).split("\n");
   const out: string[] = [];
   let list: "ul" | "ol" | null = null;

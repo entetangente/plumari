@@ -5,29 +5,36 @@ import { useLang } from "@/components/providers/lang";
 import { Panel, Stat } from "@/components/tool/panel";
 import { Input } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
-import { downloadText } from "@/lib/utils";
+import { downloadBlob, downloadText } from "@/lib/utils";
 import { AppFrame, type FileIn } from "@/platform/app-frame";
 import { oneOf } from "@/platform/conform";
 import { useDocuments, useEntryMode } from "@/platform/documents";
 import { bibliography, htmlOf, markdownOf, plain, readSources, source, STYLES, type Lang, type Source, type Style } from "./cite";
 import { looksLikeSources } from "./looks-like-sources";
+import { AcademicView } from "./academic-view";
 import { CitePanel } from "./cite-panel";
+import { png, pictureSvg } from "./formula-files";
+import { FormulaPanel } from "./formula-panel";
+import { looksLikeTex } from "./looks-like-tex";
+import { mathKey, setMath, useMath, type Shown } from "./use-tex";
 import { analyse, markdown, scoreLabel, WORD } from "./text";
 
 /** plumari schreiben: a writing desk with live counts, goals, readability, Markdown preview and the sources of a paper. */
 type View = "write" | "analyse" | "preview";
-type St = { mode: "count" | "cite"; view: View; text: string; goal: string; sources: Source[]; style: Style; citeLang: Lang | "" };
+type Focus = "general" | "academic";
+type St = { mode: "count" | "cite" | "formula"; tex: string; view: View; text: string; goal: string; focus: Focus; sources: Source[]; style: Style; citeLang: Lang | "" };
 const APP = "write";
-const initial = (mode: St["mode"] = "count"): St => ({ mode, view: "write", text: "", goal: "", sources: [], style: "apa", citeLang: "" });
+const initial = (mode: St["mode"] = "count"): St => ({ mode, tex: "", view: "write", text: "", goal: "", focus: "general", sources: [], style: "apa", citeLang: "" });
 
 const migrate = (x: unknown): St => {
   const o = { ...initial(), ...(x as Partial<St>) };
-  return { ...o, mode: oneOf(o.mode, ["count", "cite"], "count"), sources: (Array.isArray(o.sources) ? o.sources : []).filter((q) => q && typeof q === "object").slice(0, 2000).map(source), style: oneOf(o.style, STYLES, "apa"), citeLang: oneOf(o.citeLang, ["", "de", "en"], ""), view: oneOf(o.view, ["write", "analyse", "preview"], "write") };
+  return { ...o, mode: oneOf(o.mode, ["count", "cite", "formula"], "count"), sources: (Array.isArray(o.sources) ? o.sources : []).filter((q) => q && typeof q === "object").slice(0, 2000).map(source), style: oneOf(o.style, STYLES, "apa"), citeLang: oneOf(o.citeLang, ["", "de", "en"], ""), view: oneOf(o.view, ["write", "analyse", "preview"], "write"), focus: oneOf(o.focus, ["general", "academic"], "general") };
 };
 
 const S = {
   en: {
-    view: "View", views: { write: "Write", analyse: "Analyse", preview: "Preview", cite: "Sources" }, refs: "References",
+    focus: "Check for", focuses: { general: "Readability", academic: "Academic style" },
+    view: "View", views: { write: "Write", analyse: "Analyse", preview: "Preview", cite: "Sources", formula: "Formulas" }, wordFile: "Word equation (.docx)", refs: "References",
     placeholder: "Start typing or paste a text. Markdown works: # heading, **bold**, - list.",
     text: "Your text",
     words: "Words", chars: "Characters", noSpace: "without spaces", sentences: "Sentences", paras: "Paragraphs", read: "Reading time", speak: "Speaking time",
@@ -41,7 +48,8 @@ const S = {
     empty: "Write something to see the analysis.",
   },
   de: {
-    view: "Ansicht", views: { write: "Schreiben", analyse: "Analyse", preview: "Vorschau", cite: "Quellen" }, refs: "Literaturverzeichnis",
+    focus: "Prüfen auf", focuses: { general: "Lesbarkeit", academic: "Wissenschaftlicher Stil" },
+    view: "Ansicht", views: { write: "Schreiben", analyse: "Analyse", preview: "Vorschau", cite: "Quellen", formula: "Formeln" }, wordFile: "Word-Formel (.docx)", refs: "Literaturverzeichnis",
     placeholder: "Einfach lostippen oder Text einfügen. Markdown geht auch: # Überschrift, **fett**, - Liste.",
     text: "Dein Text",
     words: "Wörter", chars: "Zeichen", noSpace: "ohne Leerzeichen", sentences: "Sätze", paras: "Absätze", read: "Lesezeit", speak: "Sprechzeit",
@@ -59,13 +67,14 @@ const S = {
 export default function WriteApp({ mode: entry }: { mode?: string }) {
   const { lang } = useLang();
   const s = S[lang];
-  const docs = useDocuments<St>(APP, { initial: () => initial(entry === "cite" ? "cite" : "count"), migrate });
+  const docs = useDocuments<St>(APP, { initial: () => initial(entry === "cite" || entry === "formula" ? entry : "count"), migrate });
   useEntryMode(docs, entry);
   const st = docs.active.state;
   const patch = (p: Partial<St>, key?: string) => docs.store.set((o) => ({ ...o, ...p }), key);
   const text = useDeferredValue(st.text);
   const a = useMemo(() => analyse(text, lang), [text, lang]);
-  const html = useMemo(() => (st.view === "preview" ? markdown(text) : ""), [text, st.view]);
+  const math = useMath(text, st.view === "preview" && st.mode === "count");
+  const html = useMemo(() => (st.view === "preview" ? markdown(text, (t, d) => math.get(mathKey(t, d))?.svg) : ""), [text, st.view, math]);
   const f = new Intl.NumberFormat(lang);
   const f1 = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
   const time = (wpm: number) => {
@@ -75,6 +84,7 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
   const goal = parseInt(st.goal, 10);
   const progress = goal > 0 ? Math.min(1, a.words / goal) : 0;
 
+  const analysing = st.mode === "count" && st.view === "analyse";
   // Text with long sentences marked, keeping the original line breaks.
   const marked: { t: string; long: boolean }[] = [];
   if (st.view === "analyse") {
@@ -99,7 +109,13 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
     const before = (at < 0 ? st.text : st.text.slice(0, at)).trimEnd();
     patch({ mode: "count", view: "write", text: `${before ? `${before}\n\n` : ""}${list}${rest}` });
   };
+  /** At the end of the text, on a line of its own. */
+  const insertFormula = () => patch({ mode: "count", view: "write", text: `${st.text.trimEnd() ? `${st.text.trimEnd()}\n\n` : ""}$$${st.tex.trim()}$$\n` });
   const onOpen = (file: FileIn) => {
+    if (looksLikeTex(file.text.trim())) {
+      const empty = st.mode === "formula" && !st.tex.trim();
+      return empty ? patch({ tex: file.text.trim() }) : docs.store.newDoc({ ...initial("formula"), tex: file.text.trim() }, file.name.replace(/\.[^.]+$/, ""));
+    }
     if (looksLikeSources(file.text) || /\.(bib|ris)$/i.test(file.name)) {
       const got = readSources(file.text);
       // More sources belong to the paper that is open, unless it has nothing to do with sources yet.
@@ -114,7 +130,22 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
   const md = () => (cite ? `${refs().map((e) => markdownOf(e.pieces)).join("\n\n")}\n` : st.text);
   const txt = () => (cite ? `${refs().map((e) => plain(e.pieces)).join("\n")}\n` : st.text);
   const name = cite ? (citeLang === "de" ? "literaturverzeichnis" : "references") : "text";
-  const htmlDoc = () => cite ? `<!DOCTYPE html>\n<html lang="${citeLang}"><meta charset="utf-8"><title>${S[citeLang].refs}</title>\n<body>\n${htmlOf(refs())}\n</body></html>\n` : `<!DOCTYPE html>\n<html lang="${a.lang}"><meta charset="utf-8"><title>${(text.split("\n")[0] || "plumari").replace(/[#<>&*_`]/g, "").trim()}</title>\n<body>\n${markdown(st.text)}\n</body></html>\n`;
+  const htmlDoc = (set?: Map<string, Shown>) => cite ? `<!DOCTYPE html>\n<html lang="${citeLang}"><meta charset="utf-8"><title>${S[citeLang].refs}</title>\n<body>\n${htmlOf(refs())}\n</body></html>\n` : `<!DOCTYPE html>\n<html lang="${a.lang}"><meta charset="utf-8"><title>${(text.split("\n")[0] || "plumari").replace(/[#<>&*_`]/g, "").trim()}</title>\n<body>\n${markdown(st.text, (t, d) => set?.get(mathKey(t, d))?.mathml)}\n</body></html>\n`;
+
+  const formula = st.mode === "formula";
+  const typeset = async () => (await import("./tex")).typeset(st.tex);
+  // An unfinished formula has nothing to save; the panel says what is wrong with it.
+  const save = (make: (t: Awaited<ReturnType<typeof typeset>>) => Blob | Promise<Blob>, ext: string) => async () => {
+    if (!st.tex.trim()) return;
+    try { downloadBlob(await make(await typeset()), `${lang === "de" ? "formel" : "formula"}.${ext}`); } catch {}
+  };
+  const formulaExports = [
+    { id: "png", label: "PNG (.png)", run: save((t) => png(t.svg), "png") },
+    { id: "svg", label: "SVG (.svg)", run: save((t) => new Blob([pictureSvg(t.svg)], { type: "image/svg+xml" }), "svg") },
+    { id: "docx", label: s.wordFile, run: save(async (t) => (await import("./omml")).formulaDocx(t.tree, lang), "docx") },
+    { id: "mml", label: "MathML (.mml)", run: save((t) => new Blob([t.mathml], { type: "application/mathml+xml" }), "mml") },
+    { id: "tex", label: "LaTeX (.tex)", run: save(() => new Blob([`${st.tex.trim()}\n`], { type: "text/x-tex" }), "tex") },
+  ];
 
   const editor = (
     <Panel title={s.text} titleFor="w-in" meta={<span role="status">{f.format(a.words)} {s.words}</span>}>
@@ -132,22 +163,25 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
     <AppFrame
       app={APP}
       docs={docs}
-      accept={["text/plain", "text/markdown", ".txt", ".md", ".bib", ".ris"]}
+      accept={["text/plain", "text/markdown", "text/x-tex", ".tex", ".txt", ".md", ".bib", ".ris"]}
       onOpen={onOpen}
       share={() => st}
-      shareSettings={() => ({ mode: st.mode, view: st.view, goal: st.goal })}
-      next={!cite && st.text.trim() ? "text" : null}
-      toTray={() => ((cite ? st.sources.length : st.text) ? { name: `${name}.md`, mime: "text/markdown", text: md() } : null)}
-      exports={[
+      shareSettings={() => ({ mode: st.mode, view: st.view, goal: st.goal, focus: st.focus })}
+      next={!cite && !formula && st.text.trim() ? "text" : null}
+      toTray={() => (formula ? (st.tex.trim() ? { name: `${lang === "de" ? "formel" : "formula"}.tex`, mime: "text/x-tex", text: st.tex } : null) : (cite ? st.sources.length : st.text) ? { name: `${name}.md`, mime: "text/markdown", text: md() } : null)}
+      exports={formula ? formulaExports : [
         { id: "md", label: "Markdown (.md)", run: () => downloadText(md(), `${name}.md`, "text/markdown") },
         { id: "txt", label: "Text (.txt)", run: () => downloadText(txt(), `${name}.txt`) },
-        { id: "html", label: "HTML (.html)", run: () => downloadText(htmlDoc(), `${name}.html`, "text/html") },
+        { id: "html", label: "HTML (.html)", run: async () => downloadText(htmlDoc(cite ? undefined : await setMath(st.text).catch(() => undefined)), `${name}.html`, "text/html") },
       ]}
-      autoTitle={(x) => x.text.split("\n").find((l) => l.trim())?.replace(/^#+\s*/, "").slice(0, 28) || (x.mode === "cite" ? s.views.cite : null)}
+      autoTitle={(x) => x.text.split("\n").find((l) => l.trim())?.replace(/^#+\s*/, "").slice(0, 28) || (x.mode === "cite" ? s.views.cite : x.mode === "formula" ? s.views.formula : null)}
     >
       <div className="flex flex-col gap-4">
-        <Segmented label={s.view} value={st.mode === "cite" ? "cite" : st.view} onChange={(v) => patch(v === "cite" ? { mode: "cite" } : { mode: "count", view: v })} options={(Object.keys(s.views) as (View | "cite")[]).map((v) => ({ value: v, label: s.views[v] }))} className="self-start" />
-        {st.mode === "cite" ? <CitePanel sources={st.sources} style={st.style} citeLang={citeLang} lang={lang} onChange={patch} onInsert={insertList} /> : <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented label={s.view} value={st.mode === "count" ? st.view : st.mode} onChange={(v) => patch(v === "cite" || v === "formula" ? { mode: v } : { mode: "count", view: v })} options={(Object.keys(s.views) as (View | "cite" | "formula")[]).map((v) => ({ value: v, label: s.views[v] }))} />
+          {analysing && <Segmented size="sm" label={s.focus} value={st.focus} onChange={(focus) => patch({ focus })} options={(Object.keys(s.focuses) as Focus[]).map((v) => ({ value: v, label: s.focuses[v] }))} />}
+        </div>
+        {st.mode === "cite" ? <CitePanel sources={st.sources} style={st.style} citeLang={citeLang} lang={lang} onChange={patch} onInsert={insertList} /> : formula ? <FormulaPanel tex={st.tex} lang={lang} onChange={(tex, key) => patch({ tex }, key)} onInsert={insertFormula} /> : analysing && st.focus === "academic" ? <AcademicView text={text} lang={lang} onText={(v) => patch({ text: v })} /> : <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           {st.view === "write" && editor}
           {st.view === "preview" && (
             <Panel kind="output" title={s.views.preview}>

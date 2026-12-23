@@ -61,6 +61,10 @@ export const TOOL_HOW: Record<string, L10n<string[]>> = {
     en: ["Drop a PDF.", "Compare the table with the original and correct it.", "Save it as Word, Excel or CSV."],
     de: ["PDF ablegen.", "Tabelle mit dem Original vergleichen und korrigieren.", "Als Word, Excel oder CSV speichern."],
   },
+  "pdf-scan": {
+    en: ["Drop a photo of paper or a scanned PDF.", "Check the corners and the text.", "Copy the text or save a searchable PDF."],
+    de: ["Foto von Papier oder eingescanntes PDF ablegen.", "Ecken und Text prüfen.", "Text kopieren oder als durchsuchbares PDF speichern."],
+  },
   "pdf-compress": {
     en: ["Drop your PDF.", "Choose how small, or set a limit in MB.", "Download the smaller PDF."],
     de: ["PDF ablegen.", "Wählen, wie klein, oder eine Grenze in MB angeben.", "Kleineres PDF herunterladen."],
@@ -76,6 +80,10 @@ export const TOOL_HOW: Record<string, L10n<string[]>> = {
   citation: {
     en: ["Add sources by hand, or paste BibTeX or RIS.", "Choose the style and the language of your paper.", "Copy the short reference into your text and the list to the end."],
     de: ["Quellen eintragen oder BibTeX oder RIS einfügen.", "Stil und Sprache deiner Arbeit wählen.", "Kurzbeleg in den Text und das Verzeichnis ans Ende kopieren."],
+  },
+  "latex-formula": {
+    en: ["Type the formula in LaTeX, or start from an example.", "See it set as you type.", "Copy it as a picture, for Word, or put it into your text."],
+    de: ["Formel in LaTeX eintippen oder mit einem Beispiel anfangen.", "Beim Tippen sehen, wie sie gesetzt aussieht.", "Als Bild oder für Word kopieren oder in deinen Text übernehmen."],
   },
   "csv-json": {
     en: ["Paste CSV or drop a .csv file.", "Check the delimiter and header option.", "Copy or download the JSON."],

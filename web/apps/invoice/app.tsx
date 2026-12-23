@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CheckCircle2, CircleX, FileDown, FilePlus2, Paperclip, ReceiptText, TriangleAlert, X } from "lucide-react";
+import { CheckCircle2, CircleX, FileDown, FilePlus2, Loader2, Paperclip, ReceiptText, TriangleAlert, X } from "lucide-react";
 import { useLang } from "@/components/providers/lang";
 import { Panel } from "@/components/tool/panel";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { cn, downloadBlob, downloadText, fileText } from "@/lib/utils";
 import { AppFrame, type FileIn } from "@/platform/app-frame";
 import { useDocuments } from "@/platform/documents";
 import type { Command } from "@/platform/commands";
-import { pdfText } from "@/apps/pdf/lib";
+import { imageToPdf, pdfText } from "@/apps/pdf/lib";
 import { qrSvg } from "@/apps/qr/render";
 import { check, dayText, epc, looksLikeInvoice, parseInvoice, profileName, unitName, type Check, type Invoice, type Party, priceText, readTerms } from "./parse";
 import { readablePdf } from "./pdf";
@@ -27,6 +27,7 @@ type File_ = { id: string; name: string; xml: string; pdf?: Blob; text?: string;
 const invoiceOf = (f: File_) => f.read ?? parseInvoice(f.xml);
 type St = { files: File_[]; sel: string };
 const APP = "invoice";
+const ACCEPT = ["application/xml", "text/xml", "application/pdf", ".xml", ".pdf", "image/png", "image/jpeg", "image/webp"];
 const initial = (): St => ({ files: [], sel: "" });
 let seq = 0;
 
@@ -71,20 +72,39 @@ export default function InvoiceApp() {
     const id = `iv${Date.now().toString(36)}${seq++}`;
     docs.store.set((o) => ({ files: [...o.files.filter((x) => (f.xml ? x.xml !== f.xml : x.name !== f.name || x.pdf?.size !== f.pdf?.size)), { ...f, id }], sel: id }));
   };
+  const [reading, setReading] = useState<{ i: number; of: number } | null>(null);
   const onOpen = async (f: FileIn) => {
+    let px = 0;
+    if (f.blob?.type.startsWith("image/")) {
+      const made = await imageToPdf(f.blob); // throws for damaged pictures, AppFrame says so
+      px = made.px;
+      f = { ...f, name: f.name.replace(/\.[a-z0-9]{2,5}$/i, "") + ".pdf", mime: "application/pdf", blob: made.blob };
+    }
     const name = f.name || (lang === "de" ? "Rechnung.xml" : "invoice.xml");
     const isPdf = f.mime === "application/pdf" || /\.pdf$/i.test(name);
     let why = s.notInvoice(name);
     try {
       if (isPdf && f.blob) {
         const { readInvoicePdf } = await import("./read");
-        const r = await readInvoicePdf(f.blob);
+        let r = await readInvoicePdf(f.blob);
+        let blob = f.blob;
+        if (r.kind === "scan") {
+          // Only a picture: read its text first, then look for the values as in any other invoice.
+          const { readPicture } = await import("@/apps/scan/read");
+          setReading({ i: 1, of: 1 });
+          const read = await readPicture(blob, px ? { px } : undefined, (i, of) => setReading({ i, of })).catch(() => null);
+          setReading(null);
+          if (read?.words) {
+            blob = read.blob;
+            r = await readInvoicePdf(blob);
+          }
+        }
         if (r.kind === "data") {
           add({ name, xml: r.xml, pdf: f.blob, text: await pdfText(f.blob).catch(() => "") });
           return setMsg([]);
         }
         if (r.kind === "scan" || r.sure || r.maybe) {
-          add({ name, xml: "", pdf: f.blob, read: r.invoice, scan: r.kind === "scan" });
+          add({ name, xml: "", pdf: blob, read: r.invoice, scan: r.kind === "scan" });
           return setMsg([]);
         }
         why = s.plainPdf(name);
@@ -104,10 +124,10 @@ export default function InvoiceApp() {
     const i = document.createElement("input");
     i.type = "file";
     i.multiple = true;
-    i.accept = ".xml,.pdf,application/pdf,text/xml,application/xml";
+    i.accept = ACCEPT.join();
     i.onchange = async () => {
       setMsg([]);
-      for (const f of Array.from(i.files ?? [])) await onOpen({ name: f.name, mime: f.type, text: /\.pdf$/i.test(f.name) ? "" : await fileText(f), blob: f });
+      for (const f of Array.from(i.files ?? [])) await onOpen({ name: f.name, mime: f.type, text: /\.pdf$/i.test(f.name) || f.type.startsWith("image/") ? "" : await fileText(f), blob: f });
     };
     i.click();
   };
@@ -137,7 +157,7 @@ export default function InvoiceApp() {
       app={APP}
       docs={docs}
       next={rows.length ? "table" : null}
-      accept={["application/xml", "text/xml", "application/pdf", ".xml", ".pdf"]}
+      accept={ACCEPT}
       onOpen={onOpen}
       toTray={() => (rows.length ? { name: "rechnungen.csv", mime: "text/csv", text: rows.length > 1 || !cur.v.items.length ? listCsv() : itemsCsv(cur.v) } : null)}
       exports={
@@ -155,6 +175,14 @@ export default function InvoiceApp() {
       autoTitle={(x) => (x.files.length > 1 ? s.list(x.files.length) : x.files[0] ? invoiceOf(x.files[0])?.seller.name.slice(0, 28) : null)}
     >
       <div className="flex flex-col gap-4">
+        <p role="status" className={reading ? "flex items-center gap-2 text-sm font-medium" : "sr-only"}>
+          {reading && (
+            <>
+              <Loader2 size={16} className="animate-spin text-cat" aria-hidden />
+              {s.reading(reading.i, reading.of)}
+            </>
+          )}
+        </p>
         {msg.length > 0 && (
           <div role="alert" className="flex items-start gap-3 rounded-md border border-warn/30 bg-warn-soft px-4 py-3 text-sm">
             <TriangleAlert size={18} aria-hidden className="mt-0.5 shrink-0 text-warn" />

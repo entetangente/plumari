@@ -34,21 +34,22 @@ import {
   stats,
   toCsv,
   toHtml,
+  toLatex,
   toJson,
   toMarkdown,
   toSql,
   toXlsx,
   type Grid,
 } from "./lib";
-import { openPdf } from "@/apps/pdf/lib";
+import { imageToPdf, openPdf } from "@/apps/pdf/lib";
 import { toDocx } from "./docx";
-import { best, MAX_PAGES, PdfProblem, readPdf, type Found } from "./pdf";
+import { best, holds, MAX_PAGES, PdfProblem, readPdf, tablesIn, type Found } from "./pdf";
 import { Original, SourceBar, type Source } from "./pdf-panel";
 import { S } from "./strings";
 
 /** plumari tabellen: open, edit, clean, analyse and convert tables (CSV, TSV, Excel, JSON, Markdown, SQL). */
 export type Mode = "edit" | "convert" | "clean" | "stats";
-type Target = "json" | "csv" | "markdown" | "html" | "sql";
+type Target = "json" | "csv" | "markdown" | "html" | "latex" | "sql";
 type St = {
   mode: Mode;
   grid: Grid;
@@ -92,13 +93,15 @@ const DELIMS: [string, string][] = [
   ["|", "|"],
 ];
 const PAGE = 200;
+const PICTURES = ["image/png", "image/jpeg", "image/webp", "image/avif"];
+const isImage = (f: { blob: Blob }) => f.blob.type.startsWith("image/") && f.blob.type !== "image/svg+xml";
 
 const strings = (g: unknown): Grid => square((Array.isArray(g) ? g : []).filter(Array.isArray).map((r) => r.map((c) => (typeof c === "string" ? c : String(c ?? "")))));
 /** A PDF from storage: only with its file and at least one part that is a real table. */
 function source(x: unknown): Source | undefined {
   const o = x as Partial<Source> | undefined;
   if (!(o?.blob instanceof Blob) || !Array.isArray(o.list)) return undefined;
-  const list = o.list.filter((f) => f && typeof f === "object").map((f): Found => ({ kind: oneOf(f.kind, ["table", "text", "all"], "table"), page: Math.max(0, Math.trunc(Number(f.page)) || 0), pages: Math.max(1, Math.trunc(Number(f.pages)) || 1), title: String(f.title ?? ""), header: f.header !== false, grid: strings(f.grid) })).filter((f) => f.grid.length);
+  const list = o.list.filter((f) => f && typeof f === "object").map((f): Found => ({ kind: oneOf(f.kind, ["table", "text", "all"], "table"), page: Math.max(0, Math.trunc(Number(f.page)) || 0), pages: Math.max(1, Math.trunc(Number(f.pages)) || 1), title: String(f.title ?? ""), header: f.header !== false, grid: strings(f.grid), ...(Array.isArray(f.low) ? { low: f.low.map(String) } : {}) })).filter((f) => f.grid.length);
   if (!list.length) return undefined;
   return { blob: o.blob, name: String(o.name ?? "PDF"), pages: Math.max(1, Math.trunc(Number(o.pages)) || 1), list, pick: Number.isInteger(o.pick) && list[o.pick!] ? o.pick! : 0, show: o.show !== false };
 }
@@ -121,7 +124,7 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
       return {
         ...o,
         mode: oneOf(o.mode, ["edit", "convert", "clean", "stats"], entry),
-        target: oneOf(o.target, ["json", "csv", "markdown", "html", "sql"], "json"),
+        target: oneOf(o.target, ["json", "csv", "markdown", "html", "latex", "sql"], "json"),
         view: oneOf(o.view, ["grid", "text"], "grid"),
         shape: oneOf(o.shape, ["objects", "arrays"], "objects"),
         delim: oneOf(o.delim, DELIMS.map((d) => d[0]), ","),
@@ -172,6 +175,12 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
         kinds.map((k) => (k === "integer" || k === "number" ? "r" : "l")),
       );
     if (st.target === "html") return toHtml(grid, st.header);
+    if (st.target === "latex")
+      return toLatex(
+        grid,
+        st.header,
+        kinds.map((k) => (k === "integer" || k === "number" ? "r" : "l")),
+      );
     return toSql(grid, st.header, st.table, nl);
   }, [
     grid,
@@ -199,7 +208,17 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
     setReading({ i: 1, of: 1 });
     try {
       let pages = 1;
-      const list = await readPdf(
+      let blob = f.blob;
+      // A picture is read as it is; a PDF first shows whether it holds text at all.
+      const fromPicture = async (px?: number) => {
+        const { readPicture } = await import("@/apps/scan/read");
+        const r = await readPicture(blob, px ? { px } : undefined, (i, of) => setReading({ i, of }));
+        blob = r.blob;
+        return tablesIn(r.pages, s.names);
+      };
+      let px = 0;
+      if (isImage(f)) ({ blob, px } = await imageToPdf(f.blob));
+      const list = px ? await fromPicture(px) : await readPdf(
         async () => {
           const d = await openPdf(f.blob);
           pages = d.numPages;
@@ -207,7 +226,10 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
         },
         s.names,
         (i, of) => setReading({ i, of }),
-      );
+      ).catch((e) => {
+        if (e instanceof PdfProblem && e.why === "scan") return fromPicture();
+        throw e;
+      });
       const pick = best(list);
       docs.store.newDoc(
         {
@@ -215,9 +237,9 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
           grid: list[pick].grid,
           header: list[pick].header,
           delim: commas(list[pick].grid) ? ";" : ",",
-          pdf: { blob: f.blob, name: f.name, pages: Math.min(pages, MAX_PAGES), list, pick, show: matchMedia("(min-width: 1024px)").matches },
+          pdf: { blob, name: f.name, pages: Math.min(pages, MAX_PAGES), list, pick, show: matchMedia("(min-width: 1024px)").matches },
         },
-        f.name.replace(/\.pdf$/i, ""),
+        f.name.replace(/\.[a-z0-9]{2,5}$/i, ""),
       );
       if (before.updated === 0) docs.store.dropDraft(before.id);
       if (pages > MAX_PAGES) setProblem(s.pdf.cut(MAX_PAGES));
@@ -238,7 +260,7 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
 
   const onOpen = async (f: FileIn) => {
     const name = f.name.replace(/\.[^.]+$/, "");
-    if (f.blob && (f.mime === "application/pdf" || /\.pdf$/i.test(f.name))) return openPdfFile({ name: f.name, blob: f.blob });
+    if (f.blob && (f.mime === "application/pdf" || /\.pdf$/i.test(f.name) || isImage({ blob: f.blob }))) return openPdfFile({ name: f.name, blob: f.blob });
     if (f.blob && /sheet|excel|\.xlsx$/i.test(f.mime + f.name)) {
       const g = await fromXlsx(f.blob); // throws for damaged files, AppFrame says so
       docs.store.newDoc(
@@ -255,7 +277,10 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
   };
 
   const fileBase = (docs.active.title || "tabelle").replace(/[^\p{L}\p{N}_.-]+/gu, "-");
-  const saveWord = () => downloadBlob(toDocx(st.grid, st.header, nl), `${fileBase}.docx`);
+  const saveWord = () => downloadBlob(toDocx([{ grid: st.grid, header: st.header }], nl), `${fileBase}.docx`);
+  // A report often holds many tables; what was changed in one of them is kept in the list when another is picked.
+  const allTables = (st.pdf?.list ?? []).map((f, i) => (i === st.pdf!.pick ? { ...f, grid: st.grid, header: st.header } : f)).filter((f) => f.kind === "table");
+  const saveAllWord = () => downloadBlob(toDocx(allTables, nl), `${fileBase}.docx`);
   const saveExcel = () => downloadBlob(toXlsx(st.grid, st.header, nl), `${fileBase}.xlsx`);
   // The page "PDF to table" asks for a PDF first; the example table would only be in the way.
   const wantsPdf = mode === "pdf" && !st.pdf;
@@ -264,6 +289,7 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
     csv: ["csv", "text/csv"],
     markdown: ["md", "text/markdown"],
     html: ["html", "text/html"],
+    latex: ["tex", "text/x-tex"],
     sql: ["sql", "application/sql"],
   };
 
@@ -286,6 +312,7 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
         ".xlsx",
         "application/pdf",
         ".pdf",
+        ...PICTURES,
       ]}
       onOpen={onOpen}
       share={() => ({ ...st, pdf: undefined })}
@@ -331,6 +358,7 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
           run: saveExcel,
         },
         { id: "docx", label: "Word (.docx)", run: saveWord },
+        ...(allTables.length > 1 ? [{ id: "docx-all", label: s.pdf.wordAll(allTables.length), run: saveAllWord }] : []),
         {
           id: "tsv",
           label: "TSV (.tsv)",
@@ -441,7 +469,7 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
         </p>
         {problem && <ErrorNote>{problem}</ErrorNote>}
         {wantsPdf && (
-          <Dropzone accept="application/pdf,.pdf" multiple={false} compact={docs.active.updated > 0} hint={s.pdf.drop} onFiles={([f]) => f && openPdfFile({ name: f.name, blob: f })} />
+          <Dropzone accept={["application/pdf", ".pdf", ...PICTURES].join()} multiple={false} compact={docs.active.updated > 0} hint={s.pdf.drop} onFiles={([f]) => f && openPdfFile({ name: f.name, blob: f })} />
         )}
         {wantsPdf && !docs.active.updated ? null : (
           <>
@@ -493,7 +521,7 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
                 value={st.target}
                 onChange={(v) => patch({ target: v })}
                 options={(
-                  ["json", "csv", "markdown", "html", "sql"] as Target[]
+                  ["json", "csv", "markdown", "html", "latex", "sql"] as Target[]
                 ).map((v) => ({ value: v, label: s.targets[v] }))}
               />
               {st.target === "json" && (
@@ -677,6 +705,8 @@ function Editor({
   const beside = !!st.pdf?.show && st.view === "grid" && !q;
   const size = (x: number) => (st.pdf ? Math.min(24, Math.max(6, ...g.slice(0, 200).map((r) => r[x]?.length ?? 0))) : undefined);
   // Sentences from a PDF have to be readable to be compared, so they wrap.
+  const low = st.pdf?.list[st.pdf.pick]?.low ?? [];
+  const unsure = (c: string) => low.some((w) => holds(c, w));
   const long = (g[0] ?? []).map((_, x) => !!st.pdf && g.some((r, y) => y >= start && (r[x]?.length ?? 0) > 28));
 
   return (
@@ -788,7 +818,8 @@ function Editor({
                             }
                           }}
                           aria-label={s.colLabel(colName(x))}
-                          className="h-10 min-w-0 flex-1 bg-transparent px-3 font-semibold outline-none focus:bg-cat-tint"
+                          title={unsure(c) ? s.pdf.unsure : undefined}
+                          className={cn("h-10 min-w-0 flex-1 bg-transparent px-3 font-semibold outline-none focus:bg-cat-tint", unsure(c) && MARK)}
                         />
                         )}
                         <button
@@ -846,6 +877,7 @@ function Editor({
                     >
                       <Cell
                         long={long[x]}
+                        mark={unsure(c)}
                         size={size(x)}
                         value={c}
                         onChange={(e) => setCell(y, x, e.target.value)}
@@ -861,6 +893,8 @@ function Editor({
                           "h-9 w-full bg-transparent px-3 outline-none focus:bg-cat-tint",
                           numeric(x) && "text-right font-mono tabular-nums",
                         )}
+                        title={unsure(c) ? s.pdf.unsure : undefined}
+                        aria-description={unsure(c) ? s.pdf.unsure : undefined}
                       />
                     </td>
                   ))}
@@ -884,18 +918,21 @@ function Editor({
           )}
         </div>
       )}
-      <p className="text-[13px] text-muted">{!st.pdf ? s.pasteHint : st.pdf.list[st.pdf.pick]?.kind === "table" ? s.pdf.compare : s.pdf.check}</p>
+      <p className="text-[13px] text-muted">{!st.pdf ? s.pasteHint : st.pdf.list[st.pdf.pick]?.kind === "table" ? s.pdf.compare : s.pdf.check}
+        {low.length > 0 && (st.grid.some((r) => r.some(unsure)) ? ` ${s.pdf.marked}` : "")}
+      </p>
     </div>
   );
 }
 
+const MARK = "bg-warn-soft shadow-[inset_0_-2px_0_var(--warn)]";
 /** A field of one line, or one that grows with its text: the hidden copy gives the height. */
-function Cell({ long, size, className, ...props }: { long: boolean; size?: number; value: string; className: string } & Pick<React.ComponentProps<"input">, "aria-label"> & { onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void; onPaste: (e: React.ClipboardEvent) => void }) {
-  if (!long) return <input {...props} size={size} className={className} />;
+function Cell({ long, size, mark, className, ...props }: { long: boolean; /** read from a picture, and not sure */ mark: boolean; size?: number; value: string; className: string } & Pick<React.ComponentProps<"input">, "aria-label" | "aria-description" | "title"> & { onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void; onPaste: (e: React.ClipboardEvent) => void }) {
+  if (!long) return <input {...props} size={size} className={cn(className, mark && MARK)} />;
   return (
     <div className="grid leading-snug">
       <span aria-hidden className="invisible col-start-1 row-start-1 min-h-9 px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{props.value + " "}</span>
-      <textarea {...props} rows={1} className="col-start-1 row-start-1 h-full w-full resize-none overflow-hidden bg-transparent px-3 py-2 outline-none [overflow-wrap:anywhere] focus:bg-cat-tint" />
+      <textarea {...props} rows={1} className={cn("col-start-1 row-start-1 h-full w-full resize-none overflow-hidden bg-transparent px-3 py-2 outline-none [overflow-wrap:anywhere] focus:bg-cat-tint", mark && MARK)} />
     </div>
   );
 }

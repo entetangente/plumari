@@ -14,11 +14,12 @@ import { oneOf } from "@/platform/conform";
 import { useDocuments, useEntryMode } from "@/platform/documents";
 import type { Command } from "@/platform/commands";
 import { LEVELS, ShrinkPanel, shrunkFiles, useShrink } from "./shrink-panel";
+import { ScanPanel, useScan, isRead } from "./scan-panel";
 import type { Level } from "./shrink";
 import { build, imageToPdf, pageCount, parseRanges, renderThumb, type PFile, type PPage } from "./lib";
 
-/** plumari pdf: merge files, organise pages (order, rotate, remove), split into parts, make smaller. All local. */
-type Mode = "merge" | "organize" | "split" | "shrink";
+/** plumari pdf: merge files, organise pages (order, rotate, remove), split into parts, make smaller, scan (straighten photos, read text). All local. */
+type Mode = "merge" | "organize" | "split" | "shrink" | "scan";
 type St = { mode: Mode; files: PFile[]; pages: PPage[]; split: "each" | "ranges"; ranges: string; name: string; level: Level; mb: string };
 const APP = "pdf";
 const initial = (mode = "merge"): St => ({ mode: mode as Mode, files: [], pages: [], split: "ranges", ranges: "1, 2-", name: "plumari", level: "medium", mb: "10" });
@@ -31,7 +32,7 @@ const migrate = (x: unknown): St => {
   const count = new Map(files.map((f) => [f.id, f.pages]));
   return {
     ...o,
-    mode: oneOf(o.mode, ["merge", "organize", "split", "shrink"], "merge"),
+    mode: oneOf(o.mode, ["merge", "organize", "split", "shrink", "scan"], "merge"),
     level: oneOf(o.level, LEVELS, "medium"),
     split: oneOf(o.split, ["ranges", "each"], "ranges"),
     files,
@@ -41,7 +42,8 @@ const migrate = (x: unknown): St => {
 
 const S = {
   en: {
-    modes: { merge: "Merge", organize: "Pages", split: "Split", shrink: "Make smaller" }, mode: "Task",
+    modes: { merge: "Merge", organize: "Pages", split: "Split", shrink: "Make smaller", scan: "Scan" }, mode: "Task",
+    dropScan: "Drop photos of paper or scanned PDFs here, or choose them. plumari straightens the page and reads the text, on your device.",
     add: "Add PDFs or images", drop: "Drop PDF files or images here, or choose them. Images become one page each. Everything stays on your device.",
     files: (n: number) => `${n} ${n === 1 ? "file" : "files"}`, pages: (n: number) => `${n} ${n === 1 ? "page" : "pages"}`,
     pagesOf: (n: number, of: number) => `${n} of ${of} pages`,
@@ -53,7 +55,8 @@ const S = {
     page: (n: number, f: string) => `Page ${n} of ${f}`, dragHint: "Drag pages to reorder, or use the arrows.",
   },
   de: {
-    modes: { merge: "Zusammenfügen", organize: "Seiten", split: "Teilen", shrink: "Verkleinern" }, mode: "Aufgabe",
+    modes: { merge: "Zusammenfügen", organize: "Seiten", split: "Teilen", shrink: "Verkleinern", scan: "Scannen" }, mode: "Aufgabe",
+    dropScan: "Fotos von Papier oder eingescannte PDFs hier ablegen oder auswählen. plumari zieht die Seite gerade und liest den Text, auf deinem Gerät.",
     add: "PDFs oder Bilder hinzufügen", drop: "PDF-Dateien oder Bilder hier ablegen oder auswählen. Jedes Bild wird eine Seite. Alles bleibt auf deinem Gerät.",
     files: (n: number) => `${n} ${n === 1 ? "Datei" : "Dateien"}`, pages: (n: number) => `${n} ${n === 1 ? "Seite" : "Seiten"}`,
     pagesOf: (n: number, of: number) => `${n} von ${of} Seiten`,
@@ -111,12 +114,12 @@ export default function PdfApp({ mode: entry }: { mode?: string }) {
     setErr(null);
     const failed: string[] = [];
     // Images become one page each, so photos and scans can be put together into one PDF.
-    const pdfs: { name: string; blob: Blob }[] = [];
+    const pdfs: { name: string; blob: Blob; px?: number }[] = [];
     for (const f of list) {
       if (f.blob.type === "application/pdf" || /\.pdf$/i.test(f.name)) pdfs.push(f);
       else if (f.blob.type.startsWith("image/")) {
         try {
-          pdfs.push({ name: f.name, blob: await imageToPdf(f.blob) });
+          pdfs.push({ name: f.name, ...(await imageToPdf(f.blob)) });
         } catch {
           failed.push(`${f.name}: ${s.broken}`);
         }
@@ -124,7 +127,7 @@ export default function PdfApp({ mode: entry }: { mode?: string }) {
     }
     for (const f of pdfs) {
       try {
-        add.push({ id: `pf${Date.now().toString(36)}${seq++}`, name: f.name, blob: f.blob, pages: await pageCount(f.blob) });
+        add.push({ id: `pf${Date.now().toString(36)}${seq++}`, name: f.name, blob: f.blob, pages: await pageCount(f.blob), px: f.px });
       } catch (e) {
         failed.push(`${f.name}: ${/encrypt/i.test(String(e)) ? s.locked : s.broken}`);
       }
@@ -203,7 +206,13 @@ export default function PdfApp({ mode: entry }: { mode?: string }) {
       downloadBlob(new Blob([zipSync(out) as BlobPart], { type: "application/zip" }), lang === "de" ? "pdfs-klein.zip" : "pdfs-small.zip");
     });
 
-  const canSave = shrinking ? small.done : total > 0;
+  const scanning = st.mode === "scan";
+  const scan = useScan(scanning, st.files, (id, blob, r) =>
+    docs.store.setQuiet((o) => ({ ...o, files: o.files.map((f) => (f.id === id ? { ...f, ...(blob ? { blob, orig: f.orig ?? f.blob } : {}), scan: r } : f)) })));
+  // Scanning is offered once there is a picture, so that the tasks stay few for everyone else.
+  const modes = (["merge", "organize", "split", "shrink", "scan"] as Mode[]).filter((m) => m !== "scan" || scanning || st.files.some((f) => f.px));
+
+  const canSave = shrinking ? small.done : scanning ? scan.done : total > 0;
   const saveNow = shrinking ? saveSmall : st.mode === "split" ? splitZip : save;
   const oneFile = shrinking ? st.files.length === 1 : st.mode !== "split";
   const commands: Command[] = [
@@ -216,7 +225,7 @@ export default function PdfApp({ mode: entry }: { mode?: string }) {
       shareSettings={() => ({ mode: st.mode, split: st.split, ranges: st.ranges, name: st.name, level: st.level, mb: st.mb })}
       app={APP}
       docs={docs}
-      next={canSave && oneFile ? "pdf" : null}
+      next={canSave && oneFile ? (st.files.some((f) => isRead(f) && f.scan!.words > 0) ? "readpdf" : "pdf") : null}
       accept={["application/pdf", ".pdf", "image/png", "image/jpeg", "image/webp", "image/avif", "image/gif"]}
       onOpen={onOpen}
       exports={canSave ? (shrinking ? shrunkFiles(small.rows, lang).slice(0, 1).map((f) => ({ id: "small", label: oneFile ? f.name : s.zip, run: saveSmall })) : st.mode === "split" ? [{ id: "zip", label: s.zip, run: splitZip }] : [{ id: "pdf", label: `${safe}.pdf`, run: save }]) : []}
@@ -227,7 +236,7 @@ export default function PdfApp({ mode: entry }: { mode?: string }) {
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-4">
-          <Segmented label={s.mode} value={st.mode} onChange={(m) => patch({ mode: m })} options={(["merge", "organize", "split", "shrink"] as Mode[]).map((m) => ({ value: m, label: s.modes[m] }))} />
+          <Segmented label={s.mode} value={st.mode} onChange={(m) => patch({ mode: m })} options={modes.map((m) => ({ value: m, label: s.modes[m] }))} />
           {!shrinking && <Field label={s.name} htmlFor="pdf-name" className="ml-auto">
             <div className="flex items-center gap-1"><Input id="pdf-name" value={st.name} onChange={(e) => patch({ name: e.target.value }, "name")} className="h-10 w-44" /><span className="text-muted">.pdf</span></div>
           </Field>}
@@ -238,10 +247,13 @@ export default function PdfApp({ mode: entry }: { mode?: string }) {
         {st.files.length === 0 ? (
           <button type="button" onClick={pick} className="flex h-[280px] w-full flex-col items-center justify-center gap-3 rounded-md border-2 border-dashed border-line-strong bg-surface p-6 text-center text-muted hover:border-cat hover:bg-cat-tint">
             <FilePlus2 size={32} className="text-cat" aria-hidden />
-            <span className="max-w-[40ch]">{s.drop}</span>
+            <span className="max-w-[40ch]">{scanning ? s.dropScan : s.drop}</span>
           </button>
         ) : shrinking ? (
           <ShrinkPanel lang={lang} state={small} level={st.level} mb={st.mb} onLevel={(level) => patch({ level })} onMb={(mb) => patch({ mb }, "mb")} onAdd={pick} onRemove={removeFile} onSave={saveSmall} busy={busy} />
+        ) : scanning ? (
+          <ScanPanel lang={lang} files={st.files} state={scan} busy={busy} onAdd={pick} onRemove={removeFile} onSave={save}
+            onSetup={(id, setup) => patch({ files: st.files.map((f) => (f.id === id ? { ...f, setup } : f)) }, `scan-${id}`)} />
         ) : st.mode === "merge" ? (
           <Panel
             kind="output"
@@ -338,7 +350,7 @@ export default function PdfApp({ mode: entry }: { mode?: string }) {
             </ol>
           </Panel>
         )}
-        {st.files.length > 0 && st.mode !== "merge" && !shrinking && (
+        {st.files.length > 0 && st.mode !== "merge" && !shrinking && !scanning && (
           <p className="flex items-center gap-2 text-[13px] text-muted"><FileText size={14} aria-hidden />{st.files.map((f) => f.name).join(", ")}</p>
         )}
       </div>

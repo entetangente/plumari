@@ -1,5 +1,5 @@
 import type { PDFPageProxy } from "pdfjs-dist";
-import type { PageData, Rule, Word } from "./pdf-find";
+import { withFractions, type PageData, type Rule, type Word } from "./pdf-find";
 
 type M = number[];
 const mul = (a: M, b: M): M => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -50,7 +50,7 @@ export async function readPage(page: PDFPageProxy, OPS: Ops): Promise<PageData> 
       if (a?.[0]) ctm = mul(ctm, a[0]);
     } else if (fn === OPS.constructPath && a[1]?.[0] && (strokes.has(a[0]) || fills.has(a[0]))) pathRules(a[1][0], ctm, strokes.has(a[0]), rules);
   });
-  return { n: page.pageNumber, w: vp.width, h: vp.height, words, rules };
+  return withFractions({ n: page.pageNumber, w: vp.width, h: vp.height, words, rules });
 }
 
 function pathRules(d: ArrayLike<number>, m: M, stroked: boolean, out: Rule[]) {

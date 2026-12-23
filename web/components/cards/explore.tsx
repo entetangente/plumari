@@ -3,7 +3,7 @@
 import { startTransition, useDeferredValue, useEffect, useMemo, useState, ViewTransition } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Search, Star, Check, X } from "lucide-react";
-import { CATEGORIES, TOOLS, searchNear, searchTools, type CatId } from "@/lib/catalog";
+import { CATEGORIES, LISTED, TOOLS, searchNear, searchTools, type CatId } from "@/lib/catalog";
 import { useLang } from "@/components/providers/lang";
 import { useFavorites } from "@/components/providers/favorites";
 import { ToolCard } from "./tool-card";
@@ -37,7 +37,8 @@ export function Explore() {
 
   const dq = useDeferredValue(q);
   const { list, near } = useMemo(() => {
-    let pool = TOOLS;
+    // Searching finds everything, the plain list leaves out what is only offered when needed.
+    let pool = dq.trim() ? TOOLS : LISTED;
     if (cats.length) pool = pool.filter((x) => cats.includes(x.cat));
     if (favOnly) pool = pool.filter((x) => favs.includes(x.id));
     const res = searchTools(dq, lang, pool);

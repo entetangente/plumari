@@ -6,6 +6,7 @@ mod idea;
 mod notify;
 #[cfg(target_os = "macos")]
 mod panel;
+mod picture;
 mod update;
 mod windows;
 
@@ -120,6 +121,7 @@ pub fn run() {
             idea::open_idea,
             notify::notify_allowed,
             notify::notify,
+            picture::copy_picture,
             update::update_find,
             update::update_install,
             update::update_forget,

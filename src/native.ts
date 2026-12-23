@@ -52,7 +52,13 @@ export function installBridge() {
         await writeText(t);
         cheer("happy");
       },
-      write: (items: ClipboardItem[]) => Clipboard.prototype.write.call(webClipboard, items),
+      write: async (items: ClipboardItem[]) => {
+        if (items.length !== 1 || !items[0].types.includes("image/png")) return Clipboard.prototype.write.call(webClipboard, items);
+        // The web view would drop the resolution, so the picture goes through the system.
+        const png = await items[0].getType("image/png");
+        await invoke("copy_picture", new Uint8Array(await png.arrayBuffer()));
+        cheer("happy");
+      },
     }),
   });
 

@@ -1,8 +1,16 @@
 "use client";
 import { withoutPhotoData } from "@/lib/photo-meta";
+import type { Setup } from "@/apps/scan/read";
 import { linesOf } from "./lines";
+import type { Scanned } from "./scan-panel";
 /** PDF helpers: page count and building output with pdf-lib, thumbnails with pdf.js. */
-export type PFile = { id: string; name: string; blob: Blob; pages: number };
+export type PFile = {
+  id: string; name: string; blob: Blob; pages: number;
+  /** long side in pixels, if this page was a picture */
+  px?: number;
+  /** set by the scan: the file before, how to straighten it, and what was read */
+  orig?: Blob; setup?: Setup; scan?: Scanned;
+};
 export type PPage = { fid: string; i: number; rot: number };
 
 export async function pageCount(blob: Blob) {
@@ -31,7 +39,7 @@ export async function imageToPdf(blob: Blob) {
   const k = 842 / Math.max(img.width, img.height);
   const w = img.width * k, h = img.height * k;
   doc.addPage([w, h]).drawImage(img, { x: 0, y: 0, width: w, height: h });
-  return new Blob([(await doc.save()) as BlobPart], { type: "application/pdf" });
+  return { blob: new Blob([(await doc.save()) as BlobPart], { type: "application/pdf" }), px: Math.max(img.width, img.height) };
 }
 
 export async function build(files: PFile[], pages: PPage[]) {

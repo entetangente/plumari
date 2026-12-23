@@ -35,8 +35,8 @@ export const AREAS: Area[] = [
         name: { de: "Vorlesung und Notizen", en: "Lectures and notes" },
         tasks: [
           t("slides", "Folien aus dem Semester zu einem PDF verbinden", "Join a term's slides into one PDF", "pdf-merge", { words: "vorlesung skript slides script" }),
-          f("board", "Fotos von Tafel oder Mitschrift als PDF speichern", "Save photos of the board or your notes as a PDF", "tpl-photos-pdf", "notizen whiteboard abfotografieren"),
-          t("values", "Messwerte und Tabellen aus einem PDF holen", "Get readings and tables out of a PDF", "pdf-to-table", { words: "protokoll labor praktikum lab" }),
+          t("phototext", "Text aus einem Buch oder Foto holen", "Get the text out of a book or photo", "pdf-scan", { words: "scan ocr texterkennung buchseite kopie abtippen notizen tafel whiteboard abfotografieren book page recognise" }),
+          t("formula", "Formeln in LaTeX schreiben und in Word einfügen", "Write formulas in LaTeX and put them into Word", "latex-formula", { words: "gleichung mathe physik chemie equation math" }),
         ],
       },
       {
@@ -44,7 +44,7 @@ export const AREAS: Area[] = [
         tasks: [
           t("length", "Wörter und Zeichen zählen", "Count words and characters", "word-counter", { words: "seminararbeit bachelorarbeit abgabe essay thesis" }),
           t("sources", "Quellen richtig angeben", "Cite your sources", "citation", { words: "literaturverzeichnis bachelorarbeit thesis references" }),
-          t("versions", "Zwei Fassungen eines Textes vergleichen", "Compare two versions of a text", "diff-checker", { words: "korrektur entwurf draft" }),
+          t("academic", "Prüfen, ob ein Text wissenschaftlich klingt", "Check whether a text sounds academic", "word-counter", { set: { mode: "count", view: "analyse", focus: "academic" }, words: "wissenschaftlicher wissenschaftliches schreiben schreibstil stil fachsprache fachwoerter fachbegriffe umgangssprache bachelorarbeit academic writing style jargon informal thesis" }),
         ],
       },
       {
@@ -56,8 +56,9 @@ export const AREAS: Area[] = [
         ],
       },
       {
-        name: { de: "Gruppenarbeit", en: "Group work" },
+        name: { de: "Labor und Gruppenarbeit", en: "Lab and group work" },
         tasks: [
+          t("values", "Messwerte und Tabellen aus einem PDF holen", "Get readings and tables out of a PDF", "pdf-to-table", { words: "protokoll labor praktikum lab" }),
           t("groups", "Gruppen auslosen", "Draw groups", "random-teams", { words: "referat aufteilen einteilen" }),
           t("abroad", "Termin mit Leuten in anderen Zeitzonen finden", "Find a time with people in other time zones", "timezone", { set: { mode: "meet" }, words: "auslandssemester erasmus meeting" }),
         ],

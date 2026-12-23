@@ -1,6 +1,7 @@
 import { appForTool, toolById, toolHref, type CatId } from "@/lib/catalog";
 import type { Locale } from "@/lib/i18n";
 import { looksLikeSources } from "@/apps/write/looks-like-sources";
+import { looksLikeTex } from "@/apps/write/looks-like-tex";
 import { parseQuantity } from "@/apps/units/parse";
 
 /**
@@ -110,6 +111,19 @@ export const TYPES: Record<string, ContentType> = {
     id: "invoicepdf", cat: "files", name: { en: "an invoice", de: "eine Rechnung" }, many: { en: "invoices", de: "Rechnungen" }, mime: "application/pdf",
     actions: [a("e-invoice", undefined, "Read and check invoice", "Rechnung lesen und prüfen"), a("pdf-merge", "merge", "Merge", "Zusammenfügen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
   },
+  scanpdf: {
+    id: "scanpdf", cat: "files", name: { en: "a scan without text", de: "ein Scan ohne Text" }, mime: "application/pdf",
+    actions: [a("pdf-scan", "scan", "Recognise text", "Text erkennen"), a("pdf-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("e-invoice", undefined, "Read as invoice", "Als Rechnung lesen"), a("pdf-compress", "shrink", "Make smaller", "Verkleinern"), a("pdf-merge", "merge", "Merge", "Zusammenfügen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+  },
+  /** The result of reading a scan or a photo. Only used for the next step. */
+  readpdf: {
+    id: "readpdf", cat: "files", name: { en: "a PDF", de: "ein PDF" }, mime: "application/pdf",
+    actions: [a("pdf-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("e-invoice", undefined, "Read as invoice", "Als Rechnung lesen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+  },
+  scanimage: {
+    id: "scanimage", cat: "files", name: { en: "a picture with text", de: "ein Bild mit Text" }, many: { en: "pictures with text", de: "Bilder mit Text" }, mime: "image/*",
+    actions: [a("pdf-scan", "scan", "Scan and read the text", "Scannen und Text lesen"), a("image-compress", "compress", "Make smaller", "Verkleinern"), a("pdf-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("e-invoice", undefined, "Read as invoice", "Als Rechnung lesen"), a("image-convert", "convert", "Convert format", "Format ändern"), a("pdf-merge", "merge", "Put into a PDF", "Zu einem PDF zusammenfassen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+  },
   tablepdf: {
     id: "tablepdf", cat: "files", name: { en: "a PDF with a table", de: "ein PDF mit einer Tabelle" }, mime: "application/pdf",
     actions: [a("pdf-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("pdf-merge", "merge", "Merge", "Zusammenfügen"), a("pdf-merge", "organize", "Arrange pages", "Seiten ordnen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
@@ -130,6 +144,10 @@ export const TYPES: Record<string, ContentType> = {
   sources: {
     id: "sources", cat: "text", name: { en: "a source for your paper", de: "eine Literaturangabe" }, many: { en: "files with sources", de: "Dateien mit Literaturangaben" }, mime: "text/plain",
     actions: [a("citation", "cite", "Cite it", "Quelle zitieren")],
+  },
+  formula: {
+    id: "formula", cat: "text", name: { en: "a LaTeX formula", de: "eine LaTeX-Formel" }, mime: "text/x-tex",
+    actions: [a("latex-formula", "formula", "Set the formula", "Formel setzen")],
   },
   text: {
     id: "text", cat: "text", name: { en: "a text", de: "ein Text" }, many: { en: "text files", de: "Textdateien" }, mime: "text/plain",
@@ -257,6 +275,7 @@ function fromText(raw: string): Match | null {
   if (/^<svg[\s>]/i.test(t) || (/^<\?xml/.test(t) && /<svg[\s>]/i.test(t))) return m("svg");
   if (/^(\uFEFF)?<(\?xml|[\w:]*(Invoice|CreditNote|CrossIndustryDocument)\b)/.test(t) && /CrossIndustry(Invoice|Document)\b|oasis:names:specification:ubl:schema:xsd:(Invoice|CreditNote)/.test(t)) return m("einvoice");
   if (looksLikeSources(t)) return m("sources");
+  if (looksLikeTex(t)) return m("formula");
   if (/^eyJ[\w-]+\.eyJ[\w-]*\.[\w-]*$/.test(t)) return m("jwt");
   if (COLOR.test(t)) return m("color");
   if (looksLikeCss(t)) return m("css");
@@ -306,6 +325,7 @@ function fromFile(f: { name: string; type: string }): Match | null {
   if (/csv|tab-separated/.test(ty) || /\.(csv|tsv)$/.test(n)) return m("table");
   if (/json/.test(ty) || n.endsWith(".json")) return m("json");
   if (/\.(bib|ris)$/.test(n)) return m("sources");
+  if (n.endsWith(".tex")) return m("text");
   if (/markdown/.test(ty) || /\.(md|markdown)$/.test(n)) return m("markdown");
   if (ty.startsWith("video/") && !/\.tsx?$/.test(n) || /\.(mp4|m4v|mov|webm|mkv)$/.test(n)) return m("video");
   if (ty.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|opus|flac|aac)$/.test(n)) return m("audio");

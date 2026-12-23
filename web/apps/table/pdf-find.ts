@@ -6,7 +6,7 @@
  * stands in columns without lines (statements, price lists, measurements).
  * All places are in points from the top left corner of the page.
  */
-export type Word = { s: string; x0: number; x1: number; y0: number; y1: number; /** size of the type */ h: number; bold?: boolean };
+export type Word = { s: string; x0: number; x1: number; y0: number; y1: number; /** size of the type */ h: number; bold?: boolean; /** read from a picture, and not sure */ low?: boolean };
 /** A straight horizontal or vertical line. */
 export type Rule = { x0: number; y0: number; x1: number; y1: number };
 export type PageData = { n: number; w: number; h: number; words: Word[]; rules: Rule[] };
@@ -56,7 +56,12 @@ export function lineText(words: Word[]): string {
     if (base && w.h < big * 0.82 && prev && w.x0 - prev.x1 < big * 0.3) {
       const mid = (w.y0 + w.y1) / 2 - (base.y0 + base.y1) / 2;
       const map = mid < -big * 0.1 ? RAISED : mid > big * 0.1 ? LOWERED : null;
-      if (map && [...t].every((c) => map[c])) t = [...t].map((c) => map[c]).join("");
+      const swap = (part: string) => [...part].map((c) => map![c]).join("");
+      // A bracket alone stays as it is: "(aq)" has no small letters to go with it. In "3(aq)" only the 3 changes.
+      if (map && /[^()]/.test(t) && [...t].every((c) => map[c])) t = swap(t);
+      else if (map) t = t.replace(/^\d+(?=\()/, swap);
+      // There is no raised comma, and "10" with a raised "0,5" must not become "100,5".
+      if (map === RAISED && /^[-+−–]?\d+[.,]\d+$/.test(t)) t = `^${t}`;
     }
     if (prev && w.x0 - prev.x1 > Math.min(prev.h, w.h) * 0.12) s += " ";
     s += t;
@@ -70,7 +75,7 @@ export function joinLines(lines: string[]): string {
   return lines.filter(Boolean).reduce((a, b) => {
     if (!a) return b;
     if (/\p{Ll}[-\u00ad]$/u.test(a) && /^\p{Ll}/u.test(b) && !/^(und|oder|bzw|and|or)\b/.test(b)) return a.slice(0, -1) + b;
-    return /\p{L}-$/u.test(a) && /^\p{Lu}/u.test(b) ? a + b : `${a} ${b}`;
+    return /[\p{L}₀-₉]-$/u.test(a) && /^\p{Lu}/u.test(b) ? a + b : `${a} ${b}`;
   }, "");
 }
 const cellText = (words: Word[]) => joinLines(toLines(words).map((l) => lineText(l.words)));
@@ -84,6 +89,50 @@ function chunks(l: Line, k = 1.1) {
     else out.push([w]);
   }
   return out;
+}
+
+/* ---------- fractions ---------- */
+
+/** Letters of formula fonts (𝑚𝑜𝑙) are signs of their own; written plainly they can be searched and typed. */
+export const plainLetters = (s: string) => s.replace(/[\u{1d400}-\u{1d7ff}]/gu, (c) => c.normalize("NFKC"));
+const isFormula = (s: string) => /[\u{1d400}-\u{1d7ff}]/u.test(s);
+
+/**
+ * A fraction is two pieces of text with a short line between them. It becomes one word, "mol/L",
+ * and its line goes away, so that it is not taken for the border of a table.
+ */
+export function withFractions(p: PageData): PageData {
+  let words = p.words;
+  const gone = new Set<Rule>();
+  const flat = p.rules.filter((r) => Math.abs(r.y1 - r.y0) <= 1 && Math.abs(r.x1 - r.x0) < 160 && Math.abs(r.x1 - r.x0) > 3);
+  if (flat.length > 2000) return p;
+  const up = p.rules.filter((r) => Math.abs(r.x1 - r.x0) <= 1 && Math.abs(r.y1 - r.y0) > 3);
+  // Short lines first: a fraction can stand inside another one.
+  for (const r of flat.sort((a, b) => Math.abs(a.x1 - a.x0) - Math.abs(b.x1 - b.x0))) {
+    const [x0, x1, y] = [Math.min(r.x0, r.x1), Math.max(r.x0, r.x1), (r.y0 + r.y1) / 2];
+    if (up.some((v) => v.x0 > x0 - 2 && v.x0 < x1 + 2 && Math.min(v.y0, v.y1) < y + 2 && Math.max(v.y0, v.y1) > y - 2)) continue;
+    const off = (w: Word) => Math.abs(mid(w.y0, w.y1) - y);
+    // A small raised sign reaches as far as the letters it belongs to.
+    const size = Math.max(0, ...words.filter((w) => off(w) < w.h * 1.2 && w.x1 > x0 - w.h * 1.2 && w.x0 < x1 + w.h * 1.2).map((w) => w.h));
+    const near = words.filter((w) => off(w) < size * 1.2);
+    const over = near.filter((w) => mid(w.x0, w.x1) > x0 && mid(w.x0, w.x1) < x1);
+    const top = over.filter((w) => mid(w.y0, w.y1) < y - size * 0.2), low = over.filter((w) => mid(w.y0, w.y1) > y + size * 0.2);
+    if (!top.length || !low.length || top.length + low.length !== over.length) continue;
+    if (toLines(top).length > 1 || toLines(low).length > 1) continue;
+    const span = (ws: Word[]) => [Math.min(...ws.map((w) => w.x0)), Math.max(...ws.map((w) => w.x1))];
+    const parts = [span(top), span(low)];
+    // Both parts are centred on the line, and the line is about as long as the longer one.
+    if (parts.some(([a, b]) => Math.abs(mid(a, b) - mid(x0, x1)) > 2 + (x1 - x0) * 0.08)) continue;
+    if (x1 - x0 > Math.max(...parts.map(([a, b]) => b - a)) * 1.3 + 3) continue;
+    // Underlined words have the rest of their sentence beside them, a fraction has it beside its line.
+    const beside = near.filter((w) => !over.includes(w) && Math.abs(mid(w.y0, w.y1) - y) < w.h * 0.25 && (w.x1 <= x0 + 2 ? x0 - w.x1 : w.x0 - x1) < w.h * 1.2);
+    if (!beside.length && !over.every((w) => isFormula(w.s) || w.h < 7)) continue;
+    const text = [top, low].map((ws) => lineText([...ws].sort((a, b) => a.x0 - b.x0))).map((s) => (/[\s+·∙*/−-]/.test(s) ? `(${s})` : s));
+    const h = Math.max(...(beside.length ? beside : over).map((w) => w.h));
+    words = [...words.filter((w) => !over.includes(w)), { s: text.join("/"), x0, x1, y0: y - h * 0.475, y1: y + h * 0.475, h }];
+    gone.add(r);
+  }
+  return { ...p, words: words.map((w) => (isFormula(w.s) ? { ...w, s: plainLetters(w.s) } : w)), rules: gone.size ? p.rules.filter((r) => !gone.has(r)) : p.rules };
 }
 
 /* ---------- tables with lines ---------- */
@@ -349,6 +398,8 @@ function table(p: PageData, block: Line[]): Table | null {
   if (cols < 2 || rows < 2 || (rows < 3 && cols < 3)) return null;
   const full = grid.flat().filter(Boolean);
   if (full.length / (rows * cols) < 0.35) return null;
+  // Equations below each other: their signs stand apart, but they are no columns.
+  if (cols <= 3 && grid.filter((r) => r.some((c) => /[=⇌→]/.test(c))).length >= rows / 2) return null;
   // Text set in two or three columns, like a newspaper: long pieces everywhere.
   const long = grid[0].map((_, i) => median(grid.map((r) => r[i]).filter(Boolean).map((c) => c.length)));
   if (cols <= 3 && long.filter((n) => n > 28).length >= 2) return null;

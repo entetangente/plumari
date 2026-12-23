@@ -24,6 +24,7 @@
     "allow-open-idea",
     "allow-notify-allowed",
     "allow-notify",
+    "allow-copy-picture",
     "allow-update-find",
     "allow-update-install",
     "allow-update-forget"

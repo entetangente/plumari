@@ -1,10 +1,10 @@
 /** Everything in a PDF that can become a table: real tables first, then its text section by section. */
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { lineText, pageTables, tidy, toLines, type Line, type PageData, type Table } from "./pdf-find";
+import { joinLines, lineText, pageTables, tidy, toLines, type Line, type PageData, type Table } from "./pdf-find";
 import { readingOrder, sections, textRows, type Names } from "./pdf-text";
 import { square } from "./lib";
 
-export type Found = { kind: "table" | "text" | "all"; page: number; pages: number; title: string; grid: string[][]; header: boolean };
+export type Found = { kind: "table" | "text" | "all"; page: number; pages: number; title: string; grid: string[][]; header: boolean; /** words read from a picture that may be wrong */ low?: string[] };
 export type PdfError = "locked" | "broken" | "scan" | "empty";
 export class PdfProblem extends Error {
   constructor(readonly why: PdfError) {
@@ -69,7 +69,7 @@ export function findAll(data: PageData[], n: Names): Found[] {
     });
     free.push(toLines(p.words.filter((w) => !found.some((t) => w.y0 >= t.box.y0 - 2 && w.y1 <= t.box.y1 + 2 && w.x0 >= t.box.x0 - 2 && w.x1 <= t.box.x1 + 2))));
   }
-  const out: Found[] = tables.map(({ t, end }) => ({ kind: "table", page: t.page, pages: end - t.page + 1, title: caption(free[t.page - pages[0].n], t), grid: square(t.grid), header: isHeader(t.grid) }));
+  const out: Found[] = tables.map(({ t, end }) => ({ kind: "table", page: t.page, pages: end - t.page + 1, title: caption(free, t.page - pages[0].n, t), grid: square(t.grid), header: isHeader(t.grid) }));
   const parts = sections(free.map((ls, i) => readingOrder(ls, pages[i].w)));
   const enough = (paras: string[]) => paras.join(" ").length >= 40;
   const texts = parts.filter((s) => s.title && enough(s.paras)).map((s): Found => ({ kind: "text", page: 0, pages: 1, title: s.title, grid: textRows(s.paras, n), header: true }));
@@ -79,10 +79,22 @@ export function findAll(data: PageData[], n: Names): Found[] {
   return out;
 }
 
-/** "Tabelle 3: …" right above or below the table. */
-function caption(lines: Line[] | undefined, t: Table): string {
-  const near = (lines ?? []).filter((l) => (l.y1 <= t.box.y0 + 4 && t.box.y0 - l.y1 < l.h * 3) || (l.y0 >= t.box.y1 - 4 && l.y0 - t.box.y1 < l.h * 3)).map((l) => lineText(l.words));
-  return near.find((s) => /^(?:Tab(?:elle|\.)|Table)\s*\d/i.test(s)) ?? "";
+/** "Tabelle 3: …" right above or below the table, over several lines too. Its lines are taken out of the running text. */
+function caption(free: Line[][], at: number, t: Table): string {
+  const lines = free[at] ?? [];
+  // Sometimes a heading stands in front: "Daten: Tabelle 1: …".
+  const start = (l: Line) => /^(?:\p{L}+:\s+)?((?:Tab(?:elle|\.)|Table)\s*\d.*)/iu.exec(lineText(l.words))?.[1];
+  const take = (ls: Line[]) => {
+    free[at] = lines.filter((l) => !ls.includes(l));
+    return joinLines([start(ls[0])!, ...ls.slice(1).map((l) => lineText(l.words))]);
+  };
+  const over = lines.filter((l) => l.y1 <= t.box.y0 + 4 && l.x1 > t.box.x0 && l.x0 < t.box.x1);
+  const first = over.findLastIndex((l) => start(l));
+  const above = first < 0 ? [] : over.slice(first);
+  const close = above.every((l, i) => (above[i + 1]?.y0 ?? t.box.y0) - l.y1 < l.h * (i + 1 < above.length ? 0.8 : 3));
+  if (above.length && above.length <= 4 && close) return take(above);
+  const below = lines.find((l) => l.y0 >= t.box.y1 - 4 && l.y0 - t.box.y1 < l.h * 3 && start(l));
+  return below ? take([below]) : "";
 }
 
 /** What people most likely came for: the biggest table, else what was observed, else all text. */
@@ -112,9 +124,20 @@ export async function readPdf(open: () => Promise<PDFDocumentProxy>, n: Names, o
     pages.push(await readPage(page, OPS));
     page.cleanup();
   }
-  if (pages.reduce((s, p) => s + p.words.length, 0) < 3) throw new PdfProblem("scan");
+  const bare = pages.filter((p) => p.words.length < 3).length;
+  if (bare && bare >= pages.length / 2) throw new PdfProblem("scan");
+  return tablesIn(pages, n);
+}
+
+/** Does this cell hold the word, as a word of its own? */
+export const holds = (cell: string, word: string) => cell.includes(word) && ` ${cell} `.includes(` ${word} `);
+
+export function tablesIn(pages: PageData[], n: Names): Found[] {
+  if (pages.reduce((s, p) => s + p.words.length, 0) < 3) throw new PdfProblem("empty");
   const list = findAll(pages, n);
   if (!list.length) throw new PdfProblem("empty");
+  const low = pages.flatMap((p) => p.words.filter((w) => w.low).map((w) => w.s));
+  if (low.length) for (const f of list) f.low = [...new Set(low)].filter((w) => f.grid.some((r) => r.some((c) => holds(c, w))));
   return list;
 }
 

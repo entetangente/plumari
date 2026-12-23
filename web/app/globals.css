@@ -573,6 +573,8 @@
 .md-preview pre { background: var(--surface-2); border-radius: 8px; padding: 1em; overflow: auto; }
 .md-preview pre code { background: none; padding: 0; }
 .md-preview a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.md-preview .math { overflow-x: auto; text-align: center; }
+.md-preview svg { display: inline-block; max-width: none; }
 .md-preview hr { border: 0; border-top: 1px solid var(--border); }
 
 /* Coloured glow under a card you point at, in the colour of its family. */

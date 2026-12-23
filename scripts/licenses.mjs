@@ -27,7 +27,8 @@ function find(name, from) {
   }
 }
 function walk(name, from) {
-  if (name.startsWith("@types/")) return;
+  // speech-rule-engine and mj-context-menu belong to MathJax but are not part of the app.
+  if (name.startsWith("@types/") || name === "speech-rule-engine" || name === "mj-context-menu") return;
   const dir = find(name, from);
   if (!dir) return;
   const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
@@ -63,7 +64,7 @@ const font = (name, pkg) => [`${name} (font)`, { license: "OFL-1.1", text: texts
 const fonts = [font("Geist", "@fontsource-variable/geist"), font("JetBrains Mono", "@fontsource-variable/jetbrains-mono")];
 for (const [n, f] of fonts) if (!f.text) throw new Error(`No licence text for ${n}`);
 
-// Parts of the Windows version that come from neither npm nor Cargo. The file name is the heading.
+// Parts that come from neither npm nor Cargo, most of them only in the Windows version. The file name is the heading.
 const extra = readdirSync(join(root, "scripts/licences")).filter((f) => f.endsWith(".txt")).sort().map((f) => {
   const [, name, license] = f.match(/^(.*) \((.*)\)\.txt$/);
   return [name, { license, text: readFileSync(join(root, "scripts/licences", f), "utf8").trim() }];
@@ -74,4 +75,4 @@ const all = [...fonts, ...[...npm].filter(([k]) => !k.startsWith("@fontsource"))
 const own_licence = ["NOTICE", "LICENSE.md"].map((f) => readFileSync(join(root, f), "utf8").trim()).join("\n\n");
 mkdirSync(join(root, "public"), { recursive: true });
 writeFileSync(join(root, "public/licenses.txt"), `${line}\nplumari (PolyForm Shield 1.0.0)\n${line}\n\n${own_licence}\n\n${line}\n\nplumari uses the following free software and fonts. Each keeps its own licence. Thank you to everyone who made them.\n\n${all.map(([k, v]) => `${line}\n${k} (${v.license})\n${line}\n\n${v.text}\n`).join("\n")}`);
-console.log(`licenses.txt: ${npm.size} npm packages, ${crates.length} crates, ${fonts.length} fonts, ${extra.length} parts for Windows`);
+console.log(`licenses.txt: ${npm.size} npm packages, ${crates.length} crates, ${fonts.length} fonts, ${extra.length} other parts`);

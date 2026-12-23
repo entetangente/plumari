@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-copy-picture"
+description = "Enables the copy_picture command without any pre-configured scope."
+commands.allow = ["copy_picture"]
+
+[[permission]]
+identifier = "deny-copy-picture"
+description = "Denies the copy_picture command without any pre-configured scope."
+commands.deny = ["copy_picture"]

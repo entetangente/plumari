@@ -100,6 +100,7 @@ const RAW: Raw[] = [
   ["image-convert", "files", 77, "2026-12-14", "Image Converter", "Convert images between JPG, PNG and WebP.", "Bildkonverter", "Bilder zwischen JPG, PNG und WebP umwandeln.", "image bild convert webp png jpg format"],
   ["pdf-merge", "files", 80, "2026-09-02", "PDF Merger", "Combine several PDFs into one file.", "PDFs zusammenfügen", "Mehrere PDFs zu einer Datei verbinden.", "pdf merge combine zusammenfügen join"],
   ["pdf-to-table", "files", 57, "2026-12-23", "PDF to Table", "Take tables and notes out of a PDF, check them and work on.", "PDF zu Tabelle", "Tabellen und Notizen aus einem PDF holen, prüfen und weiterbearbeiten.", "pdf table tabelle extract"],
+  ["pdf-scan", "files", 56, "2026-12-23", "Scan and Read Text", "Straighten photos of paper and read their text, on your device.", "Scannen und Text lesen", "Fotos von Papier gerade ziehen und den Text lesen, auf deinem Gerät.", "scan ocr texterkennung"],
   ["pdf-compress", "files", 78, "2026-12-23", "PDF Compressor", "Make a PDF small enough to send, text stays sharp.", "PDF verkleinern", "Ein PDF so klein machen, dass es sich verschicken lässt.", "pdf compress verkleinern komprimieren kleiner"],
   ["csv-json", "files", 58, "2026-08-21", "CSV to JSON", "Turn spreadsheets into clean JSON.", "CSV zu JSON", "Tabellen in sauberes JSON verwandeln.", "csv json table tabelle convert spreadsheet"],
   ["word-counter", "text", 91, "2026-01-30", "Word Counter", "Words, characters, sentences and reading time.", "Wortzähler", "Wörter, Zeichen, Sätze und Lesezeit.", "word count wörter zeichen characters reading time"],
@@ -115,6 +116,7 @@ const RAW: Raw[] = [
   ["grade-calculator", "calc", 82, "2026-12-23", "Grade Calculator", "Average weighted by ECTS, the grades you still need, and grades from abroad.", "Notenrechner", "Notenschnitt nach ECTS, nötige Noten für dein Ziel und Noten aus dem Ausland umrechnen.", "grade average gpa ects notenschnitt notendurchschnitt durchschnitt note noten studium bayerische formel bavarian formula abschlussnote uni"],
   ["study-timer", "everyday", 79, "2026-12-23", "Study Timer", "Study in rounds with breaks in between, with a sound at the end.", "Lerntimer", "In Runden lernen, mit Pausen dazwischen und einem Ton am Ende.", "pomodoro timer study focus lernen pause konzentration countdown break studium wecker"],
   ["citation", "text", 81, "2026-12-23", "Citation Helper", "References in APA, Harvard and DIN ISO 690, also from BibTeX and RIS.", "Zitierhelfer", "Literaturangaben in APA, Harvard und DIN ISO 690, auch aus BibTeX und RIS.", "citation reference bibliography zitieren literaturverzeichnis quellen quellenangabe apa harvard din iso 690 bibtex ris hausarbeit"],
+  ["latex-formula", "text", 80, "2026-12-23", "LaTeX Formulas", "Type a formula in LaTeX and take it along as a picture or for Word.", "LaTeX-Formeln", "Formel in LaTeX eintippen, sofort gesetzt sehen und als Bild oder für Word mitnehmen.", "latex tex formula equation math formel formeln gleichung mathe mathematik formeleditor equation editor chemistry chemie reaktionsgleichung mathml"],
   ["note-calculator", "calc", 84, "2026-12-22", "Note Calculator", "Write a note and get a result next to every line, with units, percent and dates.", "Notizrechner", "Schreib einen Zettel, daneben steht zu jeder Zeile das Ergebnis, mit Einheiten, Prozent und Datum.", "note calculator notizrechner notepad rechnen zettel soulver units budget taschenrechner calculator summe"],
   ["e-invoice", "files", 83, "2026-12-22", "Invoice Reader", "Read e-invoices and PDF invoices, check the sums and get a payment code.", "Rechnung lesen", "E-Rechnungen und PDF-Rechnungen auslesen, nachrechnen und per GiroCode bezahlen.", "e-invoice erechnung e-rechnung xrechnung zugferd factur-x invoice rechnung xml viewer girocode epc ubl cii peppol"],
   ["anonymize-text", "text", 85, "2026-12-22", "Anonymise Text", "Hide names, addresses and account details before you paste a text into an AI chat, then restore the answer.", "Text anonymisieren", "Namen, Adressen und Kontodaten verbergen, bevor ein Text in einen KI-Chat geht, und die Antwort zurückübersetzen.", "anonymize anonymise anonymisieren pseudonymisieren schwärzen redact privacy datenschutz dsgvo gdpr chatgpt claude ki ai prompt names namen mask placeholder"],
@@ -158,15 +160,18 @@ export const catById = (id: CatId) => CATEGORIES.find((c) => c.id === id)!;
 /** Accepts the slug of either language. */
 export const catBySlug = (slug: string) => CATEGORIES.find((c) => c.id === categoryIdFromSlug(slug));
 export const toolById = (id: string) => TOOLS.find((t) => t.id === id);
-export const toolsInCat = (id: CatId) => TOOLS.filter((t) => t.cat === id).sort((a, b) => b.pop - a.pop);
+/** Tools that show up when they are needed (next step, a dropped file, a task, the search), not in the lists. */
+const QUIET = new Set(["pdf-scan"]);
+export const LISTED = TOOLS.filter((t) => !QUIET.has(t.id));
+export const toolsInCat = (id: CatId) => LISTED.filter((t) => t.cat === id).sort((a, b) => b.pop - a.pop);
 
 export const toolHref = (lang: Locale, t: Tool) => `/${lang}/${categorySlug(t.cat, lang)}/${toolSlug(t.id, lang)}`;
 export const catHref = (lang: Locale, c: Category) => `/${lang}/${categorySlug(c.id, lang)}`;
 
-export const popularTools = (n = 8) => [...TOOLS].sort((a, b) => b.pop - a.pop).slice(0, n);
+export const popularTools = (n = 8) => [...LISTED].sort((a, b) => b.pop - a.pop).slice(0, n);
 
 export const recentTools = (n = 5) =>
-  [...TOOLS]
+  [...LISTED]
     .map((t) => ({ t, date: t.updated && t.updated > t.added ? t.updated : t.added, isNew: !(t.updated && t.updated > t.added) }))
     .sort((a, b) => (a.date < b.date ? 1 : -1))
     .slice(0, n);
@@ -253,12 +258,12 @@ export const APPS: AppDef[] = [
   A("notes-calc", "calc", "note calculator", "notizrechner", "platform", [["note-calculator", "note"]]),
   A("finance", "calc", "finance", "finanzen", "platform", [["loan-calculator", "loan"], ["savings-calculator", "save"], ["inflation-calculator", "inflation"]]),
   A("images", "files", "images", "bilder", "platform", [["image-compress", "compress"], ["image-convert", "convert"]]),
-  A("pdf", "files", "pdf", "pdf", "platform", [["pdf-merge", "merge"], ["pdf-compress", "shrink"]]),
+  A("pdf", "files", "pdf", "pdf", "platform", [["pdf-merge", "merge"], ["pdf-compress", "shrink"], ["pdf-scan", "scan"]]),
   A("table", "files", "tables", "tabellen", "platform", [["csv-json", "convert"], ["pdf-to-table", "pdf"]]),
   A("invoice", "files", "e-invoice", "e-rechnung", "platform", [["e-invoice", "read"]]),
   A("archive", "files", "archive", "archiv", "platform", [["unzip", "open"], ["zip-files", "pack"]]),
   A("media", "files", "media", "medien", "platform", [["video-cut", "cut"], ["video-convert", "convert"], ["extract-audio", "audio"], ["video-to-gif", "gif"]]),
-  A("write", "text", "write", "schreiben", "platform", [["word-counter", "count"], ["citation", "cite"]]),
+  A("write", "text", "write", "schreiben", "platform", [["word-counter", "count"], ["citation", "cite"], ["latex-formula", "formula"]]),
   A("mask", "text", "anonymise", "anonymisieren", "platform", [["anonymize-text", "hide"]]),
   A("textshop", "text", "text shop", "textwerkstatt", "platform", [["case-converter", "case"]]),
   A("compare", "text", "compare", "vergleichen", "platform", [["diff-checker", "diff"]]),
