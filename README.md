@@ -26,7 +26,7 @@
 
 ## Was hast du?
 
-Mit dieser Frage beginnt plumari. Du tippst etwas ein, fügst es ein oder ziehst eine Datei hinein, und plumari schlägt das passende Werkzeug vor. Bei `350 °F` steht die Umrechnung sofort da, bei einer Tabelle, einem Link oder einem PDF kommen die Werkzeuge, die damit etwas anfangen können.
+Mit dieser Frage beginnt plumari. Du tippst etwas ein, fügst es ein oder ziehst eine Datei hinein, und plumari schlägt das passende Werkzeug vor. Bei `350 °F` steht die Umrechnung sofort da, bei einer Tabelle, einem Link oder einem PDF kommen die Werkzeuge, die damit etwas anfangen können. Wer lieber stöbert, findet unter „Studium“, „Büro“ und „Zuhause“ fertige Aufgaben, vom Notenschnitt bis zum WLAN-Code für Gäste.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/start-dunkel.png">

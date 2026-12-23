@@ -22,7 +22,7 @@
 
 ## What have you got?
 
-plumari starts with this question. Type something, paste it or drop a file, and plumari suggests the right tool. For `350 °F` the conversion is there at once, for a table, a link or a PDF you get the tools that can do something with it.
+plumari starts with this question. Type something, paste it or drop a file, and plumari suggests the right tool. For `350 °F` the conversion is there at once, for a table, a link or a PDF you get the tools that can do something with it. If you would rather browse, “Studium”, “Büro” and “Zuhause” (studies, office, home) hold ready-made tasks, from your grade average to a Wi-Fi code for guests.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/start-dunkel.png">
