@@ -75,4 +75,12 @@ Missing a tool? In plumari, choose **Help and ideas** at the bottom left. Someth
 
 ## Licence
 
-plumari is available under the [MIT licence](LICENSE). The licences of the software and fonts it uses are in [public/licenses.txt](public/licenses.txt).
+The source code of plumari is available to read, but plumari is not open source software. It is covered by the [PolyForm Shield License 1.0.0](LICENSE.md). In short:
+
+- You may use plumari free of charge, at home and at work.
+- You may read, change and share the code as long as the licence and the [notice](NOTICE) stay with it.
+- You may not turn it into a product that competes with plumari, not even a free one.
+
+The licence text is what counts. Version 0.1.2 was released under the MIT licence, which still applies to that version.
+
+The software and fonts plumari uses have licences of their own. You find them in [public/licenses.txt](public/licenses.txt) and in the app under Settings.

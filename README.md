@@ -111,4 +111,12 @@ Wie die App aufgebaut ist und wie man sie baut, steht in [docs/ENTWICKLUNG.md](d
 
 ## Lizenz
 
-plumari steht unter der [MIT-Lizenz](LICENSE). Du darfst den Code benutzen, ändern und weitergeben, solange der Lizenztext dabei bleibt. Die Lizenzen der verwendeten Software und Schriften stehen in [public/licenses.txt](public/licenses.txt) und in der App unter Einstellungen.
+Der Quellcode von plumari ist einsehbar, plumari ist aber keine Open-Source-Software. Es gilt die [PolyForm Shield License 1.0.0](LICENSE.md). Kurz gesagt:
+
+- Du darfst plumari kostenlos benutzen, privat und bei der Arbeit.
+- Du darfst den Code ansehen, ändern und weitergeben, wenn Lizenz und [Hinweis](NOTICE) dabei bleiben.
+- Du darfst daraus kein Produkt machen, das mit plumari konkurriert, auch kein kostenloses.
+
+Verbindlich ist der englische Lizenztext. Version 0.1.2 ist unter der MIT-Lizenz erschienen, für sie gilt diese weiter.
+
+Die verwendete Software und die Schriften haben eigene Lizenzen. Sie stehen in [public/licenses.txt](public/licenses.txt) und in der App unter Einstellungen.

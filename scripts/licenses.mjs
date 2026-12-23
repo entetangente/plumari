@@ -1,6 +1,6 @@
 /**
  * Writes public/licenses.txt: the licence texts of everything inside the app (npm packages, fonts
- * and Rust crates). MIT, ISC, BSD, Apache, MPL and the Open Font License ask for that.
+ * and Rust crates), after the licence of plumari itself. MIT, ISC, BSD, Apache, MPL and the Open Font License ask for that.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
@@ -71,6 +71,7 @@ const extra = readdirSync(join(root, "scripts/licences")).filter((f) => f.endsWi
 
 const by = ([a], [b]) => a.localeCompare(b);
 const all = [...fonts, ...[...npm].filter(([k]) => !k.startsWith("@fontsource")).sort(by), ...crates.sort(by), ...extra];
+const own_licence = ["NOTICE", "LICENSE.md"].map((f) => readFileSync(join(root, f), "utf8").trim()).join("\n\n");
 mkdirSync(join(root, "public"), { recursive: true });
-writeFileSync(join(root, "public/licenses.txt"), `plumari uses the following free software and fonts. Thank you to everyone who made them.\n\n${all.map(([k, v]) => `${line}\n${k} (${v.license})\n${line}\n\n${v.text}\n`).join("\n")}`);
+writeFileSync(join(root, "public/licenses.txt"), `${line}\nplumari (PolyForm Shield 1.0.0)\n${line}\n\n${own_licence}\n\n${line}\n\nplumari uses the following free software and fonts. Each keeps its own licence. Thank you to everyone who made them.\n\n${all.map(([k, v]) => `${line}\n${k} (${v.license})\n${line}\n\n${v.text}\n`).join("\n")}`);
 console.log(`licenses.txt: ${npm.size} npm packages, ${crates.length} crates, ${fonts.length} fonts, ${extra.length} parts for Windows`);

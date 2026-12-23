@@ -52,7 +52,7 @@ const de = {
   dataSub: `Alles liegt auf diesem ${PC}. Ins Internet geht die App nur, um nach einer neuen Version zu sehen. Deine Daten schickt sie nie mit.`,
   about: "Über plumari",
   version: (v: string) => `Version ${v}, Testversion`,
-  licenses: "Open-Source-Lizenzen",
+  licenses: "Lizenzen",
   help: {
     nav: "Hilfe und Ideen",
     title: "Hilfe",
@@ -150,7 +150,7 @@ const en: typeof de = {
   dataSub: `Everything stays on this ${PC}. The app goes online only to look for a new version. It never sends your data along.`,
   about: "About plumari",
   version: (v) => `Version ${v}, test version`,
-  licenses: "Open source licences",
+  licenses: "Licences",
   help: {
     nav: "Help and ideas",
     title: "Help",
