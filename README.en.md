@@ -17,23 +17,43 @@
 </p>
 
 <p align="center">
-  <img src="docs/start-animation.gif" width="720" alt="At the start the bird hatches from an egg and opens the app in six colours">
+  <img src="docs/en/start-animation.gif" width="720" alt="At the start the bird hatches from an egg and opens the app in six colours">
 </p>
 
 ## What have you got?
 
-plumari starts with this question. Type something, paste it or drop a file, and plumari suggests the right tool. For `350 °F` the conversion is there at once, for a table, a link or a PDF you get the tools that can do something with it. If you would rather browse, “Studium”, “Büro” and “Zuhause” (studies, office, home) hold ready-made tasks, from your grade average to a Wi-Fi code for guests.
+plumari starts with this question. Type something, paste it or drop a file, and plumari suggests the right tool. For `350 °F` the conversion is there at once, for a table, a link or a PDF you get the tools that can do something with it.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/start-dunkel.png">
-  <img src="docs/start-hell.png" alt="The start page with the input field and the six groups of tools, shown in German">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/en/start-dunkel.png">
+  <img src="docs/en/start-hell.png" alt="The start page with the input field, the areas Study, Office and Home and the six groups of tools">
 </picture>
+
+## Study, Office and Home
+
+You know what you want to get done, but not which tool does it? Below the input field are three areas with ready-made tasks, from your grade average with ECTS to a Wi-Fi code for guests. One click opens the right tool.
+
+![The Study area with tasks for lectures, papers, exams and group work](docs/en/studium.png)
 
 ## Quick search
 
-`Alt + Shift + Space` (`⌥ ⇧ Space` on the Mac) opens a small window over any program. It sees what is on your clipboard, but only reads it at that moment, never in the background. You can change the keys in the settings.
+`Alt + Shift + Space` (`⌥ ⇧ Space` on the Mac) opens a small window over any program. It sees what is on your clipboard, but only reads it at that moment, never in the background. It answers sums like `19 % of 250` at once and finds tools and tasks by keyword. You can change the keys in the settings.
 
-The app speaks English and German, and has a light and a dark look. The pictures here show the German version. Help appears only when you ask for it: bottom left, or by typing "help" into the search.
+<p align="center">
+  <img src="docs/en/schnellsuche.png" width="640" alt="Quick search: wifi brings up the task Wi-Fi for guests as a QR code">
+</p>
+
+The app speaks English and German, and has a light and a dark look. Help appears only when you ask for it: bottom left, or by typing "help" into the search.
+
+## Invoices and tables from PDFs
+
+Drop an invoice, and plumari reads the seller, amount, date and IBAN. It checks the sums and turns the details into a QR code for a bank transfer in euros. Please compare the values with the original, which is shown right next to them.
+
+![A sample invoice with the values read from it, the checks and a QR code for paying](docs/en/rechnung.png)
+
+“PDF to Table” takes tables out of a PDF. You can change every cell and save the result for Excel or Word.
+
+![On the left a PDF with measurements, on the right the same values as a table](docs/en/tabelle.png)
 
 ## The tools
 

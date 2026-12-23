@@ -26,20 +26,36 @@
 
 ## Was hast du?
 
-Mit dieser Frage beginnt plumari. Du tippst etwas ein, fügst es ein oder ziehst eine Datei hinein, und plumari schlägt das passende Werkzeug vor. Bei `350 °F` steht die Umrechnung sofort da, bei einer Tabelle, einem Link oder einem PDF kommen die Werkzeuge, die damit etwas anfangen können. Wer lieber stöbert, findet unter „Studium“, „Büro“ und „Zuhause“ fertige Aufgaben, vom Notenschnitt bis zum WLAN-Code für Gäste.
+Mit dieser Frage beginnt plumari. Du tippst etwas ein, fügst es ein oder ziehst eine Datei hinein, und plumari schlägt das passende Werkzeug vor. Bei `350 °F` steht die Umrechnung sofort da, bei einer Tabelle, einem Link oder einem PDF kommen die Werkzeuge, die damit etwas anfangen können.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/start-dunkel.png">
-  <img src="docs/start-hell.png" alt="Startseite von plumari mit Eingabefeld und den sechs Werkzeuggruppen">
+  <img src="docs/start-hell.png" alt="Startseite von plumari mit Eingabefeld, den Bereichen Studium, Büro und Zuhause und den sechs Werkzeuggruppen">
 </picture>
+
+## Studium, Büro und Zuhause
+
+Du weißt, was du erledigen willst, aber nicht, womit? Unter dem Eingabefeld stehen drei Bereiche mit fertigen Aufgaben, vom Notenschnitt mit ECTS bis zum WLAN-Code für Gäste. Ein Klick öffnet gleich das richtige Werkzeug.
+
+![Der Bereich Studium mit Aufgaben für Vorlesung, Hausarbeit, Prüfungen und Gruppenarbeit](docs/studium.png)
 
 ## Schnellsuche
 
-`Alt + Umschalt + Leertaste` (auf dem Mac `⌥ ⇧ Leertaste`) öffnet ein kleines Fenster über jedem Programm. Es erkennt, was gerade in der Zwischenablage liegt. Die Zwischenablage wird nur in diesem Moment gelesen, nie im Hintergrund. Das Tastenkürzel lässt sich in den Einstellungen ändern.
+`Alt + Umschalt + Leertaste` (auf dem Mac `⌥ ⇧ Leertaste`) öffnet ein kleines Fenster über jedem Programm. Es erkennt, was gerade in der Zwischenablage liegt. Die Zwischenablage wird nur in diesem Moment gelesen, nie im Hintergrund. Rechnungen wie `19 % von 250` beantwortet es sofort, Werkzeuge und Aufgaben findet es nach Stichwort. Das Tastenkürzel lässt sich in den Einstellungen ändern.
 
 <p align="center">
-  <img src="docs/schnellsuche.png" width="640" alt="Schnellsuche: 350 °F ergibt 176,667 °C">
+  <img src="docs/schnellsuche.png" width="640" alt="Schnellsuche: Bei wlan erscheint die Aufgabe WLAN für Gäste als QR-Code">
 </p>
+
+## Rechnungen und Tabellen aus PDFs
+
+Zieh eine Rechnung hinein, und plumari liest Verkäufer, Betrag, Datum und IBAN aus. Es rechnet die Summen nach und macht aus den Angaben einen QR-Code für die Überweisung. Vergleiche die Werte bitte mit dem Original, es steht direkt daneben.
+
+![Eine Beispielrechnung mit ausgelesenen Werten, Prüfung und QR-Code zum Bezahlen](docs/rechnung.png)
+
+„PDF zu Tabelle“ holt Tabellen aus einem PDF. Du kannst jede Zelle ändern und das Ergebnis für Excel oder Word speichern.
+
+![Links das PDF mit einer Messreihe, rechts dieselben Werte als Tabelle](docs/tabelle.png)
 
 ## Die Werkzeuge
 
@@ -51,8 +67,6 @@ Mit dieser Frage beginnt plumari. Du tippst etwas ein, fügst es ein oder ziehst
 | **Gestalten** | Farben umrechnen, Kontrast prüfen, SVG optimieren, Favicon und App-Icons erstellen |
 | **Entwickeln** | JSON, Base64, URL, UUID, JWT, Regex, CSS-Verlauf, CSS-Schatten, CSS-Bewegung, fließende Schriftgrößen, CSS formatieren |
 | **Alltag** | QR-Codes, Passwörter, Zeitzonen, Lerntimer, Gewinner und Teams auslosen, Zufallszahlen, Würfel und Münze |
-
-![Der JSON-Formatter mit Eingabe links und Ergebnis rechts](docs/werkzeug.png)
 
 ## Woher der Name kommt
 
