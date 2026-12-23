@@ -18,6 +18,7 @@ export const SEARCH_WORDS: Record<string, string> = {
   "image-convert": "foto photo umwandeln konvertieren avif",
   "pdf-merge": "verbinden zusammenführen teilen trennen split aufteilen drehen rotate seiten pages löschen sortieren ordnen jpg jpeg foto bild image scan bewerbung",
   "pdf-to-table": "excel auslesen extrahieren herausholen übernehmen umwandeln convert docx xlsx csv kontoauszug statement messwerte messreihe protokoll versuchsprotokoll laborprotokoll beobachtungen lab report observations",
+  "text-to-table": "umwandeln convert kopieren hineinkopieren reinkopieren copy word docx excel xlsx csv liste list spalten columns zeilen rows notizen notes adressen addresses kontoumsätze statement messwerte readings protokoll beobachtungen aufteilen split",
   "pdf-scan": "scannen scanner abfotografieren fotografieren foto photo bild image pdf ocr recognise recognize erkennen auslesen abtippen durchsuchbar searchable brief buchseite letter receipt kassenzettel quittung",
   "pdf-compress": "reduzieren reduce shrink dateigröße size mb zu groß too large e-mail anhang mail upload versenden scan bewerbung optimieren",
   "csv-json": "excel xlsx sheet liste sortieren filtern doppelte duplikate duplicates entfernen markdown sql pivot auswerten",

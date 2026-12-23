@@ -61,6 +61,10 @@ export const TOOL_HOW: Record<string, L10n<string[]>> = {
     en: ["Drop a PDF.", "Compare the table with the original and correct it.", "Save it as Word, Excel or CSV."],
     de: ["PDF ablegen.", "Tabelle mit dem Original vergleichen und korrigieren.", "Als Word, Excel oder CSV speichern."],
   },
+  "text-to-table": {
+    en: ["Paste your text.", "Check the table and change what does not fit.", "Save it as Word, Excel or CSV."],
+    de: ["Text einfügen.", "Tabelle prüfen und ändern, was nicht passt.", "Als Word, Excel oder CSV speichern."],
+  },
   "pdf-scan": {
     en: ["Drop a photo of paper or a scanned PDF.", "Check the corners and the text.", "Copy the text or save a searchable PDF."],
     de: ["Foto von Papier oder eingescanntes PDF ablegen.", "Ecken und Text prüfen.", "Text kopieren oder als durchsuchbares PDF speichern."],

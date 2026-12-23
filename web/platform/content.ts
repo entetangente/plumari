@@ -3,6 +3,7 @@ import type { Locale } from "@/lib/i18n";
 import { looksLikeSources } from "@/apps/write/looks-like-sources";
 import { looksLikeTex } from "@/apps/write/looks-like-tex";
 import { parseQuantity } from "@/apps/units/parse";
+import { looksLikeRows } from "@/apps/table/rows";
 
 /**
  * Content recognition: one registry of content types. Each type knows how to spot itself in a text
@@ -60,7 +61,7 @@ export const TYPES: Record<string, ContentType> = {
   },
   calc: {
     id: "calc", cat: "calc", name: { en: "a calculation", de: "eine Rechenaufgabe" }, mime: "text/plain",
-    actions: [a("note-calculator", "note", "Work it out", "Ausrechnen"), a("word-counter", "count", "Keep as text", "Als Text öffnen")],
+    actions: [a("note-calculator", "note", "Work it out", "Ausrechnen"), a("text-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("word-counter", "count", "Keep as text", "Als Text öffnen")],
   },
   numbers: {
     id: "numbers", cat: "calc", name: { en: "numbers to work with", de: "Zahlen zum Rechnen" }, mime: "text/plain",
@@ -149,9 +150,14 @@ export const TYPES: Record<string, ContentType> = {
     id: "formula", cat: "text", name: { en: "a LaTeX formula", de: "eine LaTeX-Formel" }, mime: "text/x-tex",
     actions: [a("latex-formula", "formula", "Set the formula", "Formel setzen")],
   },
+  /** Plain text in which every line or block is an entry: statements, forms, addresses. */
+  rows: {
+    id: "rows", cat: "text", name: { en: "text for a table", de: "Text für eine Tabelle" }, mime: "text/plain",
+    actions: [a("text-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("anonymize-text", "hide", "Hide personal details", "Anonymisieren"), a("word-counter", "count", "Keep as text", "Als Text öffnen"), a("case-converter", "case", "Clean up, sort, change case", "Aufräumen, sortieren, Schreibweise")],
+  },
   text: {
     id: "text", cat: "text", name: { en: "a text", de: "ein Text" }, many: { en: "text files", de: "Textdateien" }, mime: "text/plain",
-    actions: [a("word-counter", "count", "Count and check", "Zählen und prüfen"), a("anonymize-text", "hide", "Hide personal details", "Anonymisieren"), a("case-converter", "case", "Clean up, sort, change case", "Aufräumen, sortieren, Schreibweise"), a("diff-checker", "diff", "Compare", "Vergleichen"), a("regex-tester", "test", "Search with a pattern", "Mit Muster durchsuchen")],
+    actions: [a("word-counter", "count", "Count and check", "Zählen und prüfen"), a("anonymize-text", "hide", "Hide personal details", "Anonymisieren"), a("text-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("case-converter", "case", "Clean up, sort, change case", "Aufräumen, sortieren, Schreibweise"), a("diff-checker", "diff", "Compare", "Vergleichen"), a("regex-tester", "test", "Search with a pattern", "Mit Muster durchsuchen")],
   },
   finance: {
     id: "finance", cat: "calc", name: { en: "a loan or savings plan", de: "ein Kredit oder Sparplan" }, mime: "text/plain",
@@ -160,7 +166,7 @@ export const TYPES: Record<string, ContentType> = {
   },
   names: {
     id: "names", cat: "everyday", name: { en: "a list", de: "eine Liste" }, mime: "text/plain",
-    actions: [a("draw-winners", "draw", "Draw winners", "Auslosen"), a("random-teams", "teams", "Make teams", "Teams bilden"), a("word-counter", "count", "Count and check", "Zählen und prüfen"), a("diff-checker", "lists", "Compare with another list", "Mit anderer Liste vergleichen")],
+    actions: [a("draw-winners", "draw", "Draw winners", "Auslosen"), a("random-teams", "teams", "Make teams", "Teams bilden"), a("text-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("word-counter", "count", "Count and check", "Zählen und prüfen"), a("diff-checker", "lists", "Compare with another list", "Mit anderer Liste vergleichen")],
   },
   image: {
     id: "image", cat: "files", name: { en: "an image", de: "ein Bild" }, many: { en: "images", de: "Bilder" }, mime: "image/*",
@@ -194,6 +200,8 @@ const COLOR = /^(#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\([^)]+\)|hsla?
 function looksTabular(t: string) {
   const lines = t.split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) return false;
+  // "Bread 3,50": the comma belongs to the number.
+  if (lines.every((l) => /^[^,]*\p{L}[^,]*\d,\d{1,2}(?!\d)[^,]*$/u.test(l))) return false;
   if (/^\|.*\|$/.test(lines[0].trim()) && /^\|[\s:|-]+\|?$/.test(lines[1]?.trim() ?? "")) return true;
   return ["\t", ";", ",", "|"].some((d) => {
     const n = lines[0].split(d).length;
@@ -299,6 +307,7 @@ function fromText(raw: string): Match | null {
   if (looksLikeFinance(t)) return m("finance");
   if (looksLikeSums(t)) return m("calc");
   if (looksTabular(t)) return m("table");
+  if (looksLikeRows(t)) return m("rows");
   if (t.length >= 16 && t.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(t) && /[0-9+/=]/.test(t)) {
     try {
       const dec = atob(t);

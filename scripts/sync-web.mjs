@@ -62,8 +62,6 @@ const patch = (a, b) => {
 const frame = join(to, "platform/app-frame.tsx");
 code = readFileSync(frame, "utf8");
 patch("const LINKS = true as boolean;", "const LINKS = false as boolean;");
-// A new scan starts on a clean page. Otherwise yesterday's letter would be in today's PDF.
-patch("    (async () => {\n      // Apps with settings", '    if (!st && list[0].mode === "scan" && docs.active.updated > 0) docs.store.newDoc();\n    (async () => {\n      // Apps with settings');
 writeFileSync(frame, code);
 
 // Versions up to 0.1.3 stored each file as it is, without the record around it. Those stay readable.

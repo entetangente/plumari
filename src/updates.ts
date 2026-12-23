@@ -6,7 +6,9 @@ import { native } from "~/native";
 
 /** When to look for a new version. Fetching, checking and installing happens in src-tauri/src/update.rs. */
 export const UPDATES = "app-updates";
-const EVERY = 6 * 60 * 60 * 1000;
+const EVERY = 60 * 60 * 1000;
+/** Coming back to plumari looks sooner, but not at every glance. */
+const BACK = 15 * 60 * 1000;
 
 type Update = { state: "idle" | "busy" | "none" | "failed" | "broken"; version?: undefined; quiet?: undefined } | { state: "ready" | "stuck"; version: string; quiet?: boolean };
 let now: Update = { state: "idle" };
@@ -51,7 +53,11 @@ export function setAuto(on: boolean) {
 }
 export function startUpdates() {
   if (!native || TEST) return;
-  const look = () => readPref(UPDATES, true) && Date.now() - last > EVERY && find(false);
-  setTimeout(look, 8000); // the start belongs to the bird
-  setInterval(look, 15 * 60 * 1000);
+  const look = (gap: number) => void (readPref(UPDATES, true) && Date.now() - last > gap && find(false));
+  setTimeout(() => {
+    look(0); // the start belongs to the bird
+    window.addEventListener("focus", () => look(BACK));
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && look(BACK));
+  }, 8000);
+  setInterval(() => look(EVERY), 5 * 60 * 1000);
 }

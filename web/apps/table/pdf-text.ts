@@ -15,6 +15,8 @@ const DATE = "\\d{1,2}\\.\\s?\\d{1,2}\\.(?:\\d{4}|\\d{2})?(?!\\d)|\\d{4}-\\d{2}-
 /** A time in front, set off from what follows: "10:32 Uhr: …", "5 min – …", "Nach 5 min …". */
 const LEAD = new RegExp(`^(?:t\\s*=\\s*)?((?:(?:${DATE})[,\\s]*)?(?:${CLOCK})|(?:${DATE})|${SPAN})\\s*(?:[:|–-]\\s*|\\t)`, "iu");
 const LEAD_CLOCK = new RegExp(`^((?:(?:${DATE})[,\\s]*)?(?:${CLOCK}))\\s+(?=\\S)`, "iu");
+/** Does an entry with its own time start here? */
+export const timed = (s: string) => LEAD.test(s) || LEAD_CLOCK.test(s);
 const WITHIN = new RegExp(`(?<![\\p{L}\\d.,:])(?:(?:nach|after|bei|t\\s*=)\\s*(?:weiteren\\s*|another\\s*)?${SPAN}|(?:um\\s+|at\\s+)?(?:${CLOCK}))`, "iu");
 const UNIT = "(?:°\\s?[CF]|K|%|‰|[kmµμn]?g(?:/(?:m?[lL]|mol|cm³|m³))?|[mµμcd]?[lL]|[mµμn]?mol(?:/[lL]|\\s?[·*]\\s?[lL]⁻¹)?|[mµμ]?M|[mµμk]?V|[mµμk]?A|[mkM]?W|k?Wh|[kM]?J|[kMG]?Hz|[hkM]?Pa|m?bar|[nµμmck]?m[²³]?(?:/s²?)?|ppm|rpm|U/min|[kM]?Ω|N|€|EUR)";
 const VALUE = new RegExp(`(?:pH(?:-?\\s?(?:Wert|value))?\\s*(?:(?:von|of|=|:|ist|is|beträgt|liegt bei|ca\\.)\\s*)*${NUM})|(?<![\\p{L}\\d.,])[-+−±]?\\s?${NUM}(?:\\s*(?:-|–|bis|to|±)\\s*${NUM})?\\s?${UNIT}(?![\\p{L}\\d])`, "gu");

@@ -190,10 +190,11 @@ export function AppFrame<S>({
       }
       return;
     }
-    if (!st && list[0].mode === "scan" && docs.active.updated > 0) docs.store.newDoc();
     (async () => {
       // Apps with settings that start work at once (images) should have them before the files.
       if (fs) applyQuiet(fs);
+      // Every scan is a document of its own; other tasks may add files to what is already open.
+      if (!st && list[0].mode === "scan" && docs.active.updated > 0) docs.store.newDoc();
       let ok = 0;
       for (const h of list) {
         if (h.blob) ok += (await open(h.name, h.mime || guessMime(h.name), h.blob)) ? 1 : 0;

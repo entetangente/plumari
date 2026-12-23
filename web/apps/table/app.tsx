@@ -46,6 +46,8 @@ import { toDocx } from "./docx";
 import { best, holds, MAX_PAGES, PdfProblem, readPdf, tablesIn, type Found } from "./pdf";
 import { Original, SourceBar, type Source } from "./pdf-panel";
 import { S } from "./strings";
+import { MAX_TEXT, splitText, WAYS } from "./text";
+import { TextBar, TextField, type FromText } from "./text-panel";
 
 /** plumari tabellen: open, edit, clean, analyse and convert tables (CSV, TSV, Excel, JSON, Markdown, SQL). */
 export type Mode = "edit" | "convert" | "clean" | "stats";
@@ -65,6 +67,8 @@ type St = {
   sort?: { col: number; dir: 1 | -1 };
   /** the PDF this table was taken from */
   pdf?: Source;
+  /** the pasted text this table was made from */
+  text?: FromText;
 };
 const APP = "table";
 const SAMPLE: Grid = [
@@ -118,7 +122,8 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
     ["edit", "convert", "clean", "stats"].includes(mode) ? mode : "edit"
   ) as Mode;
   const docs = useDocuments<St>(APP, {
-    initial: () => initial(entry),
+    // On "Text to table" every new document starts empty, which shows the field for the text.
+    initial: () => (mode === "text" ? { ...initial("edit"), grid: [[""]] } : initial(entry)),
     migrate: (x) => {
       const o = { ...initial(entry), ...(x as Partial<St>) };
       return {
@@ -132,6 +137,7 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
         sort: undefined,
         grid: strings(Array.isArray(o.grid) ? o.grid : SAMPLE),
         pdf: source(o.pdf),
+        text: typeof o.text?.raw === "string" ? { raw: o.text.raw.slice(0, MAX_TEXT), way: WAYS.find((w) => w === o.text!.way) } : undefined,
       };
     },
   });
@@ -258,6 +264,20 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
       return { ...o, pdf: { ...o.pdf, list, pick: i }, grid: list[i].grid, header: list[i].header, delim: commas(list[i].grid) ? ";" : ",", raw: undefined, sort: undefined };
     });
 
+  /** The table for a text, divided the given way or the most likely one. */
+  const fromText = (raw: string, way?: FromText["way"]): Partial<St> => {
+    const list = splitText(raw, { ...s.names, kinds: s.fromText.kinds, column: s.newCol });
+    const hit = list.find((x) => x.way === way) ?? list[0];
+    const g = hit?.grid ?? [[""]];
+    return { text: { raw, way: hit?.way === way ? way : undefined }, grid: g, header: hit?.header ?? true, delim: commas(g) ? ";" : ",", raw: undefined, sort: undefined };
+  };
+  // The page "Text to table" starts with an empty field instead of the example table.
+  const wantsText = mode === "text" && !st.text && !st.grid.flat().join("");
+  const text = st.text ?? (wantsText ? { raw: "" } : undefined);
+  const splits = useMemo(() => (text?.raw.trim() ? splitText(text.raw, { ...s.names, kinds: s.fromText.kinds, column: s.newCol }) : []), [text?.raw, s]);
+  const split = splits.find((x) => x.way === text?.way) ?? splits[0];
+  const blank = !!text && !split;
+
   const onOpen = async (f: FileIn) => {
     const name = f.name.replace(/\.[^.]+$/, "");
     if (f.blob && (f.mime === "application/pdf" || /\.pdf$/i.test(f.name) || isImage({ blob: f.blob }))) return openPdfFile({ name: f.name, blob: f.blob });
@@ -269,6 +289,7 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
       );
       return;
     }
+    if (mode === "text" && !/\.(csv|tsv|json)$/i.test(f.name)) return void docs.store.newDoc({ ...initial("edit"), ...fromText(f.text) }, name);
     const { grid: g, delim } = parseAny(f.text);
     docs.store.newDoc(
       { ...initial(st.mode), grid: g.length ? g : [[""]], delim },
@@ -326,9 +347,9 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
         nest: st.nest,
         table: st.table,
       })}
-      next={rows && !(wantsPdf && !docs.active.updated) ? "table" : null}
+      next={rows && !blank && !(wantsPdf && !docs.active.updated) ? "table" : null}
       toTray={() =>
-        rows || cols
+        !blank && (rows || cols)
           ? {
               name: `${fileBase}.csv`,
               mime: "text/csv",
@@ -337,11 +358,11 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
           : null
       }
       autoTitle={(x) =>
-        x.grid[0]
+        x.grid[0] && !(blank && x === st)
           ? x.grid[0].filter(Boolean).slice(0, 3).join(", ").slice(0, 28)
           : null
       }
-      exports={[
+      exports={blank ? [] : [
         {
           id: "csv",
           label: "CSV (.csv)",
@@ -473,7 +494,13 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
         )}
         {wantsPdf && !docs.active.updated ? null : (
           <>
-        <div className="flex flex-wrap items-center gap-3">
+        {mode === "text" && !text && (
+          <Button className="self-start" onClick={() => docs.store.newDoc()}>
+            <Plus size={16} aria-hidden />
+            {s.fromText.another}
+          </Button>
+        )}
+        {!blank && <div className="flex flex-wrap items-center gap-3">
           <Segmented
             label={s.mode}
             value={st.mode}
@@ -486,7 +513,7 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
           <span className="text-sm text-muted" role="status">
             {s.size(rows, cols)}
           </span>
-        </div>
+        </div>}
 
         {st.pdf && (
           <SourceBar
@@ -498,17 +525,21 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
             onExcel={saveExcel}
           />
         )}
-        {st.mode === "edit" && (
-          <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-4", st.pdf?.show && "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]")}>
+        {split && (
+          <TextBar list={splits} way={split.way} s={s} onWay={(w) => docs.store.set((o) => ({ ...o, ...fromText(o.text?.raw ?? "", w) }))} onWord={saveWord} onExcel={saveExcel} />
+        )}
+        {(st.mode === "edit" || blank) && (
+          <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-4", (st.pdf?.show || split) && "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]")}>
             {st.pdf?.show && <Original key={`${docs.active.id}:${st.pdf.pick}`} src={st.pdf} s={s} />}
-            <Editor
+            {text && <TextField raw={text.raw} left={split?.left ?? 0} small={!blank} s={s} onChange={(raw) => docs.store.set((o) => ({ ...o, ...fromText(raw, o.text?.way) }), "text")} />}
+            {!blank && <Editor
               st={st}
               s={s}
               lang={nl}
               kinds={kinds}
               patch={patch}
               setGrid={setGrid}
-            />
+            />}
           </div>
         )}
 
@@ -702,12 +733,13 @@ function Editor({
     kinds[x] === "integer" || kinds[x] === "number";
 
   // Next to the original only what is needed for correcting; hiding it brings the rest back.
-  const beside = !!st.pdf?.show && st.view === "grid" && !q;
-  const size = (x: number) => (st.pdf ? Math.min(24, Math.max(6, ...g.slice(0, 200).map((r) => r[x]?.length ?? 0))) : undefined);
+  const fitted = !!st.pdf || !!st.text;
+  const beside = (!!st.pdf?.show || !!st.text) && st.view === "grid" && !q;
+  const size = (x: number) => (fitted ? Math.min(24, Math.max(6, ...g.slice(0, 200).map((r) => r[x]?.length ?? 0))) : undefined);
   // Sentences from a PDF have to be readable to be compared, so they wrap.
   const low = st.pdf?.list[st.pdf.pick]?.low ?? [];
   const unsure = (c: string) => low.some((w) => holds(c, w));
-  const long = (g[0] ?? []).map((_, x) => !!st.pdf && g.some((r, y) => y >= start && (r[x]?.length ?? 0) > 28));
+  const long = (g[0] ?? []).map((_, x) => fitted && g.some((r, y) => y >= start && (r[x]?.length ?? 0) > 28));
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -798,7 +830,7 @@ function Editor({
                   {g[0].map((c, x) => (
                     <th
                       key={x}
-                      className={cn("group border-b border-l border-line bg-surface-2 p-0 text-left", !st.pdf && "min-w-[140px]")}
+                      className={cn("group border-b border-l border-line bg-surface-2 p-0 text-left", !fitted && "min-w-[140px]")}
                     >
                       <div className="flex items-center">
                         {!st.header ? (
@@ -808,7 +840,7 @@ function Editor({
                         ) : (
                         <input
                           value={c}
-                          size={st.pdf ? Math.max(4, Math.min(20, c.length)) : undefined}
+                          size={fitted ? Math.max(4, Math.min(20, c.length)) : undefined}
                           onChange={(e) => setCell(0, x, e.target.value)}
                           onPaste={(e) => {
                             const t = e.clipboardData.getData("text");
@@ -918,9 +950,9 @@ function Editor({
           )}
         </div>
       )}
-      <p className="text-[13px] text-muted">{!st.pdf ? s.pasteHint : st.pdf.list[st.pdf.pick]?.kind === "table" ? s.pdf.compare : s.pdf.check}
+      {!st.text && <p className="text-[13px] text-muted">{!st.pdf ? s.pasteHint : st.pdf.list[st.pdf.pick]?.kind === "table" ? s.pdf.compare : s.pdf.check}
         {low.length > 0 && (st.grid.some((r) => r.some(unsure)) ? ` ${s.pdf.marked}` : "")}
-      </p>
+      </p>}
     </div>
   );
 }

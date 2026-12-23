@@ -1,6 +1,6 @@
 [package]
 name = "plumari"
-version = "0.2.0"
+version = "0.3.0"
 description = "plumari, small tools on your own device"
 license-file = "../LICENSE.md"
 edition = "2021"
