@@ -4,10 +4,15 @@ import { resolve } from "@/platform/content";
 import { startFlow } from "@/platform/flows";
 import { handOff, type Handoff } from "@/platform/handoff";
 import type { Target } from "~/catcher";
+import { askHelp } from "~/help";
 import { push } from "~/router";
 
 /** Opens a tool and hands it the content. */
 export function openTarget(t: Target, lang: Locale) {
+  if (t.tool === "help") {
+    askHelp(t.text);
+    return push(`/${lang}/help`);
+  }
   const tool = toolById(t.tool);
   if (!tool) return;
   const app = resolve({ tool: t.tool, mode: t.mode, label: { de: "", en: "" } }, lang)?.app ?? `tool:${t.tool}`;

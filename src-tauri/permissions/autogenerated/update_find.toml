@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-update-find"
+description = "Enables the update_find command without any pre-configured scope."
+commands.allow = ["update_find"]
+
+[[permission]]
+identifier = "deny-update-find"
+description = "Denies the update_find command without any pre-configured scope."
+commands.deny = ["update_find"]

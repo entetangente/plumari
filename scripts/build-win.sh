@@ -18,5 +18,4 @@ export CARGO_ENCODED_RUSTFLAGS
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 node scripts/licenses.mjs
 npx tauri build --target x86_64-pc-windows-gnu "$@"
-EXE=src-tauri/target/x86_64-pc-windows-gnu/release/plumari.exe
-if grep -qa "$HOME" "$EXE"; then echo "Private path in $EXE" >&2; exit 1; fi
+if grep -qa "$HOME" src-tauri/target/x86_64-pc-windows-gnu/release/*.exe; then echo "Private path in the program" >&2; exit 1; fi

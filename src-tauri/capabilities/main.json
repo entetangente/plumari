@@ -20,6 +20,10 @@
     "allow-reveal",
     "allow-set-shortcut",
     "allow-set-labels",
-    "allow-ready"
+    "allow-ready",
+    "allow-open-idea",
+    "allow-update-find",
+    "allow-update-install",
+    "allow-update-forget"
   ]
 }

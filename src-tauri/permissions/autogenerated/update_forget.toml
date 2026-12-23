@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-update-forget"
+description = "Enables the update_forget command without any pre-configured scope."
+commands.allow = ["update_forget"]
+
+[[permission]]
+identifier = "deny-update-forget"
+description = "Denies the update_forget command without any pre-configured scope."
+commands.deny = ["update_forget"]

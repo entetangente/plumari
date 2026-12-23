@@ -11,12 +11,15 @@ import { installBridge, ready as showWindow, setShortcut, setTrayLabels } from "
 import { replace, usePlace } from "~/router";
 import { Shell } from "~/shell";
 import { S } from "~/strings";
+import { startUpdates } from "~/updates";
 import "~/app.css";
 
 installBridge();
 void tidyFiles().catch(() => {});
 startLook();
 setShortcut(readPref(SHORTCUT, DEFAULT_SHORTCUT));
+
+startUpdates();
 
 function Root() {
   const [lang] = usePref<Locale>(LANG, systemLang());

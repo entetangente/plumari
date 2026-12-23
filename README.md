@@ -6,12 +6,17 @@
 
 <p align="center">
   47 kleine Werkzeuge in einer App für Mac und Windows.<br>
-  Ohne Konto, ohne Hochladen, ohne Internet.
+  Ohne Konto, ohne Hochladen, deine Daten bleiben bei dir.
+</p>
+
+<p align="center">
+  <i>Small tools. Big possibilities.</i><br>
+  47 small tools in one app for Mac and Windows. No account, no uploads, your data stays with you. <a href="README.en.md">Read this in English</a>
 </p>
 
 <p align="center">
   <a href="../../releases/latest"><b>Herunterladen</b></a> ·
-  <a href="README.en.md">English</a> ·
+  <a href="README.en.md"><b>English</b></a> ·
   <a href="docs/ENTWICKLUNG.md">Selbst bauen</a>
 </p>
 
@@ -49,6 +54,18 @@ Mit dieser Frage beginnt plumari. Du tippst etwas ein, fügst es ein oder ziehst
 
 ![Der JSON-Formatter mit Eingabe links und Ergebnis rechts](docs/werkzeug.png)
 
+## Woher der Name kommt
+
+*Pluma* ist das lateinische Wort für Feder. Davon abgeleitet sind die *plumarii*: So hießen im alten Rom Kunststicker, und das Wort steht auch für Stoffe mit Federmuster. Viele kleine Stiche ergeben ein großes Bild, und so ist auch plumari gedacht: Jedes Werkzeug ist klein und kann eine Sache gut, zusammen decken sie viel ab. plumari schreibt man immer klein.
+
+## Das Design
+
+<img src="src-tauri/icons/128x128@2x.png" width="96" align="right" alt="Der Vogel: violette Kachel mit Auge, spitzer Ecke als Schnabel und einem Flügel aus sechs Farben">
+
+Das Design heißt „Federkunst“. Jede der sechs Werkzeuggruppen ist eine Feder mit eigener Farbe, und die Farbe begleitet dich bis ins Werkzeug.
+
+Das Logo war zuerst eine einzelne Feder, daraus wurde der Vogel. Sein Körper ist dieselbe Kachel wie bei den Symbolen der Gruppen. Drei Ecken sind rund, die spitze oben rechts ist sein Schnabel. Der Flügel besteht aus den sechs Federn. In der App blinzelt er, schaut dir zu und schlüpft bei jedem Start aus dem Ei.
+
 ## Installieren
 
 Die Dateien liegen unter [Releases](../../releases/latest). plumari ist noch jung und nicht signiert, deshalb fragt das System beim ersten Öffnen nach.
@@ -70,7 +87,8 @@ Lade plumari nur von dieser Seite herunter.
 
 ## Deine Daten
 
-- Alles wird auf deinem Gerät verarbeitet. Eine feste Regel in der App sperrt Verbindungen ins Internet.
+- Alles wird auf deinem Gerät verarbeitet. Die Werkzeuge haben keinen Zugang zum Internet, das sperrt eine feste Regel in der App.
+- Ins Internet geht nur die Suche nach Updates: plumari fragt bei GitHub nach einer neuen Version und lädt sie herunter. GitHub sieht dabei wie bei jedem Seitenaufruf deine IP-Adresse. In den Einstellungen kannst du das ausschalten, dann bleibt die App ganz offline.
 - Es gibt kein Konto, keine Werbung und keine Statistik.
 - Ergebnisse landen im Ordner **Downloads**. Vorhandene Dateien werden nie überschrieben.
 - Deine Dokumente bleiben in der App, bis du sie löschst. In den Einstellungen kannst du alles exportieren, wieder einlesen oder löschen.
@@ -78,13 +96,16 @@ Lade plumari nur von dieser Seite herunter.
 ## Gut zu wissen
 
 - Schließt du das Fenster, bleibt plumari in der Menüleiste oder neben der Uhr. Beenden geht dort über den Vogel.
+- Hilfe gibt es nur, wenn du sie rufst: links unten, in der Suche mit „Hilfe“ oder „Wie geht …“, und in jedem Werkzeug über das Fragezeichen.
 - plumari spricht Deutsch und Englisch und hat ein helles und ein dunkles Aussehen.
 - Weniger Bewegung gibt es unter **Einstellungen**, **Bewegung**, **Ruhig**.
-- plumari aktualisiert sich noch nicht von selbst. Eine neue Version installierst du einfach über die alte.
+- plumari lädt neue Versionen selbst herunter und installiert sie beim nächsten Start. Nur Version 0.1.2 kann das noch nicht: Installiere die neue Version dort einmal von Hand über die alte.
 
 ## Mitmachen
 
-Etwas geht nicht oder fehlt? Schreib ein [Issue](../../issues) mit deinem System, der Version und dem, was du gemacht hast. Ein Bildschirmfoto hilft, aber bitte ohne private Angaben.
+Fehlt dir ein Werkzeug? Klick in plumari links unten auf **Hilfe und Ideen**.
+
+Etwas geht nicht? Schreib ein [Issue](../../issues) mit deinem System, der Version und dem, was du gemacht hast. Ein Bildschirmfoto hilft, aber bitte ohne private Angaben.
 
 Wie die App aufgebaut ist und wie man sie baut, steht in [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
 

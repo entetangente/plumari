@@ -26,5 +26,7 @@ export function startLook() {
 
 export const LANG = "app-lang";
 export const SHORTCUT = "app-shortcut";
-export const DEFAULT_SHORTCUT = "Alt+Shift+Space";
+/** Set for the test app, which lives beside the real one with its own data. */
+export const TEST = !!import.meta.env.VITE_TEST;
+export const DEFAULT_SHORTCUT = TEST ? "Alt+Shift+KeyP" : "Alt+Shift+Space";
 export const systemLang = (): Locale => (navigator.language.toLowerCase().startsWith("de") ? "de" : "en");

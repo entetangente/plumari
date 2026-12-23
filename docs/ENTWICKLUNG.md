@@ -42,6 +42,15 @@ npm run app:build:win
 
 Beide Skripte schreiben zuerst `public/licenses.txt` neu und entfernen Ordnernamen des eigenen Rechners aus dem Programm. Steht trotzdem noch einer darin, brechen sie ab.
 
+## Test-App
+
+```sh
+npm run app:test         # baut „plumari Test“ und öffnet es auf dem Mac
+npm run app:test -- win  # baut die Testfassung für Windows nach release/test
+```
+
+„plumari Test“ läuft neben der normalen App, mit eigenen Daten, orangem Symbol und eigenem Kürzel. Es sucht nicht nach Updates und wird nicht veröffentlicht.
+
 ## Aufbau
 
 | Ordner | Inhalt |
@@ -56,7 +65,9 @@ Beide Skripte schreiben zuerst `public/licenses.txt` neu und entfernen Ordnernam
 
 ## Gut zu wissen
 
-- **Kein Internet:** Die Sperre steht als `csp` in `src-tauri/tauri.conf.json`.
+- **Kein Internet für die Werkzeuge:** Die Sperre steht als `csp` in `src-tauri/tauri.conf.json`. Nur `src-tauri/src/update.rs` geht ins Netz.
+- **Updates:** `src/updates.ts` entscheidet, wann gesucht wird. `update.rs` lädt das Paket, prüft die Signatur und installiert es beim nächsten Start.
+- **Ideen:** `src/idea.tsx` öffnet ein ausgefülltes Issue im Browser. Die App selbst schickt nichts ab.
 - **Dateien in Dokumenten** liegen in einer eigenen Datenbank (`src/files-store.ts`), weil WebKit sie sonst nach einem Neustart nicht mehr lesen kann.
 - **Windows** hat eigene Fenstereinstellungen in `src-tauri/tauri.windows.conf.json`. Die Fensterknöpfe zeichnet `src/window-buttons.tsx`. Animationen laufen dort auch, wenn Windows seine Effekte ausgeschaltet hat. Es zählt der Schalter in der App.
 - **Selbsttest:** Mit `VITE_SELFTEST=1` gebaut, öffnet die App alle Werkzeuge im echten Fenster und legt einen Bericht in Downloads ab (`src/selftest.ts`).
@@ -64,5 +75,7 @@ Beide Skripte schreiben zuerst `public/licenses.txt` neu und entfernen Ordnernam
 ## Neue Version
 
 1. Versionsnummer in `package.json`, `src-tauri/tauri.conf.json` und `src-tauri/Cargo.toml` ändern.
-2. Beide Fassungen bauen.
-3. Auf GitHub ein Release anlegen und die beiden Dateien anhängen.
+2. `npm run app:release` baut und signiert beide Fassungen und legt alles in `release/<Version>` ab.
+3. Auf GitHub ein Release mit dem Tag `v<Version>` anlegen und **alle** Dateien aus dem Ordner anhängen. `latest.json` sagt den installierten Apps, dass es eine neue Version gibt.
+
+Zum Signieren braucht das Skript den privaten Schlüssel. Er liegt außerhalb des Projekts und gehört nie ins Repository. Ohne ihn nehmen installierte Apps keine Updates mehr an.

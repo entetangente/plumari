@@ -19,6 +19,8 @@ import { FlowCommands, FlowsSection } from "@/platform/flows-section";
 import { usePref } from "@/platform/prefs";
 import Link from "next/link";
 import { Catcher, type Target } from "~/catcher";
+import { Help } from "~/help";
+import { Idea } from "~/idea";
 import { Intro } from "~/intro";
 import { LiveBird } from "~/live-bird";
 import { BIRD, native, reveal, type Handover } from "~/native";
@@ -29,6 +31,8 @@ import { push, usePlace } from "~/router";
 import { Settings } from "~/settings";
 import { S, family } from "~/strings";
 import { APP_VIEWS } from "~/tools";
+import { TEST } from "~/look";
+import { installNow, later, useUpdate } from "~/updates";
 
 export function Shell() {
   const { lang } = useLang();
@@ -59,6 +63,8 @@ export function Shell() {
 
   useCommands([
     { id: "app-home", label: s.home, keys: "mod+1", run: () => push(`/${lang}`) },
+    { id: "app-help", label: s.help.title, run: () => push(`/${lang}/help`) },
+    { id: "app-idea", label: s.idea.title, run: () => push(`/${lang}/idea`) },
     { id: "app-settings", label: s.settings, keys: "mod+,", run: () => push(`/${lang}/settings`) },
   ]);
 
@@ -67,10 +73,11 @@ export function Shell() {
       <Rail tool={tool} place={first} />
       <main id="main" tabIndex={-1} className="relative overflow-x-hidden overflow-y-auto outline-none">
         <div data-tauri-drag-region className="page-top absolute inset-x-0 top-0 z-10 h-7" />
-        {tool ? <ToolView key={`${tool.id}-${n}`} tool={tool} /> : first === "settings" ? <Settings /> : first ? <Lost /> : <Nest />}
+        {tool ? <ToolView key={`${tool.id}-${n}`} tool={tool} /> : first === "settings" ? <Settings /> : first === "idea" ? <Idea /> : first === "help" ? <Help key={n} /> : first ? <Lost /> : <Nest />}
       </main>
       <FlowCommands />
       <SavedNote />
+      <UpdateNote />
       <Intro />
       <WindowButtons />
     </div>
@@ -169,6 +176,7 @@ function Rail({ tool, place }: { tool?: Tool; place?: string }) {
         <Link href={`/${lang}`} aria-current={!place ? "page" : undefined} className="rail-home flex h-12 items-center gap-2 px-2">
           <LiveBird size={30} lit={current} />
           <span className="text-[22px] leading-none font-bold tracking-[-0.035em]">plumari</span>
+          {TEST && <span className="tile-shape ml-auto bg-cat-solid px-2 py-0.5 text-[11px] font-bold text-white" style={{ background: "#C2410C" }}>Test</span>}
         </Link>
         <div className="rail-search mt-2"><SearchDialog /></div>
       </div>
@@ -194,6 +202,10 @@ function Rail({ tool, place }: { tool?: Tool; place?: string }) {
         })}
       </nav>
       <div className="border-t border-line p-3">
+        <Link href={`/${lang}/help`} aria-current={place === "help" ? "page" : undefined} className={cn("flex h-9 items-center gap-2.5 rounded-sm px-2 text-[14px] font-medium", place === "help" || place === "idea" ? "bg-primary-soft text-primary" : "text-muted hover:bg-surface-2 hover:text-ink")}>
+          <CircleHelp size={17} aria-hidden />
+          {s.help.nav}
+        </Link>
         <Link href={`/${lang}/settings`} aria-current={place === "settings" ? "page" : undefined} className={cn("flex h-9 items-center gap-2.5 rounded-sm px-2 text-[14px] font-medium", place === "settings" ? "bg-primary-soft text-primary" : "text-muted hover:bg-surface-2 hover:text-ink")}>
           <Settings2 size={17} aria-hidden />
           {s.settings}
@@ -212,6 +224,25 @@ function RailTool({ t, on, dot }: { t: Tool; on: boolean; dot?: boolean }) {
         <span className="truncate">{t.name[lang]}</span>
       </Link>
     </li>
+  );
+}
+
+/** A new version waits. It comes with the next start by itself, so this may be sent away. */
+function UpdateNote() {
+  const { lang } = useLang();
+  const s = S[lang];
+  const u = useUpdate();
+  return (
+    <div role="status" className="pointer-events-none fixed right-6 bottom-6 z-40">
+      {u.state === "ready" && !u.quiet && (
+        <div className="saved-note pointer-events-auto flex max-w-[460px] items-center gap-3 border border-line bg-surface py-3 pr-4 pl-3 text-[14px] shadow-lg">
+          <LiveBird size={34} />
+          <span className="min-w-0">{s.updateReady(u.version)}</span>
+          <button type="button" className="shrink-0 font-semibold text-primary underline-offset-4 hover:underline" onClick={installNow}>{s.updateNow}</button>
+          <button type="button" className="shrink-0 text-muted underline-offset-4 hover:underline" onClick={later}>{s.updateLater}</button>
+        </div>
+      )}
+    </div>
   );
 }
 

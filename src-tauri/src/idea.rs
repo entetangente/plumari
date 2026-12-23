@@ -1,0 +1,53 @@
+//! Opens the form for a new idea on GitHub in the browser, filled in. Nothing is sent from here.
+//! The page hands over the text only, never an address.
+
+use std::process::Command;
+use tauri::Url;
+
+const NEW: &str = "https://github.com/entetangente/plumari/issues/new";
+/// Windows and older browsers cut longer addresses.
+const LONGEST: usize = 2000;
+
+/// The address, and whether the text fitted into it.
+fn address(title: &str, body: &str) -> (Url, bool) {
+    let with = |body: &str| {
+        let mut url = Url::parse(NEW).expect("fixed address");
+        url.query_pairs_mut().append_pair("title", title).append_pair("body", body);
+        url
+    };
+    let full = with(body);
+    if full.as_str().len() <= LONGEST { (full, true) } else { (with(""), false) }
+}
+
+/// Returns false when the text was too long for the address and has to be pasted.
+#[tauri::command]
+pub fn open_idea(title: String, body: String) -> Result<bool, String> {
+    let title: String = title.chars().take(120).collect();
+    let (url, fits) = address(&title, &body);
+    #[cfg(target_os = "macos")]
+    let run = Command::new("/usr/bin/open").arg(url.as_str()).spawn();
+    #[cfg(target_os = "windows")]
+    let run = Command::new("rundll32").arg("url.dll,FileProtocolHandler").arg(url.as_str()).spawn();
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let run = Command::new("xdg-open").arg(url.as_str()).spawn();
+    run.map(|_| fits).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_cannot_leave_the_form() {
+        let (url, fits) = address("Idee: a&b=c#d", "Zeile 1\n\"x\" & calc.exe");
+        assert!(fits && url.as_str().starts_with("https://github.com/entetangente/plumari/issues/new?title="));
+        assert!(!url.as_str().contains(['"', ' ', '\n', '#']));
+        assert_eq!(url.query_pairs().count(), 2);
+    }
+
+    #[test]
+    fn long_text_is_left_for_pasting() {
+        let (url, fits) = address(&"ä".repeat(120), &"ü".repeat(3000));
+        assert!(!fits && url.as_str().len() <= LONGEST);
+    }
+}

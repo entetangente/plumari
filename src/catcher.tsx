@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ClipboardPaste, Copy, CornerDownLeft, FileUp, X } from "lucide-react";
+import { CircleHelp, ClipboardPaste, Copy, CornerDownLeft, FileUp, X } from "lucide-react";
 import { useLang } from "@/components/providers/lang";
 import { Emblem } from "@/components/brand/emblem";
 import { detect, resolve, type Match } from "@/platform/content";
@@ -7,6 +7,7 @@ import { flowsFor, useFlows, type Flow } from "@/platform/flows";
 import { searchTools, type CatId } from "@/lib/catalog";
 import { cn, copyText } from "@/lib/utils";
 import { cheer, clipboardText, native } from "~/native";
+import { helpAsked } from "~/help";
 import { instant } from "~/instant";
 import { LiveBird } from "~/live-bird";
 import { S, family } from "~/strings";
@@ -81,7 +82,9 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
       // Flows need the files themselves, so they start in the main window only.
       if (!quick) flowsFor(match.type.id, flows).slice(0, 2).forEach((f) => out.push({ id: f.id, cat: match.type.cat, title: f.name, sub: lang === "de" ? "Ablauf" : "Flow", run: () => pass(f.steps[0].tool, f.steps[0].mode, f) }));
     }
-    const q = text.trim();
+    const help = files.length ? null : helpAsked(text);
+    if (help) out.push({ id: "help", cat: "everyday", title: s.help.title, sub: help[1] ?? s.help.sub, icon: <CircleHelp size={28} strokeWidth={1.8} aria-hidden className="text-cat" />, run: () => onOpen({ tool: "help", text: help[1] ?? "", mime: "text/plain", files: [] }) });
+    const q = help ? (help[1] ?? "") : text.trim();
     if (!files.length && q && q.length < 40 && !q.includes("\n") && (!match || !answer))
       searchTools(q, lang).slice(0, match ? 2 : 6).forEach((t) => out.push({ id: `t-${t.id}`, cat: t.cat, title: t.name[lang], sub: t.desc[lang], run: () => pass(t.id, undefined, undefined, true) }));
     return out;
@@ -248,7 +251,7 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
                 <span className={cn("block truncate font-semibold", r.big ? "font-mono text-[22px] tracking-tight tabular-nums" : "shrink-0 text-[15px]")}>{r.title}</span>
                 {r.sub && <span className="block truncate text-[13px] text-muted">{r.sub}</span>}
               </span>
-              {r.big ? <Copy size={16} aria-label={s.copy} className="text-cat" /> : <span className="text-[12px] font-semibold text-cat">{i === at ? "" : family(r.cat, lang)}</span>}
+              {r.big ? <Copy size={16} aria-label={s.copy} className="text-cat" /> : <span className="text-[12px] font-semibold text-cat">{i === at || r.id === "help" ? "" : family(r.cat, lang)}</span>}
               {i === at && <CornerDownLeft size={16} aria-hidden className="text-muted" />}
             </li>
           ))}

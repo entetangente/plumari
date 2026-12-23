@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "plumari Test",
+  "mainBinaryName": "plumari-test",
+  "identifier": "io.plumari.desktop.test",
+  "bundle": {
+    "icon": ["icons/test/32x32.png", "icons/test/128x128.png", "icons/test/128x128@2x.png", "icons/test/icon.icns", "icons/test/icon.ico"]
+  }
+}

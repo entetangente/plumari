@@ -1,9 +1,11 @@
 //! The native half of plumari: windows, menu bar, global shortcut and saving files.
-//! All tools run in the web view. Nothing here talks to the network.
+//! All tools run in the web view. Only update.rs talks to the network, to fetch new versions.
 
 mod files;
+mod idea;
 #[cfg(target_os = "macos")]
 mod panel;
+mod update;
 mod windows;
 
 use std::{
@@ -102,7 +104,9 @@ pub fn run() {
     }));
     app.plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(files::Saves::default())
+        .manage(update::Busy::default())
         .invoke_handler(tauri::generate_handler![
             files::save_begin,
             files::save_chunk,
@@ -112,11 +116,24 @@ pub fn run() {
             windows::hide_quick,
             windows::open_in_main,
             windows::set_shortcut,
+            idea::open_idea,
+            update::update_find,
+            update::update_install,
+            update::update_forget,
             set_labels,
             ready
         ])
         .setup(|app| {
             let handle = app.handle().clone();
+            // The test app is only ever built on this computer and never replaces itself.
+            let test = app.config().identifier.ends_with(".test");
+            if test {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.set_title("plumari Test");
+                }
+            } else {
+                update::at_start(&handle);
+            }
             #[cfg(target_os = "macos")]
             app.set_menu(app_menu(&handle)?)?;
             #[cfg(target_os = "macos")]
@@ -131,11 +148,17 @@ pub fn run() {
             app.manage(Labels { quick, open, quit });
             let tray = TrayIconBuilder::with_id("bird");
             #[cfg(target_os = "macos")]
-            let tray = tray.icon_templated(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?);
+            let tray = tray
+                .icon_templated(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
+                .title(if test { "Test" } else { "" });
             // Beside the clock on Windows: the bird in colour, one click opens plumari, the right button the menu.
             #[cfg(not(target_os = "macos"))]
             let tray = tray
-                .icon(tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?)
+                .icon(if test {
+                    tauri::image::Image::from_bytes(include_bytes!("../icons/test/32x32.png"))?
+                } else {
+                    tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?
+                })
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray, event| {
                     if let tauri::tray::TrayIconEvent::Click {
@@ -148,7 +171,7 @@ pub fn run() {
                     }
                 });
             tray
-                .tooltip("plumari")
+                .tooltip(if test { "plumari Test" } else { "plumari" })
                 .menu(&menu)
                 .build(app)?;
             // Should the page ever fail to report, the window still opens.

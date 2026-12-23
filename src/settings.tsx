@@ -6,11 +6,12 @@ import { DataManager } from "@/platform/data-manager";
 import { usePref } from "@/platform/prefs";
 import { patchLook, useLook } from "@/platform/profile/model";
 import type { Locale } from "@/lib/i18n";
-import { DEFAULT_SHORTCUT, LANG, SHORTCUT, systemLang } from "~/look";
+import { DEFAULT_SHORTCUT, LANG, SHORTCUT, systemLang, TEST } from "~/look";
 import { setShortcut } from "~/native";
 import { REPLAY } from "~/intro";
 import { push } from "~/router";
 import { S } from "~/strings";
+import { find, installNow, setAuto, UPDATES, useUpdate } from "~/updates";
 import pkg from "../package.json";
 
 const SIGNS: Record<string, string> = { Alt: "⌥", Shift: "⇧", Control: "⌃", Super: "⌘", CmdOrCtrl: "⌘" };
@@ -33,6 +34,23 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
       </div>
       {children}
     </div>
+  );
+}
+
+function Updates() {
+  const { lang } = useLang();
+  const s = S[lang];
+  const [auto] = usePref(UPDATES, true);
+  const u = useUpdate();
+  const say = u.state === "ready" ? s.updateReady(u.version) : u.state === "stuck" ? s.updateStuck(u.version) : { idle: "", busy: s.updateBusy, none: s.updateNone, failed: s.updateFail, broken: s.updateBroken }[u.state];
+  return (
+    <Row title={s.update} hint={s.updateHint}>
+      <div className="flex items-center gap-2">
+        <Segmented size="sm" label={s.update} value={auto ? "on" : "off"} onChange={(v) => setAuto(v === "on")} options={[{ value: "on", label: s.updateAuto }, { value: "off", label: s.updateOff }]} />
+        {u.state === "ready" ? <Button size="sm" onClick={installNow}>{s.updateNow}</Button> : <Button size="sm" disabled={u.state === "busy"} onClick={() => find(true)}>{s.updateFind}</Button>}
+      </div>
+      <p role="status" className="w-full text-[13px] font-medium text-muted empty:hidden">{say}</p>
+    </Row>
   );
 }
 
@@ -88,12 +106,13 @@ export function Settings() {
         <Row title={s.motion}>
           <Segmented size="sm" label={s.motion} value={look.motion ?? "system"} onChange={(motion) => patchLook({ motion })} options={(["system", "less"] as const).map((v) => ({ value: v, label: s.motions[v] }))} />
         </Row>
+        {!TEST && <Updates />}
       </div>
       <h2 className="mt-12 text-[22px] font-bold">{s.data}</h2>
       <p className="mt-1 text-[15px] text-muted">{s.dataSub}</p>
       <div className="app-data"><DataManager /></div>
       <div className="mt-12 flex flex-wrap items-center gap-4 text-[13px] text-muted">
-        <span>{s.version(pkg.version)}</span>
+        <span>{s.version(pkg.version)}{TEST && `, ${s.test}, ${import.meta.env.VITE_TEST}`}</span>
         <button type="button" className="font-semibold text-primary underline-offset-4 hover:underline" onClick={() => { push(`/${lang}`); requestAnimationFrame(() => window.dispatchEvent(new Event(REPLAY))); }}>{s.replay}</button>
         <button type="button" className="font-semibold text-primary underline-offset-4 hover:underline" onClick={async () => setLicenses(licenses ? "" : await (await fetch("/licenses.txt")).text())}>{s.licenses}</button>
       </div>
