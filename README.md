@@ -5,13 +5,13 @@
 <h1 align="center">plumari</h1>
 
 <p align="center">
-  52 kleine Werkzeuge in einer App für Mac und Windows.<br>
+  54 kleine Werkzeuge in einer App für Mac und Windows.<br>
   Ohne Konto, ohne Hochladen, deine Daten bleiben bei dir.
 </p>
 
 <p align="center">
   <i>Small tools. Big possibilities.</i><br>
-  52 small tools in one app for Mac and Windows. No account, no uploads, your data stays with you. <a href="README.en.md">Read this in English</a>
+  54 small tools in one app for Mac and Windows. No account, no uploads, your data stays with you. <a href="README.en.md">Read this in English</a>
 </p>
 
 <p align="center">
@@ -57,13 +57,32 @@ Zieh eine Rechnung hinein, und plumari liest Verkäufer, Betrag, Datum und IBAN 
 
 ![Links das PDF mit einer Messreihe, rechts dieselben Werte als Tabelle](docs/tabelle.png)
 
+## Scannen und Text lesen
+
+Leg ein Foto von einem Brief, einer Buchseite oder einem Aushang ab. plumari zieht das Blatt gerade, liest den gedruckten Text und macht daraus ein PDF, das du durchsuchen kannst. Auch Tabellen und Rechnungen liest es aus Fotos. Das passiert auf deinem Gerät, das Foto wird nirgends hochgeladen. Handschrift erkennt plumari nicht zuverlässig.
+
+![Links das schräge Foto eines Aushangs, rechts die gerade Seite mit erkanntem Text](docs/scan.png)
+
+## Text zu Tabelle
+
+Füge Text ein, zum Beispiel einen Kontoauszug, eine Liste oder ein Formular. plumari teilt ihn in Spalten auf, und du speicherst die Tabelle für Word, Excel oder CSV.
+
+![Links eingefügter Text, daneben die fertige Tabelle mit Datum, Bezeichnung und Betrag](docs/text-tabelle.png)
+
+## Fürs Schreiben
+
+- **LaTeX-Formeln:** Tipp eine Formel ein und sieh sie sofort gesetzt. Du kannst sie als Bild kopieren oder so für Word speichern, dass sie dort bearbeitbar bleibt.
+- **Wissenschaftlicher Stil:** plumari markiert Umgangssprache, ungenaue Wörter und Stellen, an denen ein Beleg fehlt. Das sind Hinweise, keine Bewertung.
+
+![Eine Formel in LaTeX und daneben die gesetzte Formel](docs/formel.png)
+
 ## Die Werkzeuge
 
 | | |
 |---|---|
-| **Dateien** | Bilder verkleinern und umwandeln, PDFs zusammenfügen und verkleinern, Tabellen aus PDFs holen, Rechnungen lesen, ZIP öffnen und erstellen, Videos schneiden, umwandeln und als GIF speichern, Ton herausziehen, CSV zu JSON |
+| **Dateien** | Bilder verkleinern und umwandeln, PDFs zusammenfügen und verkleinern, Fotos scannen und Text lesen, Tabellen aus PDFs holen, Text in Tabellen verwandeln, Rechnungen lesen, ZIP öffnen und erstellen, Videos schneiden, umwandeln und als GIF speichern, Ton herausziehen, CSV zu JSON |
 | **Rechnen** | Prozent, Einheiten, Datumsdifferenz, Mehrwertsteuer, Notizrechner, Kredit, Sparen, Inflation, Notenrechner |
-| **Text** | Wörter zählen, Schreibweise ändern, Texte vergleichen, Text anonymisieren, Quellen zitieren, Lorem Ipsum |
+| **Text** | Wörter zählen, Schreibweise ändern, Texte vergleichen, Text anonymisieren, Quellen zitieren, LaTeX-Formeln, wissenschaftlichen Stil prüfen, Lorem Ipsum |
 | **Gestalten** | Farben umrechnen, Kontrast prüfen, SVG optimieren, Favicon und App-Icons erstellen |
 | **Entwickeln** | JSON, Base64, URL, UUID, JWT, Regex, CSS-Verlauf, CSS-Schatten, CSS-Bewegung, fließende Schriftgrößen, CSS formatieren |
 | **Alltag** | QR-Codes, Passwörter, Zeitzonen, Lerntimer, Gewinner und Teams auslosen, Zufallszahlen, Würfel und Münze |

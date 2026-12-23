@@ -5,7 +5,7 @@
 <h1 align="center">plumari</h1>
 
 <p align="center">
-  52 small tools in one app for Mac and Windows.<br>
+  54 small tools in one app for Mac and Windows.<br>
   No account, no uploads, your data stays with you.
 </p>
 
@@ -55,13 +55,32 @@ Drop an invoice, and plumari reads the seller, amount, date and IBAN. It checks 
 
 ![On the left a PDF with measurements, on the right the same values as a table](docs/en/tabelle.png)
 
+## Scan and read text
+
+Drop a photo of a letter, a page of a book or a notice. plumari straightens the page, reads the printed text and turns it into a PDF you can search. It reads tables and invoices from photos too. This happens on your device, and the photo is not uploaded anywhere. It reads German and English. Handwriting does not work reliably.
+
+![On the left a tilted photo of a notice, on the right the straightened page with its text recognised](docs/en/scan.png)
+
+## Text to table
+
+Paste text such as a bank statement, a list or a form. plumari divides it into columns, and you save the table for Word, Excel or CSV.
+
+![Pasted text and next to it the finished table with date, item and amount](docs/en/text-tabelle.png)
+
+## For writing
+
+- **LaTeX formulas:** type a formula and see it set at once. Copy it as a picture, or save it for Word, where you can still edit it.
+- **Academic style:** plumari marks everyday language, vague words and places where a reference is missing. These are hints, not a grade.
+
+![A formula in LaTeX and next to it the formula as it is set](docs/en/formel.png)
+
 ## The tools
 
 | | |
 |---|---|
-| **Files** | compress and convert images, merge and compress PDFs, get tables out of PDFs, read invoices, open and create ZIP files, cut and convert video, video to GIF, extract audio, CSV to JSON |
+| **Files** | compress and convert images, merge and compress PDFs, scan photos and read their text, get tables out of PDFs, turn text into tables, read invoices, open and create ZIP files, cut and convert video, video to GIF, extract audio, CSV to JSON |
 | **Calculate** | percentages, units, date difference, VAT, note calculator, loans, savings, inflation, grade calculator |
-| **Text** | word counter, case converter, text diff, anonymise text, cite sources, lorem ipsum |
+| **Text** | word counter, case converter, text diff, anonymise text, cite sources, LaTeX formulas, check for academic style, lorem ipsum |
 | **Design** | colour converter, contrast checker, SVG optimiser, favicons and app icons |
 | **Dev** | JSON, Base64, URL, UUID, JWT, regex, CSS gradient, shadow and easing, fluid type scale, CSS formatter |
 | **Everyday** | QR codes, passwords, time zones, study timer, draw winners and teams, random numbers, dice and coin |
