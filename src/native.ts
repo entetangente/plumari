@@ -127,4 +127,4 @@ export async function setShortcut(keys: string): Promise<string | null> {
 export const setTrayLabels = (quick: string, open: string, quit: string) => (native ? invoke("set_labels", { quick, open, quit }) : Promise.resolve());
 
 /** What the quick window passes to the main window. */
-export type Handover = { tool: string; mode?: string | null; text?: string | null; mime?: string | null };
+export type Handover = { tool: string; mode?: string | null; text?: string | null; mime?: string | null; /** Files wait under this name, see parcel.ts. */ parcel?: string | null };

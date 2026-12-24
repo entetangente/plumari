@@ -34,6 +34,7 @@ import { S, family } from "~/strings";
 import { APP_VIEWS } from "~/tools";
 import { TEST } from "~/look";
 import { installNow, later, useUpdate } from "~/updates";
+import { receiveFiles } from "~/parcel";
 
 export function Shell() {
   const { lang } = useLang();
@@ -46,7 +47,10 @@ export function Shell() {
   useEffect(() => {
     if (!native) return;
     const off = [
-      listen<Handover>("handover", ({ payload: p }) => openTarget({ tool: p.tool, mode: p.mode ?? undefined, text: p.text ?? "", mime: p.mime ?? "text/plain", files: [] }, lang)),
+      listen<Handover>("handover", async ({ payload: p }) => {
+        const files = p.parcel ? await receiveFiles(p.parcel).catch(() => []) : [];
+        openTarget({ tool: p.tool, mode: p.mode ?? undefined, text: p.text ?? "", mime: p.mime ?? "text/plain", files }, lang);
+      }),
       listen<string>("go", ({ payload }) => push(`/${lang}/${payload}`)),
     ];
     return () => off.forEach((f) => f.then((x) => x()));

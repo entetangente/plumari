@@ -7,6 +7,7 @@ import { usePref } from "@/platform/prefs";
 import { Catcher, type Target } from "~/catcher";
 import { LANG, startLook, systemLang } from "~/look";
 import { clipboardText, hideQuick, installBridge, native, openInMain } from "~/native";
+import { sendFiles } from "~/parcel";
 import { S } from "~/strings";
 import "~/app.css";
 
@@ -28,7 +29,10 @@ function Quick() {
     return () => void off.then((f) => f());
   }, []);
   const done = useCallback(() => void hideQuick(), []);
-  const open = useCallback((t: Target) => void openInMain({ tool: t.tool, mode: t.mode, text: t.text, mime: t.mime }), []);
+  const open = useCallback(async (t: Target) => {
+    const parcel = t.files.length ? await sendFiles(t.files) : null;
+    await openInMain({ tool: t.tool, mode: t.mode, text: t.text, mime: t.mime, parcel });
+  }, []);
   return (
     <div className="h-dvh p-6" onMouseDown={(e) => e.target === e.currentTarget && hideQuick()}>
       <div key={seed.n} className="quick-in">

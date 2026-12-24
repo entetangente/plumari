@@ -194,9 +194,7 @@ pub fn run() {
                 api.prevent_close();
                 let _ = window.hide();
             }
-            WindowEvent::Focused(false) if window.label() == "quick" => {
-                let _ = window.hide();
-            }
+            WindowEvent::Focused(false) if window.label() == "quick" => windows::left_quick(window.app_handle()),
             _ => {}
         })
         .build(tauri::generate_context!())

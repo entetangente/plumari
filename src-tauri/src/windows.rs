@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 /// What the quick window hands to the main window.
@@ -9,6 +10,7 @@ pub struct Handover {
     mode: Option<String>,
     text: Option<String>,
     mime: Option<String>,
+    parcel: Option<String>,
 }
 
 pub fn show_main(app: &AppHandle) {
@@ -32,14 +34,61 @@ pub fn show_quick(app: &AppHandle) {
         let y = m.position().y + (m.size().height as f64 * 0.16) as i32;
         let _ = w.set_position(PhysicalPosition::new(x, y));
     }
+    focus_quick(&w);
+    let _ = app.emit_to("quick", "quick-shown", ());
+}
+
+/// Is a mouse button down right now, in whatever program?
+#[cfg(target_os = "macos")]
+fn button_down() -> bool {
+    objc2_app_kit::NSEvent::pressedMouseButtons() != 0
+}
+#[cfg(windows)]
+fn button_down() -> bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+    // SAFETY: only asks for the state of a key.
+    [VK_LBUTTON, VK_RBUTTON].iter().any(|k| unsafe { GetAsyncKeyState(*k as i32) } < 0)
+}
+
+fn pointer_in(app: &AppHandle, w: &WebviewWindow) -> bool {
+    let (Ok(p), Ok(at), Ok(size)) = (app.cursor_position(), w.outer_position(), w.outer_size()) else { return false };
+    let (x, y) = (p.x - at.x as f64, p.y - at.y as f64);
+    x >= 0.0 && y >= 0.0 && x < size.width as f64 && y < size.height as f64
+}
+
+/// Another program took the keyboard. The quick window goes away, but a click elsewhere can also be the
+/// beginning of a file being dragged here, so it waits for the button to be let go.
+pub fn left_quick(app: &AppHandle) {
+    let Some(w) = app.get_webview_window("quick") else { return };
+    if !button_down() {
+        let _ = w.hide();
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        while button_down() {
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        if !w.is_visible().unwrap_or(false) || w.is_focused().unwrap_or(false) {
+            return;
+        }
+        if pointer_in(&app, &w) {
+            // The file was dropped here: take the keyboard back, so Enter works.
+            focus_quick(&w);
+        } else {
+            let _ = w.hide();
+        }
+    });
+}
+
+fn focus_quick(w: &WebviewWindow) {
     #[cfg(target_os = "macos")]
-    crate::panel::show(&w);
+    crate::panel::show(w);
     #[cfg(not(target_os = "macos"))]
     {
         let _ = w.show();
         let _ = w.set_focus();
     }
-    let _ = app.emit_to("quick", "quick-shown", ());
 }
 
 fn toggle_quick(app: &AppHandle) {

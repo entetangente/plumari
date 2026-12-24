@@ -7,6 +7,7 @@ import { localizePath } from "@/lib/slugs";
 import { readPref, usePref } from "@/platform/prefs";
 import { DEFAULT_SHORTCUT, LANG, SHORTCUT, startLook, systemLang } from "~/look";
 import { installBridge, ready as showWindow, setShortcut, setTrayLabels } from "~/native";
+import { clearParcels } from "~/parcel";
 import { replace, usePlace } from "~/router";
 import { Shell } from "~/shell";
 import { S } from "~/strings";
@@ -18,6 +19,7 @@ startLook();
 setShortcut(readPref(SHORTCUT, DEFAULT_SHORTCUT));
 
 startUpdates();
+void clearParcels();
 
 function Root() {
   const [lang] = usePref<Locale>(LANG, systemLang());

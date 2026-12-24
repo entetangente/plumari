@@ -25,7 +25,7 @@ const guess = (f: File) => detect({ file: { name: f.name, type: f.type } });
  * The same field finds tools by name and answers small questions at once. Used in the main window
  * ("nest") and in the quick window over other programs.
  */
-export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }: { quick?: boolean; feather?: CatId | null; seed?: { text: string; n: number }; onOpen: (t: Target) => void; onDone?: () => void }) {
+export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }: { quick?: boolean; feather?: CatId | null; seed?: { text: string; n: number }; onOpen: (t: Target) => void | Promise<void>; onDone?: () => void }) {
   const { lang } = useLang();
   const s = S[lang];
   const id = useId();
@@ -38,6 +38,8 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
   const [all, setAll] = useState<unknown>(null);
   const [fromClip, setFromClip] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
+  const names = useRef<HTMLDivElement>(null);
+  const passing = useRef(false);
   const flows = useFlows();
 
   useEffect(() => {
@@ -92,8 +94,21 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
           if (quick) setTimeout(() => onDone?.(), 420);
         },
       });
-    const pass = (tool: string, mode?: string, flow?: Flow, plain = false) =>
-      onOpen({ tool, mode, flow, text: plain || files.length ? "" : (match?.text ?? text), mime: match?.type.mime ?? "text/plain", files: same });
+    const pass = async (tool: string, mode?: string, flow?: Flow, plain = false) => {
+      if (passing.current) return;
+      passing.current = true;
+      // A large file takes a moment on its way out of the quick window.
+      const wait = setTimeout(() => setNote(s.passing), 250);
+      let failed = false;
+      try {
+        await onOpen({ tool, mode, flow, text: plain || files.length ? "" : (match?.text ?? text), mime: match?.type.mime ?? "text/plain", files: same });
+      } catch {
+        failed = true;
+      }
+      clearTimeout(wait);
+      setNote(failed ? s.passFailed : "");
+      passing.current = false;
+    };
     if (match) {
       const next = match.type.actions.flatMap((x, i): Row[] => {
         const r = resolve(x, lang);
@@ -139,7 +154,53 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
     setFiles(list);
     setText("");
     setActive(0);
+    setNote("");
     setFromClip(false);
+  };
+  // With files the text field makes way for their names, which then take the keys.
+  useEffect(() => {
+    if (files.length) names.current?.focus();
+  }, [files]);
+  // In the quick window a file may be dropped anywhere. Beside the field it would replace the page.
+  useEffect(() => {
+    if (!quick) return;
+    const drag = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes("Files")) return;
+      e.preventDefault();
+      setOver(true);
+    };
+    const leave = (e: DragEvent) => !e.relatedTarget && setOver(false);
+    const drop = (e: DragEvent) => {
+      e.preventDefault();
+      setOver(false);
+      take([...(e.dataTransfer?.files ?? [])]);
+    };
+    window.addEventListener("dragover", drag);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", drag);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, [quick]);
+  const keys = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
+    const steps = rows.length > 0;
+    if (e.key === "ArrowDown" && steps) {
+      e.preventDefault();
+      setActive((at + 1) % rows.length);
+    } else if (e.key === "ArrowUp" && steps) {
+      e.preventDefault();
+      setActive((at - 1 + rows.length) % rows.length);
+    } else if (e.key === "Enter" && !e.shiftKey && steps) {
+      e.preventDefault();
+      rows[at].run();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      if (quick) onDone?.();
+      else reset();
+    }
   };
   const paste = async () => {
     const t = await clipboardText();
@@ -199,9 +260,9 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
       {quick && <LiveBird size={52} lit={lit} eager={over} className="absolute top-4 right-4" />}
       <div className={quick ? "pt-4 pr-20 pl-5" : "px-7 pt-2"}>
         {files.length ? (
-          <p className={cn("flex min-h-12 items-center font-mono text-[15px]", !quick && "mt-4")}>
+          <div ref={names} tabIndex={0} role="group" aria-label={files.map((f) => f.name).join(", ")} aria-controls={`${id}-rows`} onKeyDown={keys} className={cn("flex min-h-12 items-center font-mono text-[15px] outline-none", !quick && "mt-4")}>
             <span className="truncate">{files.slice(0, 3).map((f) => f.name).join(", ")}{files.length > 3 && ` +${files.length - 3}`}</span>
-          </p>
+          </div>
         ) : (
           <textarea
             id={`${id}-in`}
@@ -227,24 +288,7 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
               e.preventDefault();
               take(list);
             }}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
-              const steps = rows.length > 0;
-              if (e.key === "ArrowDown" && steps) {
-                e.preventDefault();
-                setActive((at + 1) % rows.length);
-              } else if (e.key === "ArrowUp" && steps) {
-                e.preventDefault();
-                setActive((at - 1 + rows.length) % rows.length);
-              } else if (e.key === "Enter" && !e.shiftKey && steps) {
-                e.preventDefault();
-                rows[at].run();
-              } else if (e.key === "Escape") {
-                e.preventDefault();
-                if (quick) onDone?.();
-                else reset();
-              }
-            }}
+            onKeyDown={keys}
             className={cn("block w-full resize-none bg-transparent leading-relaxed outline-none placeholder:text-subtle", quick ? "max-h-24 min-h-12 pt-2.5 text-[19px]" : "mt-4 max-h-56 text-[19px]", text.includes("\n") && "font-mono text-[14px]!")}
             style={{ fieldSizing: "content" } as React.CSSProperties}
           />
