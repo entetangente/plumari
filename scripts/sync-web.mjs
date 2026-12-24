@@ -73,6 +73,13 @@ patch("return run<Stored | undefined>(", "return run<Stored | Old | undefined>("
 patch("const st = await run<Stored | undefined>(", "const st = await run<Stored | Old | undefined>(");
 patch("if (!st || now - st.at > GRACE)", "if (!st || st instanceof Blob || now - st.at > GRACE)");
 writeFileSync(files, code);
+// Chrome writes /ColorTransform 0 beside a picture, where it means nothing. Only the one in DecodeParms counts.
+const small = join(to, "apps/pdf/shrink.ts");
+code = readFileSync(small, "utf8");
+patch('if (num(parms(d, list.length - 1) ?? d, "ColorTransform") === 0) continue;', 'const how = parms(d, list.length - 1);\n      if (how && num(how, "ColorTransform") === 0) continue;');
+patch('d.delete(N("DecodeParms"));\n        d.set(N("Width")', 'd.delete(N("DecodeParms"));\n        d.delete(N("ColorTransform"));\n        d.set(N("Width")');
+writeFileSync(small, code);
+
 // The reader for PDFs has to be the same version as the package.
 cpSync(join(root, "node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs"), join(root, "public/vendor/pdf.worker.min.mjs"));
 

@@ -191,7 +191,8 @@ function pictures(doc: PDFDocument): Picture[] {
     const list = filters(d), jpeg = list.at(-1) === "DCTDecode";
     const mask = masks.has(ref);
     if (jpeg) {
-      if (num(parms(d, list.length - 1) ?? d, "ColorTransform") === 0) continue;
+      const how = parms(d, list.length - 1);
+      if (how && num(how, "ColorTransform") === 0) continue;
       const raw = d.get(N("ColorSpace"));
       const c = colours(d.lookup(N("ColorSpace")));
       out.push({
@@ -299,6 +300,7 @@ async function once(src: Uint8Array, step: Step, codec: Codec, tick: (part: numb
       if (px) {
         const d = p.dict.clone(context);
         d.delete(N("DecodeParms"));
+        d.delete(N("ColorTransform"));
         d.set(N("Width"), PDFNumber.of(w));
         d.set(N("Height"), PDFNumber.of(h));
         d.set(N("BitsPerComponent"), PDFNumber.of(8));
