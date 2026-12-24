@@ -41,7 +41,7 @@ Du weißt, was du erledigen willst, aber nicht, womit? Unter dem Eingabefeld ste
 
 ## Schnellsuche
 
-`Alt + Umschalt + Leertaste` (auf dem Mac `⌥ ⇧ Leertaste`) öffnet ein kleines Fenster über jedem Programm. Es erkennt, was gerade in der Zwischenablage liegt. Die Zwischenablage wird nur in diesem Moment gelesen, nie im Hintergrund. Rechnungen wie `19 % von 250` beantwortet es sofort, Werkzeuge und Aufgaben findet es nach Stichwort. Das Tastenkürzel lässt sich in den Einstellungen ändern.
+`Alt + Umschalt + Leertaste` (auf dem Mac `⌥ ⇧ Leertaste`) öffnet ein kleines Fenster über jedem Programm. Es erkennt, was gerade in der Zwischenablage liegt. Die Zwischenablage wird nur in diesem Moment gelesen, nie im Hintergrund. Rechnungen wie `19 % von 250` beantwortet es sofort, Werkzeuge und Aufgaben findet es nach Stichwort. Auch Dateien kannst du hineinziehen, sie öffnen sich dann im passenden Werkzeug. Das Tastenkürzel lässt sich in den Einstellungen ändern.
 
 <p align="center">
   <img src="docs/schnellsuche.png" width="640" alt="Schnellsuche: Bei wlan erscheint die Aufgabe WLAN für Gäste als QR-Code">
@@ -135,7 +135,8 @@ Lade plumari nur von dieser Seite herunter.
 ## Gut zu wissen
 
 - Schließt du das Fenster, bleibt plumari in der Menüleiste oder neben der Uhr. Beenden geht dort über den Vogel.
-- Hilfe gibt es nur, wenn du sie rufst: links unten, in der Suche mit „Hilfe“ oder „Wie geht …“, und in jedem Werkzeug über das Fragezeichen.
+- Beim ersten Start zeigt dir ein kurzer Rundgang das Wichtigste. Du kannst ihn überspringen und in der Hilfe wieder aufrufen.
+- Hilfe gibt es danach nur, wenn du sie rufst: links unten, in der Suche mit „Hilfe“ oder „Wie geht …“, und in jedem Werkzeug über das Fragezeichen.
 - plumari spricht Deutsch und Englisch und hat ein helles und ein dunkles Aussehen.
 - Weniger Bewegung gibt es unter **Einstellungen**, **Bewegung**, **Ruhig**.
 - plumari lädt neue Versionen selbst herunter und installiert sie beim nächsten Start. Nur Version 0.1.2 kann das noch nicht: Installiere die neue Version dort einmal von Hand über die alte.

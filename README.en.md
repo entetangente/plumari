@@ -37,13 +37,13 @@ You know what you want to get done, but not which tool does it? Below the input 
 
 ## Quick search
 
-`Alt + Shift + Space` (`⌥ ⇧ Space` on the Mac) opens a small window over any program. It sees what is on your clipboard, but only reads it at that moment, never in the background. It answers sums like `19 % of 250` at once and finds tools and tasks by keyword. You can change the keys in the settings.
+`Alt + Shift + Space` (`⌥ ⇧ Space` on the Mac) opens a small window over any program. It sees what is on your clipboard, but only reads it at that moment, never in the background. It answers sums like `19 % of 250` at once and finds tools and tasks by keyword. You can also drop files on it, and they open in the right tool. The keys can be changed in the settings.
 
 <p align="center">
   <img src="docs/en/schnellsuche.png" width="640" alt="Quick search: wifi brings up the task Wi-Fi for guests as a QR code">
 </p>
 
-The app speaks English and German, and has a light and a dark look. Help appears only when you ask for it: bottom left, or by typing "help" into the search.
+The app speaks English and German, and has a light and a dark look. At the first start a short tour shows you the basics, and you can skip it. After that, help appears only when you ask for it: bottom left, or by typing "help" into the search.
 
 ## Invoices and tables from PDFs
 
