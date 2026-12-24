@@ -5,13 +5,13 @@
 <h1 align="center">plumari</h1>
 
 <p align="center">
-  54 kleine Werkzeuge in einer App für Mac und Windows.<br>
+  55 kleine Werkzeuge in einer App für Mac und Windows.<br>
   Ohne Konto, ohne Hochladen, deine Daten bleiben bei dir.
 </p>
 
 <p align="center">
   <i>Small tools. Big possibilities.</i><br>
-  54 small tools in one app for Mac and Windows. No account, no uploads, your data stays with you. <a href="README.en.md">Read this in English</a>
+  55 small tools in one app for Mac and Windows. No account, no uploads, your data stays with you. <a href="README.en.md">Read this in English</a>
 </p>
 
 <p align="center">
@@ -69,6 +69,12 @@ Füge Text ein, zum Beispiel einen Kontoauszug, eine Liste oder ein Formular. pl
 
 ![Links eingefügter Text, daneben die fertige Tabelle mit Datum, Bezeichnung und Betrag](docs/text-tabelle.png)
 
+## Formatierung prüfen
+
+Leg deine Arbeit als Word-Datei oder PDF ab und füg die Vorgaben deiner Hochschule ein, zum Beispiel Schrift, Zeilenabstand und Seitenränder. plumari liest daraus die Regeln und zeigt dir, was nicht passt. Bei Word-Dateien kann es das Gefundene auch anpassen und als Kopie speichern, dein Original bleibt unverändert. Sieh dir die Kopie vor dem Abgeben bitte noch einmal selbst an.
+
+![Eine Hausarbeit, die gegen die Vorgaben für Schrift, Zeilenabstand und Ausrichtung geprüft wird](docs/formatierung.png)
+
 ## Fürs Schreiben
 
 - **LaTeX-Formeln:** Tipp eine Formel ein und sieh sie sofort gesetzt. Du kannst sie als Bild kopieren oder so für Word speichern, dass sie dort bearbeitbar bleibt.
@@ -80,9 +86,9 @@ Füge Text ein, zum Beispiel einen Kontoauszug, eine Liste oder ein Formular. pl
 
 | | |
 |---|---|
-| **Dateien** | Bilder verkleinern und umwandeln, PDFs zusammenfügen und verkleinern, Fotos scannen und Text lesen, Tabellen aus PDFs holen, Text in Tabellen verwandeln, Rechnungen lesen, ZIP öffnen und erstellen, Videos schneiden, umwandeln und als GIF speichern, Ton herausziehen, CSV zu JSON |
+| **Dateien** | Bilder verkleinern und umwandeln, PDFs zusammenfügen und verkleinern, Fotos scannen und Text lesen, Tabellen aus PDFs holen, Text in Tabellen verwandeln, Rechnungen lesen, ZIP öffnen und erstellen, Videos schneiden, umwandeln und als GIF speichern, Ton herausziehen, Tabellen bearbeiten und umwandeln |
 | **Rechnen** | Prozent, Einheiten, Datumsdifferenz, Mehrwertsteuer, Notizrechner, Kredit, Sparen, Inflation, Notenrechner |
-| **Text** | Wörter zählen, Schreibweise ändern, Texte vergleichen, Text anonymisieren, Quellen zitieren, LaTeX-Formeln, wissenschaftlichen Stil prüfen, Lorem Ipsum |
+| **Text** | Text schreiben und prüfen, Formatierung nach Vorgaben prüfen, Text aufräumen, Texte vergleichen, Text anonymisieren, Quellen zitieren, LaTeX-Formeln, wissenschaftlichen Stil prüfen, Lorem Ipsum |
 | **Gestalten** | Farben umrechnen, Kontrast prüfen, SVG optimieren, Favicon und App-Icons erstellen |
 | **Entwickeln** | JSON, Base64, URL, UUID, JWT, Regex, CSS-Verlauf, CSS-Schatten, CSS-Bewegung, fließende Schriftgrößen, CSS formatieren |
 | **Alltag** | QR-Codes, Passwörter, Zeitzonen, Lerntimer, Gewinner und Teams auslosen, Zufallszahlen, Würfel und Münze |

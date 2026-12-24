@@ -5,7 +5,7 @@
 <h1 align="center">plumari</h1>
 
 <p align="center">
-  54 small tools in one app for Mac and Windows.<br>
+  55 small tools in one app for Mac and Windows.<br>
   No account, no uploads, your data stays with you.
 </p>
 
@@ -67,6 +67,12 @@ Paste text such as a bank statement, a list or a form. plumari divides it into c
 
 ![Pasted text and next to it the finished table with date, item and amount](docs/en/text-tabelle.png)
 
+## Check formatting
+
+Drop your paper as a Word file or a PDF and paste your university's rules, such as font, line spacing and margins. plumari reads the rules from it and shows you what does not match. For Word files it can also adjust what it found and save the result as a copy. Your original stays as it is. Please look through the copy yourself before you hand it in.
+
+![A term paper being checked against the rules for font, line spacing and alignment](docs/en/formatierung.png)
+
 ## For writing
 
 - **LaTeX formulas:** type a formula and see it set at once. Copy it as a picture, or save it for Word, where you can still edit it.
@@ -78,9 +84,9 @@ Paste text such as a bank statement, a list or a form. plumari divides it into c
 
 | | |
 |---|---|
-| **Files** | compress and convert images, merge and compress PDFs, scan photos and read their text, get tables out of PDFs, turn text into tables, read invoices, open and create ZIP files, cut and convert video, video to GIF, extract audio, CSV to JSON |
+| **Files** | compress and convert images, merge and compress PDFs, scan photos and read their text, get tables out of PDFs, turn text into tables, read invoices, open and create ZIP files, cut and convert video, video to GIF, extract audio, edit and convert tables |
 | **Calculate** | percentages, units, date difference, VAT, note calculator, loans, savings, inflation, grade calculator |
-| **Text** | word counter, case converter, text diff, anonymise text, cite sources, LaTeX formulas, check for academic style, lorem ipsum |
+| **Text** | write and check text, check formatting against a guide, clean up text, text diff, anonymise text, cite sources, LaTeX formulas, check for academic style, lorem ipsum |
 | **Design** | colour converter, contrast checker, SVG optimiser, favicons and app icons |
 | **Dev** | JSON, Base64, URL, UUID, JWT, regex, CSS gradient, shadow and easing, fluid type scale, CSS formatter |
 | **Everyday** | QR codes, passwords, time zones, study timer, draw winners and teams, random numbers, dice and coin |
