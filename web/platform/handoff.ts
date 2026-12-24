@@ -4,7 +4,7 @@
  * (blobs, same tab), then picked up once by the target app's AppFrame on mount.
  * Classic tools are addressed as "tool:<id>" and get the text put into their first input.
  */
-export type Handoff = { app: string; name: string; mime: string; text: string; blob?: Blob; mode?: string };
+export type Handoff = { app: string; name: string; mime: string; text: string; blob?: Blob; mode?: string; fresh?: boolean };
 let memo: Handoff[] | null = null;
 const KEY = "plumari:handoff";
 

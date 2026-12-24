@@ -16,7 +16,8 @@ import pkg from "../package.json";
 
 const SIGNS: Record<string, string> = { Alt: "⌥", Shift: "⇧", Control: "⌃", Super: "⌘", CmdOrCtrl: "⌘" };
 const mac = /Mac/.test(navigator.platform);
-export const showKeys = (k: string, space: string) => k.split("+").map((x) => (x === "Space" ? space : mac ? (SIGNS[x] ?? x.replace(/^(Key|Digit)/, "")) : x.replace(/^(Key|Digit)/, ""))).join(mac ? " " : " + ");
+export const keyNames = (k: string, space: string) => k.split("+").map((x) => (x === "Space" ? space : mac ? (SIGNS[x] ?? x.replace(/^(Key|Digit)/, "")) : x.replace(/^(Key|Digit)/, "")));
+export const showKeys = (k: string, space: string) => keyNames(k, space).join(mac ? " " : " + ");
 
 function fromEvent(e: KeyboardEvent) {
   if (/^(Alt|Shift|Control|Meta|OS)/.test(e.code)) return null;

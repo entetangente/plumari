@@ -9,6 +9,7 @@ import { LANG, startLook, systemLang } from "~/look";
 import { clipboardText, hideQuick, installBridge, native, openInMain } from "~/native";
 import { sendFiles } from "~/parcel";
 import { S } from "~/strings";
+import { QUICK } from "~/welcome";
 import "~/app.css";
 
 installBridge();
@@ -20,7 +21,9 @@ function Quick() {
   const [seed, setSeed] = useState({ text: "", n: 0 });
   useEffect(() => {
     // The clipboard is read only now, when the person has asked for plumari.
+    const bc = new BroadcastChannel(QUICK);
     const show = async () => {
+      bc.postMessage("shown");
       const text = await clipboardText();
       setSeed((x) => ({ text, n: x.n + 1 }));
     };
@@ -37,7 +40,7 @@ function Quick() {
     <div className="h-dvh p-6" onMouseDown={(e) => e.target === e.currentTarget && hideQuick()}>
       <div key={seed.n} className="quick-in">
         <Catcher quick seed={seed} onOpen={open} onDone={done} />
-        <p className="mt-2 flex justify-center gap-4 text-[12px] font-medium text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.75)]"><span>↑↓ {s.move}</span><span>↩ {s.run}</span><span>esc {s.close}</span></p>
+        <p className="quick-keys mt-2 flex justify-center gap-4 text-[12px] font-medium text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.75)]"><span>↑↓ {s.move}</span><span>↩ {s.run}</span><span>esc {s.close}</span></p>
       </div>
     </div>
   );

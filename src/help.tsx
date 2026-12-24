@@ -3,6 +3,7 @@ import { ChevronRight, FileInput, FolderDown, Keyboard, Lightbulb, Power, Search
 import Link from "next/link";
 import { useLang } from "@/components/providers/lang";
 import { Emblem } from "@/components/brand/emblem";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { TOOL_HOW } from "@/content/how";
 import { searchTools, toolHref } from "@/lib/catalog";
@@ -11,6 +12,7 @@ import { LiveBird } from "~/live-bird";
 import { DEFAULT_SHORTCUT, SHORTCUT } from "~/look";
 import { showKeys } from "~/settings";
 import { S } from "~/strings";
+import { startWelcome } from "~/welcome";
 
 /** "Hilfe pdf", "wie geht zip?", "how to resize": returns what the person asks about, null for anything else. */
 export const helpAsked = (q: string) => /^(?:hilfe|help|wie (?:geht|kann|mache?)|how (?:do|to|can))(?:\s+(?:das|ich|man|es|i|you|mit|zu|with|for))*(?:$|\s+(.*?))\s*\??$/i.exec(q.trim().replace(/\s*\?$/, ""));
@@ -42,10 +44,11 @@ export function Help() {
     <div className="mx-auto w-full max-w-[720px] px-8 pt-14 pb-16">
       <div className="flex items-center gap-4">
         <LiveBird size={52} />
-        <div>
+        <div className="flex-1">
           <h1 className="text-[30px] leading-tight font-bold">{s.help.title}</h1>
           <p className="mt-1 text-[15px] text-muted">{s.help.sub}</p>
         </div>
+        <Button size="sm" onClick={startWelcome}>{s.tour}</Button>
       </div>
       <ul className="mt-8 grid grid-cols-2 gap-x-8 gap-y-6">
         {basics.map(({ icon: Icon, title, text }) => (

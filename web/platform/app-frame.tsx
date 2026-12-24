@@ -194,7 +194,10 @@ export function AppFrame<S>({
       // Apps with settings that start work at once (images) should have them before the files.
       if (fs) applyQuiet(fs);
       // Every scan is a document of its own; other tasks may add files to what is already open.
-      if (!st && list[0].mode === "scan" && docs.active.updated > 0) docs.store.newDoc();
+      if (!st && (list[0].mode === "scan" || list[0].fresh) && docs.active.updated > 0) {
+        docs.store.newDoc();
+        if (list[0].fresh) blank = docs.store.get().active.id;
+      }
       let ok = 0;
       for (const h of list) {
         if (h.blob) ok += (await open(h.name, h.mime || guessMime(h.name), h.blob)) ? 1 : 0;
@@ -382,7 +385,7 @@ export function AppFrame<S>({
       }}
     >
       {/* Document bar */}
-      <div className="flex min-h-12 flex-wrap items-center gap-1 rounded-md border border-line bg-surface px-1.5 py-1">
+      <div className="doc-bar flex min-h-12 flex-wrap items-center gap-1 rounded-md border border-line bg-surface px-1.5 py-1">
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-0.5 [scrollbar-width:none] max-sm:basis-full">
           <ul aria-label={p.docs} className="flex items-center gap-1">
           {list.map((d) => (

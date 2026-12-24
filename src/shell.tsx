@@ -17,7 +17,6 @@ import { useCommands } from "@/platform/commands";
 import { ContinueSection } from "@/platform/continue-section";
 import { AppErrorBoundary } from "@/platform/error-boundary";
 import { FlowCommands, FlowsSection } from "@/platform/flows-section";
-import { usePref } from "@/platform/prefs";
 import Link from "next/link";
 import { Catcher, type Target } from "~/catcher";
 import { Help } from "~/help";
@@ -27,6 +26,7 @@ import { LiveBird } from "~/live-bird";
 import { BIRD, native, reveal, type Handover } from "~/native";
 import { openTarget } from "~/open";
 import { WindowButtons } from "~/window-buttons";
+import { Welcome } from "~/welcome";
 import { Wing } from "~/wing";
 import { push, usePlace } from "~/router";
 import { Settings } from "~/settings";
@@ -85,6 +85,7 @@ export function Shell() {
       <FlowCommands />
       <SavedNote />
       <UpdateNote />
+      <Welcome />
       <Intro />
       <WindowButtons />
     </div>
@@ -111,9 +112,9 @@ function Nest() {
       <div className="mx-auto w-full max-w-[940px] px-8">
         <Catcher feather={feather} onOpen={(t: Target) => openTarget(t, lang)} />
       </div>
-      <div className="-mt-5 mx-auto w-full max-w-[940px] px-8"><AreaRow /></div>
-      <div className="mx-auto w-full max-w-[940px] px-8"><Wing onFeather={setFeather} /></div>
-      <div className="nest-more flex flex-col gap-12">
+      <div className="nest-rest -mt-5 mx-auto w-full max-w-[940px] px-8"><AreaRow /></div>
+      <div className="nest-rest mx-auto w-full max-w-[940px] px-8"><Wing onFeather={setFeather} /></div>
+      <div className="nest-rest nest-more flex flex-col gap-12">
         <ContinueSection />
         <FlowsSection />
       </div>
@@ -136,7 +137,6 @@ function ToolView({ tool }: { tool: Tool }) {
           <h1 className="truncate text-[23px] leading-tight font-bold">{task ? task.text[lang] : tool.name[lang]}</h1>
           <p className="truncate text-[14px] text-muted">{task ? tool.name[lang] : tool.desc[lang]}</p>
         </div>
-        <span className="hidden items-center gap-1.5 text-[13px] font-medium text-ok min-[1080px]:inline-flex"><ShieldCheck size={15} aria-hidden />{s.local}</span>
         <Dialog.Root>
           <Dialog.Trigger asChild>
             <button type="button" aria-label={s.how} title={s.how} className="inline-flex size-10 items-center justify-center rounded-[10px] text-muted hover:bg-surface hover:text-ink"><CircleHelp size={18} /></button>
@@ -150,7 +150,8 @@ function ToolView({ tool }: { tool: Tool }) {
                   <li key={i} className="flex gap-3 text-[15px] leading-relaxed"><span aria-hidden className="tile-shape inline-flex size-6 shrink-0 items-center justify-center bg-cat-tint text-[13px] font-bold text-cat">{i + 1}</span>{step}</li>
                 ))}
               </ol>
-              <Dialog.Close className="mt-6 h-10 w-full rounded-sm bg-ink font-semibold text-bg">{t.nav.close}</Dialog.Close>
+              <p className="mt-6 flex items-center gap-1.5 text-[13px] font-medium text-ok"><ShieldCheck size={15} aria-hidden />{s.local}</p>
+              <Dialog.Close className="mt-4 h-10 w-full rounded-sm bg-ink font-semibold text-bg">{t.nav.close}</Dialog.Close>
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>
@@ -170,13 +171,9 @@ function Rail({ tool, place }: { tool?: Tool; place?: string }) {
   const { lang } = useLang();
   const s = S[lang];
   const { favs } = useFavorites();
-  const [open, setOpen] = usePref<CatId | null>("app-rail", null);
+  // Folded by default. The family of the open tool shows only that tool until someone asks for the others.
+  const [open, setOpen] = useState<CatId | null>(null);
   const current = tool?.cat;
-  const [seen, setSeen] = useState(current);
-  if (current !== seen) {
-    setSeen(current);
-    if (current && !favs.includes(tool!.id)) queueMicrotask(() => setOpen(current));
-  }
   const pinned = favs.map(toolById).filter((t): t is Tool => !!t);
   return (
     <aside className="rail flex min-h-0 flex-col border-r border-line">
@@ -205,7 +202,7 @@ function Rail({ tool, place }: { tool?: Tool; place?: string }) {
                 <span className="flex-1">{family(c.id, lang)}</span>
                 <ChevronRight size={15} aria-hidden className={cn("text-subtle transition-transform duration-200", spread && "rotate-90")} />
               </button>
-              {spread && <ul className="rail-tools mb-2 ml-[19px] border-l-2 border-cat/35 pl-2">{toolsInCat(c.id).map((t) => <RailTool key={t.id} t={t} on={t.id === tool?.id} />)}</ul>}
+              {(spread || (tool && c.id === current && !favs.includes(tool.id))) && <ul className="rail-tools mb-2 ml-[19px] border-l-2 border-cat/35 pl-2">{(spread ? toolsInCat(c.id) : [tool!]).map((t) => <RailTool key={t.id} t={t} on={t.id === tool?.id} />)}</ul>}
             </div>
           );
         })}

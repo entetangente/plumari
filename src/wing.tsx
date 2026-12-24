@@ -8,16 +8,16 @@ import { S, family } from "~/strings";
 /** As tall as the feather with the most tools needs, in two columns. */
 const ROWS = Math.max(...CATEGORIES.map((c) => Math.ceil(toolsInCat(c.id).length / 2)));
 
-/** All tools as the bird's wing: six feathers side by side, the one you point at spreads. */
+/** All tools as the bird's wing: six feathers side by side, folded until you point at one. */
 export function Wing({ onFeather }: { onFeather?: (c: CatId | null) => void }) {
   const { lang } = useLang();
-  const [open, setOpen] = useState<CatId>("files");
+  const [open, setOpen] = useState<CatId | null>(null);
   const spread = (c: CatId) => {
     setOpen(c);
     onFeather?.(c);
   };
   return (
-    <section aria-label={S[lang].tools} className="wing" style={{ "--rows": ROWS } as CSSProperties} onMouseLeave={() => onFeather?.(null)}>
+    <section aria-label={S[lang].tools} data-spread={open ? "" : undefined} className="wing" style={{ "--rows": ROWS } as CSSProperties} onMouseLeave={() => onFeather?.(null)}>
       {CATEGORIES.map((c, i) => {
         const on = open === c.id;
         return (

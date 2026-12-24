@@ -62,7 +62,14 @@ const patch = (a, b) => {
 const frame = join(to, "platform/app-frame.tsx");
 code = readFileSync(frame, "utf8");
 patch("const LINKS = true as boolean;", "const LINKS = false as boolean;");
+// Files from the start page or the quick window begin a document of their own, or they would join yesterday's pile.
+patch('if (!st && list[0].mode === "scan" && docs.active.updated > 0) docs.store.newDoc();', 'if (!st && (list[0].mode === "scan" || list[0].fresh) && docs.active.updated > 0) {\n        docs.store.newDoc();\n        if (list[0].fresh) blank = docs.store.get().active.id;\n      }');
+patch('<div className="flex min-h-12 flex-wrap items-center gap-1 rounded-md border', '<div className="doc-bar flex min-h-12 flex-wrap items-center gap-1 rounded-md border');
 writeFileSync(frame, code);
+const hand = join(to, "platform/handoff.ts");
+code = readFileSync(hand, "utf8");
+patch("blob?: Blob; mode?: string };", "blob?: Blob; mode?: string; fresh?: boolean };");
+writeFileSync(hand, code);
 
 // Versions up to 0.1.3 stored each file as it is, without the record around it. Those stay readable.
 const files = join(to, "platform/files-store.ts");

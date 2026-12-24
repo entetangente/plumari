@@ -151,7 +151,7 @@ export function Intro() {
         el.height = Math.round(h * ratio);
       }
       c.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const b = document.querySelector(".nest-bird svg")?.getBoundingClientRect();
+      const b = (document.querySelector(".welcome-bird svg, svg.welcome-bird") ?? document.querySelector(".nest-bird svg"))?.getBoundingClientRect();
       drawIntro(c, w, h, t, b ? { x: b.x, y: b.y, size: b.width } : null, colors);
     };
     const step = (now: number) => {

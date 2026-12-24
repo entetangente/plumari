@@ -12,6 +12,7 @@ import { replace, usePlace } from "~/router";
 import { Shell } from "~/shell";
 import { S } from "~/strings";
 import { startUpdates } from "~/updates";
+import { welcomeNewcomers } from "~/welcome";
 import "~/app.css";
 
 installBridge();
@@ -19,7 +20,6 @@ startLook();
 setShortcut(readPref(SHORTCUT, DEFAULT_SHORTCUT));
 
 startUpdates();
-void clearParcels();
 
 function Root() {
   const [lang] = usePref<Locale>(LANG, systemLang());
@@ -35,5 +35,8 @@ function Root() {
   }, [ready]);
   return ready ? <LangProvider lang={lang}><HeroState><Shell /></HeroState></LangProvider> : null;
 }
-createRoot(document.getElementById("root")!).render(<Root />);
+void welcomeNewcomers().catch(() => {}).then(() => {
+  void clearParcels();
+  createRoot(document.getElementById("root")!).render(<Root />);
+});
 if (import.meta.env.VITE_SELFTEST) void import("~/selftest").then((m) => m.selftest());

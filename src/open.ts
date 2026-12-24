@@ -24,7 +24,7 @@ export function openTarget(t: Target, lang: Locale) {
   if (!tool) return;
   const app = resolve({ tool: t.tool, mode: t.mode, label: { de: "", en: "" } }, lang)?.app ?? `tool:${t.tool}`;
   const content: Handoff[] = t.files.length
-    ? t.files.map((f) => ({ app, name: f.name, mime: f.type, text: "", blob: f, mode: t.mode }))
+    ? t.files.map((f) => ({ app, name: f.name, mime: f.type, text: "", blob: f, mode: t.mode, fresh: true }))
     : t.text
       ? [{ app, name: "", mime: t.mime, text: t.text, mode: t.mode }]
       : [];

@@ -52,7 +52,8 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 @keyframes nest-row { from { opacity: 0; transform: translateY(-6px); } }
 
 /* ---------- The wing: every tool in six feathers ---------- */
-.wing { display: flex; height: calc(76px + var(--rows) * 30px); }
+.wing { display: flex; height: 124px; transition: height 0.45s var(--ease-out); }
+.wing[data-spread] { height: calc(76px + var(--rows) * 30px); }
 .wing-feather {
   position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; color: #fff;
   background: linear-gradient(200deg, color-mix(in oklab, var(--cat-solid) 86%, white), var(--cat-solid) 42%, color-mix(in oklab, var(--cat-solid) 86%, black));
@@ -84,6 +85,11 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 }
 .wing :focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
 
+/* As soon as something lies in the nest, only that counts. */
+.nest-page:has(.nest-zone[data-filled]) .nest-rest { display: none; }
+.nest-rest { animation: nest-rest 0.3s var(--ease-out); }
+@keyframes nest-rest { from { opacity: 0; } }
+
 /* Sections taken over from the website, in the shape of the app. */
 .nest-more > section { max-width: 940px; margin-bottom: 0; padding-inline: 32px; }
 .nest-more h2 { font-size: 24px; letter-spacing: -0.035em; }
@@ -96,6 +102,12 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 
 /* ---------- Tool page ---------- */
 .tool-page { background: radial-gradient(70% 260px at 100% 0, color-mix(in oklab, var(--cat-solid) 26%, transparent), transparent 75%), radial-gradient(50% 200px at 0 0, color-mix(in oklab, var(--cat-solid) 9%, transparent), transparent 75%); }
+/* The documents sit on the page without a box of their own, and buttons that cannot do anything stay away. */
+.doc-bar { border-color: transparent; background: transparent; padding-inline: 0; }
+.doc-bar button:disabled, .doc-bar button:disabled + button:disabled + span[aria-hidden] { display: none; }
+/* Which tool a step leads to is said by the step itself. */
+.next-bar { border: 0; padding-inline: 0; }
+.next-bar button > span.text-muted { display: none; }
 [data-focus="on"] .rail { display: none; }
 [data-focus="on"] .app-shell { grid-template-columns: minmax(0, 1fr); }
 [data-focus="on"] .tool-work { padding-top: 40px; }
@@ -116,16 +128,17 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 
 /* ---------- Quick window ---------- */
 [data-window="quick"] body { background: transparent; overflow: hidden; }
+.quick-in:not(:has(.nest-rows)) .quick-keys { visibility: hidden; }
 .quick-in { animation: quick-in 0.2s var(--ease-out); }
 @keyframes quick-in { from { opacity: 0; transform: translateY(-8px) scale(0.985); } }
 
 /* ---------- Start: the bird on the way is drawn by intro.tsx, the one in the nest waits ---------- */
-[data-intro] .nest-bird { visibility: hidden; }
+[data-intro] :is(.nest-bird, .welcome-bird) { visibility: hidden; }
 [data-intro] :is(.nest, .wing, .nest-more) { transform: translateY(18px); }
 :is(.nest, .wing, .nest-more) { transition: transform 0.6s var(--ease-out); }
 
 /* ---------- Windows: its own three buttons, top right, in the usual size ---------- */
-.window-buttons { position: fixed; z-index: 101; top: 0; right: 0; display: flex; color: var(--ink); }
+.window-buttons { pointer-events: auto; position: fixed; z-index: 101; top: 0; right: 0; display: flex; color: var(--ink); }
 .window-buttons button { display: grid; place-items: center; width: 46px; height: 32px; transition: background-color 0.12s; }
 .window-buttons button:hover { background: color-mix(in oklab, var(--ink) 9%, transparent); }
 .window-buttons button:active { background: color-mix(in oklab, var(--ink) 15%, transparent); }
@@ -139,3 +152,11 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 @keyframes page-top { from { background: transparent; } }
 [data-os="windows"] .nest-bird { top: 44px; }
 [data-os="windows"] .nest-zone:not(.is-quick) .nest-head { min-height: 146px; }
+
+/* ---------- The tour at the first start ---------- */
+.welcome .nest { border-radius: 30px 0 30px 30px; }
+.tour-sheet { border-radius: 6px 22px 6px 6px; }
+.tour-sheet:not(:active) { animation: tour-nudge 3.6s var(--ease-in-out, ease-in-out) 1.6s infinite; }
+@keyframes tour-nudge { 0%, 70%, 100% { translate: 0; } 82% { translate: 14px -4px; } }
+[data-motion="less"] .tour-sheet { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tour-sheet { animation: none; } }

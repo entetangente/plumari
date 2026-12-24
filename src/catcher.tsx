@@ -13,7 +13,7 @@ import { cheer, clipboardText, native } from "~/native";
 import { helpAsked } from "~/help";
 import { Bird } from "@/components/brand/bird";
 import { LiveBird } from "~/live-bird";
-import { S, family } from "~/strings";
+import { S } from "~/strings";
 
 export type Target = { tool: string; mode?: string; flow?: Flow; text: string; mime: string; files: File[] };
 type Row = { id: string; cat: CatId; title: string; sub?: string; icon?: ReactNode; big?: boolean; run: () => void };
@@ -112,7 +112,7 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
     if (match) {
       const next = match.type.actions.flatMap((x, i): Row[] => {
         const r = resolve(x, lang);
-        return r ? [{ id: `a${i}`, cat: match.type.cat, title: x.label[lang], sub: r.appName, run: () => pass(x.tool, x.mode) }] : [];
+        return r ? [{ id: `a${i}`, cat: match.type.cat, title: x.label[lang], run: () => pass(x.tool, x.mode) }] : [];
       });
       // Flows need the files themselves, so they start in the main window only.
       const ways = quick ? [] : flowsFor(match.type.id, flows).slice(0, 2).map((f): Row => ({ id: f.id, cat: match.type.cat, title: f.name, sub: lang === "de" ? "Ablauf" : "Flow", run: () => pass(f.steps[0].tool, f.steps[0].mode, f) }));
@@ -219,7 +219,8 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
     i.click();
   };
 
-  const said = looking
+  // An answer speaks for itself.
+  const said = answer ? "" : looking
     ? s.looking
     : files.length
     ? match
@@ -236,6 +237,7 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
   return (
     <div
       data-cat={lit ?? undefined}
+      data-filled={filled || undefined}
       className={cn("nest-zone", quick && "is-quick", over && "is-over", lit && "is-lit")}
       onDragOver={(e) => {
         if (!e.dataTransfer.types.includes("Files")) return;
@@ -258,9 +260,9 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
       {!quick && <LiveBird size={128} lit={lit ?? feather} eager={over} className="nest-bird" />}
       <div className="nest shimmer-rim relative">
       {quick && <LiveBird size={52} lit={lit} eager={over} className="absolute top-4 right-4" />}
-      <div className={quick ? "pt-4 pr-20 pl-5" : "px-7 pt-2"}>
+      <div className={quick ? "py-4 pr-32 pl-5" : "px-7 pt-2"}>
         {files.length ? (
-          <div ref={names} tabIndex={0} role="group" aria-label={files.map((f) => f.name).join(", ")} aria-controls={`${id}-rows`} onKeyDown={keys} className={cn("flex min-h-12 items-center font-mono text-[15px] outline-none", !quick && "mt-4")}>
+          <div ref={names} tabIndex={0} role="group" aria-label={files.map((f) => f.name).join(", ")} aria-controls={`${id}-rows`} onKeyDown={keys} className={cn("flex items-center font-mono text-[15px] outline-none", quick ? "min-h-[52px]" : "mt-4 min-h-12")}>
             <span className="truncate">{files.slice(0, 3).map((f) => f.name).join(", ")}{files.length > 3 && ` +${files.length - 3}`}</span>
           </div>
         ) : (
@@ -271,7 +273,7 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
             rows={quick ? 1 : 2}
             value={text}
             spellCheck={false}
-            placeholder={s.placeholder}
+            placeholder={quick ? s.quickAsk : s.placeholder}
             role="combobox"
             aria-expanded={rows.length > 0}
             aria-controls={`${id}-rows`}
@@ -289,23 +291,28 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
               take(list);
             }}
             onKeyDown={keys}
-            className={cn("block w-full resize-none bg-transparent leading-relaxed outline-none placeholder:text-subtle", quick ? "max-h-24 min-h-12 pt-2.5 text-[19px]" : "mt-4 max-h-56 text-[19px]", text.includes("\n") && "font-mono text-[14px]!")}
+            className={cn("block w-full resize-none bg-transparent leading-relaxed outline-none placeholder:text-subtle", quick ? "max-h-24 min-h-[52px] pt-3 text-[19px]" : "mt-4 max-h-56 text-[19px]", text.includes("\n") && "font-mono text-[14px]!")}
             style={{ fieldSizing: "content" } as React.CSSProperties}
           />
         )}
       </div>
 
-      <div className={cn("flex min-h-9 flex-wrap items-center gap-x-1 gap-y-1 text-[13px]", quick ? "px-3 pb-2" : "px-5 pt-1 pb-4")}>
+      {quick && (
+        <button type="button" aria-label={filled ? s.clear : s.paste} title={filled ? s.clear : s.paste} onClick={filled ? reset : paste} className="absolute top-[26px] right-[78px] inline-flex size-8 items-center justify-center rounded-sm text-muted hover:bg-surface-2 hover:text-ink">
+          {filled ? <X size={17} aria-hidden /> : <ClipboardPaste size={17} aria-hidden />}
+        </button>
+      )}
+      <div className={cn("flex min-h-9 flex-wrap items-center gap-x-1 gap-y-1 text-[13px]", quick ? (said || note || fromClip ? "-mt-3 px-3 pb-2" : "hidden") : "px-5 pt-1 pb-4")}>
         {said && <p role="status" className="mr-2 px-2 text-[14px] font-semibold">{said}</p>}
         {note && <p role="status" className="px-2 font-semibold text-ok">{note}</p>}
         {fromClip && !note && <p className="px-2 text-muted">{s.clip}</p>}
-        <span className="ml-auto flex gap-1">
+        <span className={cn("ml-auto flex gap-1", quick && "hidden")}>
           {filled ? (
             <NestButton onClick={reset}><X size={15} aria-hidden />{s.clear}</NestButton>
           ) : (
             <NestButton onClick={paste}><ClipboardPaste size={15} aria-hidden />{s.paste}</NestButton>
           )}
-          {!quick && <NestButton onClick={pick}><FileUp size={15} aria-hidden />{s.pick}</NestButton>}
+          {!filled && <NestButton onClick={pick}><FileUp size={15} aria-hidden />{s.pick}</NestButton>}
         </span>
       </div>
 
@@ -327,9 +334,9 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
               {r.icon ?? <Emblem cat={r.cat} size={r.big ? 36 : 28} />}
               <span className={cn("min-w-0", r.big ? "flex-1" : "flex flex-1 items-baseline gap-2.5")}>
                 <span className={cn("block truncate font-semibold", r.big ? "font-mono text-[22px] tracking-tight tabular-nums" : "shrink-0 text-[15px]")}>{r.title}</span>
-                {r.sub && <span className="block truncate text-[13px] text-muted">{r.sub}</span>}
+                {r.sub && (i === at || r.big) && <span className="block truncate text-[13px] text-muted">{r.sub}</span>}
               </span>
-              {r.big ? <Copy size={16} aria-label={s.copy} className="text-cat" /> : <span className="text-[12px] font-semibold text-cat">{i === at || r.id === "help" || r.id === "more" || r.id.startsWith("area-") ? "" : family(r.cat, lang)}</span>}
+              {r.big ? <Copy size={16} aria-label={s.copy} className="text-cat" /> : null}
               {i === at && <CornerDownLeft size={16} aria-hidden className="text-muted" />}
             </li>
           ))}
