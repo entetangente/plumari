@@ -157,7 +157,7 @@ export const TYPES: Record<string, ContentType> = {
   },
   text: {
     id: "text", cat: "text", name: { en: "a text", de: "ein Text" }, many: { en: "text files", de: "Textdateien" }, mime: "text/plain",
-    actions: [a("word-counter", "count", "Count and check", "Zählen und prüfen"), a("anonymize-text", "hide", "Hide personal details", "Anonymisieren"), a("text-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("case-converter", "case", "Clean up, sort, change case", "Aufräumen, sortieren, Schreibweise"), a("diff-checker", "diff", "Compare", "Vergleichen"), a("regex-tester", "test", "Search with a pattern", "Mit Muster durchsuchen")],
+    actions: [a("word-counter", "count", "Check and edit", "Prüfen und bearbeiten"), a("anonymize-text", "hide", "Hide personal details", "Anonymisieren"), a("text-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("case-converter", "case", "Clean up, sort, change case", "Aufräumen, sortieren, Schreibweise"), a("diff-checker", "diff", "Compare", "Vergleichen"), a("regex-tester", "test", "Search with a pattern", "Mit Muster durchsuchen")],
   },
   finance: {
     id: "finance", cat: "calc", name: { en: "a loan or savings plan", de: "ein Kredit oder Sparplan" }, mime: "text/plain",
@@ -166,7 +166,7 @@ export const TYPES: Record<string, ContentType> = {
   },
   names: {
     id: "names", cat: "everyday", name: { en: "a list", de: "eine Liste" }, mime: "text/plain",
-    actions: [a("draw-winners", "draw", "Draw winners", "Auslosen"), a("random-teams", "teams", "Make teams", "Teams bilden"), a("text-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("word-counter", "count", "Count and check", "Zählen und prüfen"), a("diff-checker", "lists", "Compare with another list", "Mit anderer Liste vergleichen")],
+    actions: [a("draw-winners", "draw", "Draw winners", "Auslosen"), a("random-teams", "teams", "Make teams", "Teams bilden"), a("text-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("word-counter", "count", "Check and edit", "Prüfen und bearbeiten"), a("diff-checker", "lists", "Compare with another list", "Mit anderer Liste vergleichen")],
   },
   image: {
     id: "image", cat: "files", name: { en: "an image", de: "ein Bild" }, many: { en: "images", de: "Bilder" }, mime: "image/*",
@@ -174,7 +174,7 @@ export const TYPES: Record<string, ContentType> = {
   },
   pdf: {
     id: "pdf", cat: "files", name: { en: "a PDF", de: "ein PDF" }, many: { en: "PDFs", de: "PDFs" }, mime: "application/pdf",
-    actions: [a("pdf-merge", "merge", "Merge", "Zusammenfügen"), a("pdf-compress", "shrink", "Make smaller", "Verkleinern"), a("pdf-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("pdf-merge", "organize", "Arrange pages", "Seiten ordnen"), a("e-invoice", undefined, "Read as invoice", "Als Rechnung lesen"), a("pdf-merge", "split", "Split", "Aufteilen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+    actions: [a("pdf-merge", "merge", "Merge", "Zusammenfügen"), a("pdf-compress", "shrink", "Make smaller", "Verkleinern"), a("pdf-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("pdf-merge", "organize", "Arrange pages", "Seiten ordnen"), a("e-invoice", undefined, "Read as invoice", "Als Rechnung lesen"), a("pdf-merge", "split", "Split", "Aufteilen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen"), a("format-check", "format", "Check the formatting", "Formatierung prüfen")],
   },
   video: {
     id: "video", cat: "files", name: { en: "a video", de: "ein Video" }, many: { en: "videos", de: "Videos" }, mime: "video/*",
@@ -187,6 +187,10 @@ export const TYPES: Record<string, ContentType> = {
   archive: {
     id: "archive", cat: "files", name: { en: "an archive", de: "ein Archiv" }, many: { en: "archives", de: "Archive" }, mime: "application/zip",
     actions: [a("unzip", "open", "Look inside", "Öffnen und ansehen")],
+  },
+  word: {
+    id: "word", cat: "text", name: { en: "a Word file", de: "eine Word-Datei" }, many: { en: "Word files", de: "Word-Dateien" }, mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    actions: [a("format-check", "format", "Check the formatting", "Formatierung prüfen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
   },
   sheet: {
     id: "sheet", cat: "files", name: { en: "an Excel sheet", de: "eine Excel-Tabelle" }, many: { en: "Excel sheets", de: "Excel-Tabellen" }, mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -329,6 +333,7 @@ function fromFile(f: { name: string; type: string }): Match | null {
   if (ty === "image/svg+xml" || n.endsWith(".svg")) return m("svg");
   if (/xml/.test(ty) && !/officedocument|opendocument/.test(ty) || n.endsWith(".xml")) return m("xml");
   if (ty.startsWith("image/") || /\.(png|jpe?g|webp|avif|gif|bmp)$/.test(n)) return m("image");
+  if (/wordprocessingml/.test(ty) || /\.(docx|docm|dotx)$/.test(n)) return m("word");
   if (/spreadsheetml|ms-excel/.test(ty) || n.endsWith(".xlsx")) return m("sheet");
   if (ty === "text/css" || n.endsWith(".css")) return m("css");
   if (/csv|tab-separated/.test(ty) || /\.(csv|tsv)$/.test(n)) return m("table");

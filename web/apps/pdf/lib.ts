@@ -97,6 +97,8 @@ async function open(blob: Blob) {
 }
 /** The document for reading more than a picture of it. Opened once per file. */
 export const openPdf = (blob: Blob) => open(blob);
+/** With the names of the fonts, which pdf.js only hands out on request. Not kept, it takes more memory. */
+export const openWithFonts = async (blob: Blob) => (await pdfjs()).getDocument({ data: new Uint8Array(await blob.arrayBuffer()), fontExtraProperties: true }).promise;
 export async function renderThumb(blob: Blob, index: number, canvas: HTMLCanvasElement, width: number) {
   const doc = await open(blob);
   const page = await doc.getPage(index + 1);

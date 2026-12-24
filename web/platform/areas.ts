@@ -42,9 +42,9 @@ export const AREAS: Area[] = [
       {
         name: { de: "Hausarbeit", en: "Papers" },
         tasks: [
-          t("length", "Wörter und Zeichen zählen", "Count words and characters", "word-counter", { words: "seminararbeit bachelorarbeit abgabe essay thesis" }),
+          t("format", "Formatierung nach den Vorgaben prüfen", "Check the formatting against your guide", "format-check", { words: "formatvorlage leitfaden richtlinien seitenrand zeilenabstand blocksatz seminararbeit bachelorarbeit abgabe word margins spacing essay thesis" }),
           t("sources", "Quellen richtig angeben", "Cite your sources", "citation", { words: "literaturverzeichnis bachelorarbeit thesis references" }),
-          t("academic", "Prüfen, ob ein Text wissenschaftlich klingt", "Check whether a text sounds academic", "word-counter", { set: { mode: "count", view: "analyse", focus: "academic" }, words: "wissenschaftlicher wissenschaftliches schreiben schreibstil stil fachsprache fachwoerter fachbegriffe umgangssprache bachelorarbeit academic writing style jargon informal thesis" }),
+          t("academic", "Prüfen, ob ein Text wissenschaftlich klingt", "Check whether a text sounds academic", "academic-style", { words: "wissenschaftlicher wissenschaftliches schreiben schreibstil stil fachsprache fachwoerter fachbegriffe umgangssprache bachelorarbeit academic writing style jargon informal thesis" }),
         ],
       },
       {

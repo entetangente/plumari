@@ -85,21 +85,29 @@ export const TOOL_HOW: Record<string, L10n<string[]>> = {
     en: ["Add sources by hand, or paste BibTeX or RIS.", "Choose the style and the language of your paper.", "Copy the short reference into your text and the list to the end."],
     de: ["Quellen eintragen oder BibTeX oder RIS einfügen.", "Stil und Sprache deiner Arbeit wählen.", "Kurzbeleg in den Text und das Verzeichnis ans Ende kopieren."],
   },
+  "format-check": {
+    en: ["Drop your Word file or PDF.", "Paste what your guide says, or start with common rules.", "See what fits, and save a corrected copy."],
+    de: ["Word-Datei oder PDF ablegen.", "Einfügen, was im Leitfaden steht, oder mit üblichen Vorgaben anfangen.", "Sehen, was passt, und eine korrigierte Kopie speichern."],
+  },
   "latex-formula": {
     en: ["Type the formula in LaTeX, or start from an example.", "See it set as you type.", "Copy it as a picture, for Word, or put it into your text."],
     de: ["Formel in LaTeX eintippen oder mit einem Beispiel anfangen.", "Beim Tippen sehen, wie sie gesetzt aussieht.", "Als Bild oder für Word kopieren oder in deinen Text übernehmen."],
   },
   "csv-json": {
-    en: ["Paste CSV or drop a .csv file.", "Check the delimiter and header option.", "Copy or download the JSON."],
-    de: ["CSV einfügen oder .csv-Datei ablegen.", "Trennzeichen und Kopfzeile prüfen.", "JSON kopieren oder herunterladen."],
+    en: ["Paste a table or drop an Excel or CSV file.", "Edit, sort and filter it, or remove duplicates under Clean up.", "Save it as Excel or CSV, or convert it, for example to JSON."],
+    de: ["Tabelle einfügen oder Excel- oder CSV-Datei ablegen.", "Bearbeiten, sortieren und filtern oder unter „Aufräumen“ Doppeltes entfernen.", "Als Excel oder CSV speichern oder umwandeln, zum Beispiel in JSON."],
+  },
+  "academic-style": {
+    en: ["Paste your text.", "Read the verdict and look through the marked places.", "Click a word in the list to go to it in the text."],
+    de: ["Text einfügen.", "Urteil lesen und die markierten Stellen durchgehen.", "Ein Wort in der Liste anklicken, um im Text dorthin zu springen."],
   },
   "word-counter": {
     en: ["Type or paste your text.", "All counts update as you write."],
     de: ["Text eingeben oder einfügen.", "Alle Werte aktualisieren sich beim Schreiben."],
   },
   "case-converter": {
-    en: ["Paste your text.", "Pick a case.", "Copy the result."],
-    de: ["Text einfügen.", "Schreibweise wählen.", "Ergebnis kopieren."],
+    en: ["Paste your text.", "Choose the steps, for example remove duplicates, sort or change case.", "Copy the result."],
+    de: ["Text einfügen.", "Schritte wählen, zum Beispiel Doppeltes entfernen, sortieren oder Schreibweise ändern.", "Ergebnis kopieren."],
   },
   "diff-checker": {
     en: ["Paste the original on the left.", "Paste the changed version on the right.", "Added and removed lines are marked below."],

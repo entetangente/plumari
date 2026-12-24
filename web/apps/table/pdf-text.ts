@@ -71,7 +71,7 @@ export function sections(pages: Line[][]): Section[] {
       const t = lineText(l.words);
       const prev = lines[i - 1];
       const gap = prev ? l.y0 - prev.y0 : 0;
-      const heading = t.length <= 90 && !/[.!?;,]$/.test(t) && !LEAD.test(t) && (l.h > body * 1.12 || (!/^[^:]+:\s+\S/.test(t) && (l.words.every((w) => w.bold) || (/^\d+(?:\.\d+)*\.?\s+\p{Lu}/u.test(t) && t.split(" ").length <= 5 && gap > l.h * 1.7) || /^\p{Lu}[\p{L} ]{2,30}:$/u.test(t))));
+      const heading = t.length <= 90 && !/[.!?;,]$/.test(t) && !LEAD.test(t) && (l.h > body * 1.12 || (!/^[^:]+:\s+\S/.test(t) && ((/\p{L}{2}/u.test(t) && l.words.every((w) => w.bold)) || (/^\d+(?:\.\d+)*\.?\s+\p{Lu}/u.test(t) && t.split(" ").length <= 5 && gap > l.h * 1.7) || /^\p{Lu}[\p{L} ]{2,30}:$/u.test(t))));
       if (heading) {
         flush();
         out.push({ title: t.replace(/:$/, "").replace(/^\d+(?:\.\d+)*[.)]?\s+/, ""), paras: [] });

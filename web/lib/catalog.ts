@@ -103,9 +103,9 @@ const RAW: Raw[] = [
   ["text-to-table", "text", 55, "2026-12-23", "Text to Table", "Paste text and get a table for Word, Excel or CSV.", "Text zu Tabelle", "Text einfügen und eine Tabelle für Word, Excel oder CSV bekommen.", "text table tabelle paste einfügen"],
   ["pdf-scan", "files", 56, "2026-12-23", "Scan and Read Text", "Straighten photos of paper and read their text, on your device.", "Scannen und Text lesen", "Fotos von Papier gerade ziehen und den Text lesen, auf deinem Gerät.", "scan ocr texterkennung"],
   ["pdf-compress", "files", 78, "2026-12-23", "PDF Compressor", "Make a PDF small enough to send, text stays sharp.", "PDF verkleinern", "Ein PDF so klein machen, dass es sich verschicken lässt.", "pdf compress verkleinern komprimieren kleiner"],
-  ["csv-json", "files", 58, "2026-08-21", "CSV to JSON", "Turn spreadsheets into clean JSON.", "CSV zu JSON", "Tabellen in sauberes JSON verwandeln.", "csv json table tabelle convert spreadsheet"],
-  ["word-counter", "text", 91, "2026-01-30", "Word Counter", "Words, characters, sentences and reading time.", "Wortzähler", "Wörter, Zeichen, Sätze und Lesezeit.", "word count wörter zeichen characters reading time"],
-  ["case-converter", "text", 73, "2026-03-30", "Case Converter", "UPPER, lower, Title, camelCase and snake_case.", "Schreibweise ändern", "GROSS, klein, Titel, camelCase und snake_case.", "case upper lower gross klein camel snake kebab title"],
+  ["csv-json", "files", 58, "2026-08-21", "Edit Table", "Open Excel and CSV files, sort, filter and clean them, and convert them, also to JSON.", "Tabelle bearbeiten", "Excel- und CSV-Dateien öffnen, sortieren, filtern, aufräumen und umwandeln, auch in JSON.", "csv to json csv zu json json table tabelle convert spreadsheet"],
+  ["word-counter", "text", 91, "2026-01-30", "Write and Check Text", "Write or paste a text, count its words and see how easy it is to read.", "Text schreiben und prüfen", "Text schreiben oder einfügen, Wörter zählen und sehen, wie gut er sich liest.", "word counter wortzähler word count wörter zeichen characters reading time"],
+  ["case-converter", "text", 73, "2026-03-30", "Clean Up Text", "Remove duplicate lines and extra spaces, sort, replace, and change upper and lower case.", "Text aufräumen", "Doppelte Zeilen und Leerzeichen entfernen, sortieren, ersetzen und Groß- und Kleinschreibung ändern.", "case converter schreibweise ändern upper lower gross klein camel snake kebab title"],
   ["diff-checker", "text", 69, "2026-12-05", "Text Diff", "Compare two texts and see every change.", "Textvergleich", "Zwei Texte vergleichen und jede Änderung sehen.", "diff compare vergleich changes"],
   ["lorem", "text", 55, "2026-04-02", "Lorem Ipsum", "Placeholder text in exactly the length you need.", "Lorem Ipsum", "Blindtext in genau der gewünschten Länge.", "lorem ipsum placeholder blindtext dummy"],
   ["color-converter", "design", 86, "2026-05-05", "Color Converter", "HEX, RGB, HSL and OKLCH side by side.", "Farbkonverter", "HEX, RGB, HSL und OKLCH nebeneinander.", "color colour farbe hex rgb hsl oklch convert"],
@@ -116,7 +116,9 @@ const RAW: Raw[] = [
   ["timezone", "everyday", 63, "2026-10-10", "Time Zone Converter", "Find a meeting time across time zones.", "Zeitzonenrechner", "Eine Uhrzeit über Zeitzonen hinweg finden.", "time zone zeitzone uhrzeit meeting utc"],
   ["grade-calculator", "calc", 82, "2026-12-23", "Grade Calculator", "Average weighted by ECTS, the grades you still need, and grades from abroad.", "Notenrechner", "Notenschnitt nach ECTS, nötige Noten für dein Ziel und Noten aus dem Ausland umrechnen.", "grade average gpa ects notenschnitt notendurchschnitt durchschnitt note noten studium bayerische formel bavarian formula abschlussnote uni"],
   ["study-timer", "everyday", 79, "2026-12-23", "Study Timer", "Study in rounds with breaks in between, with a sound at the end.", "Lerntimer", "In Runden lernen, mit Pausen dazwischen und einem Ton am Ende.", "pomodoro timer study focus lernen pause konzentration countdown break studium wecker"],
+  ["academic-style", "text", 83, "2026-12-23", "Academic Style", "Check whether a paper sounds academic, with everyday language, missing references and specialist terms marked.", "Wissenschaftlicher Stil", "Prüfen, ob eine Arbeit wissenschaftlich klingt, mit markierter Umgangssprache, fehlenden Belegen und Fachwörtern.", "academic writing style jargon wissenschaftlich schreiben schreibstil fachsprache fachwörter fachbegriffe umgangssprache"],
   ["citation", "text", 81, "2026-12-23", "Citation Helper", "References in APA, Harvard and DIN ISO 690, also from BibTeX and RIS.", "Zitierhelfer", "Literaturangaben in APA, Harvard und DIN ISO 690, auch aus BibTeX und RIS.", "citation reference bibliography zitieren literaturverzeichnis quellen quellenangabe apa harvard din iso 690 bibtex ris hausarbeit"],
+  ["format-check", "text", 79, "2026-12-24", "Check Formatting", "Check a paper against your guide and save a corrected Word file.", "Formatierung prüfen", "Eine Arbeit mit den Vorgaben vergleichen und eine korrigierte Word-Datei speichern.", "formatting format check guide word docx formatierung vorgaben"],
   ["latex-formula", "text", 80, "2026-12-23", "LaTeX Formulas", "Type a formula in LaTeX and take it along as a picture or for Word.", "LaTeX-Formeln", "Formel in LaTeX eintippen, sofort gesetzt sehen und als Bild oder für Word mitnehmen.", "latex tex formula equation math formel formeln gleichung mathe mathematik formeleditor equation editor chemistry chemie reaktionsgleichung mathml"],
   ["note-calculator", "calc", 84, "2026-12-22", "Note Calculator", "Write a note and get a result next to every line, with units, percent and dates.", "Notizrechner", "Schreib einen Zettel, daneben steht zu jeder Zeile das Ergebnis, mit Einheiten, Prozent und Datum.", "note calculator notizrechner notepad rechnen zettel soulver units budget taschenrechner calculator summe"],
   ["e-invoice", "files", 83, "2026-12-22", "Invoice Reader", "Read e-invoices and PDF invoices, check the sums and get a payment code.", "Rechnung lesen", "E-Rechnungen und PDF-Rechnungen auslesen, nachrechnen und per GiroCode bezahlen.", "e-invoice erechnung e-rechnung xrechnung zugferd factur-x invoice rechnung xml viewer girocode epc ubl cii peppol"],
@@ -143,7 +145,7 @@ const RAW: Raw[] = [
   ["video-to-gif", "files", 77, "2026-12-22", "Video to GIF", "Turn a short part of a video into an animated GIF.", "Video zu GIF", "Aus einem kurzen Ausschnitt eines Videos ein animiertes GIF machen.", "gif video animated animiert umwandeln meme screen recording bildschirmaufnahme"],
 ];
 
-const UPDATED: Record<string, string> = { "json-formatter": "2026-12-16", "qr-code": "2026-12-08", "word-counter": "2026-12-03" };
+const UPDATED: Record<string, string> = { "json-formatter": "2026-12-16", "qr-code": "2026-12-08", "word-counter": "2026-12-23" };
 
 export const TOOLS: Tool[] = RAW.map((r) => ({
   id: r[0],
@@ -162,7 +164,7 @@ export const catById = (id: CatId) => CATEGORIES.find((c) => c.id === id)!;
 export const catBySlug = (slug: string) => CATEGORIES.find((c) => c.id === categoryIdFromSlug(slug));
 export const toolById = (id: string) => TOOLS.find((t) => t.id === id);
 /** Tools that show up when they are needed (next step, a dropped file, a task, the search), not in the lists. */
-const QUIET = new Set(["pdf-scan"]);
+const QUIET = new Set(["pdf-scan", "format-check"]);
 export const LISTED = TOOLS.filter((t) => !QUIET.has(t.id));
 export const toolsInCat = (id: CatId) => LISTED.filter((t) => t.cat === id).sort((a, b) => b.pop - a.pop);
 
@@ -260,11 +262,11 @@ export const APPS: AppDef[] = [
   A("finance", "calc", "finance", "finanzen", "platform", [["loan-calculator", "loan"], ["savings-calculator", "save"], ["inflation-calculator", "inflation"]]),
   A("images", "files", "images", "bilder", "platform", [["image-compress", "compress"], ["image-convert", "convert"]]),
   A("pdf", "files", "pdf", "pdf", "platform", [["pdf-merge", "merge"], ["pdf-compress", "shrink"], ["pdf-scan", "scan"]]),
-  A("table", "files", "tables", "tabellen", "platform", [["csv-json", "convert"], ["pdf-to-table", "pdf"], ["text-to-table", "text"]]),
+  A("table", "files", "tables", "tabellen", "platform", [["csv-json", "edit"], ["pdf-to-table", "pdf"], ["text-to-table", "text"]]),
   A("invoice", "files", "e-invoice", "e-rechnung", "platform", [["e-invoice", "read"]]),
   A("archive", "files", "archive", "archiv", "platform", [["unzip", "open"], ["zip-files", "pack"]]),
   A("media", "files", "media", "medien", "platform", [["video-cut", "cut"], ["video-convert", "convert"], ["extract-audio", "audio"], ["video-to-gif", "gif"]]),
-  A("write", "text", "write", "schreiben", "platform", [["word-counter", "count"], ["citation", "cite"], ["latex-formula", "formula"]]),
+  A("write", "text", "write", "schreiben", "platform", [["word-counter", "count"], ["academic-style", "academic"], ["citation", "cite"], ["latex-formula", "formula"], ["format-check", "format"]]),
   A("mask", "text", "anonymise", "anonymisieren", "platform", [["anonymize-text", "hide"]]),
   A("textshop", "text", "text shop", "textwerkstatt", "platform", [["case-converter", "case"]]),
   A("compare", "text", "compare", "vergleichen", "platform", [["diff-checker", "diff"]]),

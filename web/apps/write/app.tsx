@@ -9,11 +9,14 @@ import { downloadBlob, downloadText } from "@/lib/utils";
 import { AppFrame, type FileIn } from "@/platform/app-frame";
 import { oneOf } from "@/platform/conform";
 import { useDocuments, useEntryMode } from "@/platform/documents";
+import { usePref } from "@/platform/prefs";
 import { bibliography, htmlOf, markdownOf, plain, readSources, source, STYLES, type Lang, type Source, type Style } from "./cite";
 import { looksLikeSources } from "./looks-like-sources";
 import { AcademicView } from "./academic-view";
 import { CitePanel } from "./cite-panel";
 import { png, pictureSvg } from "./formula-files";
+import { FormatView, isDocx, isPdf, type FormatFile, type Origin } from "./format-view";
+import { sanitize, type Rules } from "./format/rules";
 import { FormulaPanel } from "./formula-panel";
 import { looksLikeTex } from "./looks-like-tex";
 import { mathKey, setMath, useMath, type Shown } from "./use-tex";
@@ -21,20 +24,38 @@ import { analyse, markdown, scoreLabel, WORD } from "./text";
 
 /** plumari schreiben: a writing desk with live counts, goals, readability, Markdown preview and the sources of a paper. */
 type View = "write" | "analyse" | "preview";
-type Focus = "general" | "academic";
-type St = { mode: "count" | "cite" | "formula"; tex: string; view: View; text: string; goal: string; focus: Focus; sources: Source[]; style: Style; citeLang: Lang | "" };
+const MODES = ["count", "academic", "format", "cite", "formula"] as const;
+type Mode = (typeof MODES)[number];
+/** What "Prüfen" can check. All but "general" are modes, so that each can be a tool of its own; "format" works on a file. */
+type Check = "general" | "academic" | "format";
+type St = { mode: Mode; tex: string; view: View; text: string; goal: string; sources: Source[]; style: Style; citeLang: Lang | ""; file?: FormatFile; rules?: Rules; origin?: Origin };
 const APP = "write";
-const initial = (mode: St["mode"] = "count"): St => ({ mode, tex: "", view: "write", text: "", goal: "", focus: "general", sources: [], style: "apa", citeLang: "" });
+const NO_RULES: Rules = {};
+const initial = (mode: St["mode"] = "count"): St => ({ mode, tex: "", view: "write", text: "", goal: "", sources: [], style: "apa", citeLang: "" });
+
+/** A file and rules may come from a link or a backup. */
+const format = (o: Partial<St>): Pick<St, "file" | "rules" | "origin"> => {
+  const list = (x: unknown) => (Array.isArray(x) ? x.filter((t): t is string => typeof t === "string").slice(0, 200) : []);
+  const from = Object.fromEntries(Object.entries(o.origin?.from ?? {}).filter(([, v]) => typeof v === "string"));
+  return {
+    file: o.file?.blob instanceof Blob && typeof o.file.name === "string" ? { name: o.file.name, blob: o.file.blob } : undefined,
+    rules: o.rules ? sanitize(o.rules) : undefined,
+    origin: o.origin ? { from, rest: list(o.origin.rest) } : undefined,
+  };
+};
 
 const migrate = (x: unknown): St => {
-  const o = { ...initial(), ...(x as Partial<St>) };
-  return { ...o, mode: oneOf(o.mode, ["count", "cite", "formula"], "count"), sources: (Array.isArray(o.sources) ? o.sources : []).filter((q) => q && typeof q === "object").slice(0, 2000).map(source), style: oneOf(o.style, STYLES, "apa"), citeLang: oneOf(o.citeLang, ["", "de", "en"], ""), view: oneOf(o.view, ["write", "analyse", "preview"], "write"), focus: oneOf(o.focus, ["general", "academic"], "general") };
+  // The academic check used to be a setting of the analysis (0.3.0).
+  const { focus, ...rest } = (x ?? {}) as Partial<St> & { focus?: string };
+  const o = { ...initial(), ...rest };
+  const mode = oneOf(o.mode, MODES, "count");
+  return { ...o, mode: focus === "academic" && mode === "count" && o.view === "analyse" ? "academic" : mode, ...format(o), sources: (Array.isArray(o.sources) ? o.sources : []).filter((q) => q && typeof q === "object").slice(0, 2000).map(source), style: oneOf(o.style, STYLES, "apa"), citeLang: oneOf(o.citeLang, ["", "de", "en"], ""), view: oneOf(o.view, ["write", "analyse", "preview"], "write") };
 };
 
 const S = {
   en: {
-    focus: "Check for", focuses: { general: "Readability", academic: "Academic style" },
-    view: "View", views: { write: "Write", analyse: "Analyse", preview: "Preview", cite: "Sources", formula: "Formulas" }, wordFile: "Word equation (.docx)", refs: "References",
+    focus: "Check for", focuses: { general: "Readability", academic: "Academic style", format: "Formatting" },
+    view: "View", views: { write: "Write", analyse: "Check", preview: "Preview", cite: "Sources", formula: "Formulas" }, wordFile: "Word equation (.docx)", refs: "References",
     placeholder: "Start typing or paste a text. Markdown works: # heading, **bold**, - list.",
     text: "Your text",
     words: "Words", chars: "Characters", noSpace: "without spaces", sentences: "Sentences", paras: "Paragraphs", read: "Reading time", speak: "Speaking time",
@@ -45,11 +66,11 @@ const S = {
     long: "Long sentences (over 25 words)", noLong: "No sentence is longer than 25 words.",
     filler: "Filler words", noFiller: "No filler words found.",
     top: "Most used words",
-    empty: "Write something to see the analysis.",
+    empty: "Write something to see the result.",
   },
   de: {
-    focus: "Prüfen auf", focuses: { general: "Lesbarkeit", academic: "Wissenschaftlicher Stil" },
-    view: "Ansicht", views: { write: "Schreiben", analyse: "Analyse", preview: "Vorschau", cite: "Quellen", formula: "Formeln" }, wordFile: "Word-Formel (.docx)", refs: "Literaturverzeichnis",
+    focus: "Prüfen auf", focuses: { general: "Lesbarkeit", academic: "Wissenschaftlicher Stil", format: "Formatierung" },
+    view: "Ansicht", views: { write: "Schreiben", analyse: "Prüfen", preview: "Vorschau", cite: "Quellen", formula: "Formeln" }, wordFile: "Word-Formel (.docx)", refs: "Literaturverzeichnis",
     placeholder: "Einfach lostippen oder Text einfügen. Markdown geht auch: # Überschrift, **fett**, - Liste.",
     text: "Dein Text",
     words: "Wörter", chars: "Zeichen", noSpace: "ohne Leerzeichen", sentences: "Sätze", paras: "Absätze", read: "Lesezeit", speak: "Sprechzeit",
@@ -60,17 +81,19 @@ const S = {
     long: "Lange Sätze (über 25 Wörter)", noLong: "Kein Satz ist länger als 25 Wörter.",
     filler: "Füllwörter", noFiller: "Keine Füllwörter gefunden.",
     top: "Häufigste Wörter",
-    empty: "Schreib etwas, dann erscheint hier die Analyse.",
+    empty: "Schreib etwas, dann erscheint hier das Ergebnis.",
   },
 };
 
 export default function WriteApp({ mode: entry }: { mode?: string }) {
   const { lang } = useLang();
   const s = S[lang];
-  const docs = useDocuments<St>(APP, { initial: () => initial(entry === "cite" || entry === "formula" ? entry : "count"), migrate });
+  const docs = useDocuments<St>(APP, { initial: () => initial(oneOf<Mode>(entry, MODES, "count")), migrate });
   useEntryMode(docs, entry);
   const st = docs.active.state;
   const patch = (p: Partial<St>, key?: string) => docs.store.set((o) => ({ ...o, ...p }), key);
+  const [saved, setLast] = usePref<Rules>("write:rules", NO_RULES);
+  const last = useMemo(() => sanitize(saved), [saved]);
   const text = useDeferredValue(st.text);
   const a = useMemo(() => analyse(text, lang), [text, lang]);
   const math = useMath(text, st.view === "preview" && st.mode === "count");
@@ -84,7 +107,9 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
   const goal = parseInt(st.goal, 10);
   const progress = goal > 0 ? Math.min(1, a.words / goal) : 0;
 
-  const analysing = st.mode === "count" && st.view === "analyse";
+  const formatting = st.mode === "format";
+  const academic = st.mode === "academic";
+  const analysing = formatting || academic || (st.mode === "count" && st.view === "analyse");
   // Text with long sentences marked, keeping the original line breaks.
   const marked: { t: string; long: boolean }[] = [];
   if (st.view === "analyse") {
@@ -111,7 +136,18 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
   };
   /** At the end of the text, on a line of its own. */
   const insertFormula = () => patch({ mode: "count", view: "write", text: `${st.text.trimEnd() ? `${st.text.trimEnd()}\n\n` : ""}$$${st.tex.trim()}$$\n` });
+  /** A new paper usually has the same rules as the last one. */
+  const setRules = (rules: Rules, origin?: Origin, key?: string) => {
+    patch({ rules, origin }, key);
+    setLast(rules);
+  };
   const onOpen = (file: FileIn) => {
+    if (file.blob && (isDocx(file.name, file.mime) || isPdf(file.name, file.mime) || /\.doc$/i.test(file.name))) {
+      const own = { name: file.name, blob: file.blob };
+      // A file put on an open check is the one to be checked.
+      if (formatting) return patch({ file: own });
+      return docs.store.newDoc({ ...initial("format"), file: own }, file.name.replace(/\.[^.]+$/, ""));
+    }
     if (looksLikeTex(file.text.trim())) {
       const empty = st.mode === "formula" && !st.tex.trim();
       return empty ? patch({ tex: file.text.trim() }) : docs.store.newDoc({ ...initial("formula"), tex: file.text.trim() }, file.name.replace(/\.[^.]+$/, ""));
@@ -163,25 +199,25 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
     <AppFrame
       app={APP}
       docs={docs}
-      accept={["text/plain", "text/markdown", "text/x-tex", ".tex", ".txt", ".md", ".bib", ".ris"]}
+      accept={["text/plain", "text/markdown", "text/x-tex", ".tex", ".txt", ".md", ".bib", ".ris", ".docx", ".docm", ".dotx", ".doc", ".pdf"]}
       onOpen={onOpen}
-      share={() => st}
-      shareSettings={() => ({ mode: st.mode, view: st.view, goal: st.goal, focus: st.focus })}
-      next={!cite && !formula && st.text.trim() ? "text" : null}
+      share={() => ({ ...st, file: undefined })}
+      shareSettings={() => ({ mode: st.mode, view: st.view, goal: st.goal, rules: st.rules })}
+      next={!cite && !formula && !formatting && st.text.trim() ? "text" : null}
       toTray={() => (formula ? (st.tex.trim() ? { name: `${lang === "de" ? "formel" : "formula"}.tex`, mime: "text/x-tex", text: st.tex } : null) : (cite ? st.sources.length : st.text) ? { name: `${name}.md`, mime: "text/markdown", text: md() } : null)}
-      exports={formula ? formulaExports : [
+      exports={formula ? formulaExports : formatting && !st.text.trim() ? [] : [
         { id: "md", label: "Markdown (.md)", run: () => downloadText(md(), `${name}.md`, "text/markdown") },
         { id: "txt", label: "Text (.txt)", run: () => downloadText(txt(), `${name}.txt`) },
         { id: "html", label: "HTML (.html)", run: async () => downloadText(htmlDoc(cite ? undefined : await setMath(st.text).catch(() => undefined)), `${name}.html`, "text/html") },
       ]}
-      autoTitle={(x) => x.text.split("\n").find((l) => l.trim())?.replace(/^#+\s*/, "").slice(0, 28) || (x.mode === "cite" ? s.views.cite : x.mode === "formula" ? s.views.formula : null)}
+      autoTitle={(x) => x.text.split("\n").find((l) => l.trim())?.replace(/^#+\s*/, "").slice(0, 28) || (x.mode === "format" ? x.file?.name.replace(/\.[^.]+$/, "") ?? s.focuses.format : x.mode === "cite" ? s.views.cite : x.mode === "formula" ? s.views.formula : null)}
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <Segmented label={s.view} value={st.mode === "count" ? st.view : st.mode} onChange={(v) => patch(v === "cite" || v === "formula" ? { mode: v } : { mode: "count", view: v })} options={(Object.keys(s.views) as (View | "cite" | "formula")[]).map((v) => ({ value: v, label: s.views[v] }))} />
-          {analysing && <Segmented size="sm" label={s.focus} value={st.focus} onChange={(focus) => patch({ focus })} options={(Object.keys(s.focuses) as Focus[]).map((v) => ({ value: v, label: s.focuses[v] }))} />}
+          <Segmented label={s.view} value={st.mode === "count" ? st.view : st.mode === "cite" || st.mode === "formula" ? st.mode : "analyse"} onChange={(v: View | "cite" | "formula") => patch(v === "cite" || v === "formula" ? { mode: v } : { mode: "count", view: v })} options={(Object.keys(s.views) as (View | "cite" | "formula")[]).map((v) => ({ value: v, label: s.views[v] }))} />
+          {analysing && <Segmented size="sm" label={s.focus} value={formatting ? "format" : academic ? "academic" : "general"} onChange={(v: Check) => patch(v === "general" ? { mode: "count", view: "analyse" } : { mode: v })} options={(Object.keys(s.focuses) as Check[]).map((v) => ({ value: v, label: s.focuses[v] }))} />}
         </div>
-        {st.mode === "cite" ? <CitePanel sources={st.sources} style={st.style} citeLang={citeLang} lang={lang} onChange={patch} onInsert={insertList} /> : formula ? <FormulaPanel tex={st.tex} lang={lang} onChange={(tex, key) => patch({ tex }, key)} onInsert={insertFormula} /> : analysing && st.focus === "academic" ? <AcademicView text={text} lang={lang} onText={(v) => patch({ text: v })} /> : <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        {st.mode === "cite" ? <CitePanel sources={st.sources} style={st.style} citeLang={citeLang} lang={lang} onChange={patch} onInsert={insertList} /> : formula ? <FormulaPanel tex={st.tex} lang={lang} onChange={(tex, key) => patch({ tex }, key)} onInsert={insertFormula} /> : formatting ? <FormatView file={st.file} text={st.text} rules={st.rules ?? last} origin={st.origin} lang={lang} onFile={(file) => patch({ file })} onText={(v) => patch({ text: v })} onRules={setRules} /> : academic ? <AcademicView text={text} lang={lang} onText={(v) => patch({ text: v })} /> : <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           {st.view === "write" && editor}
           {st.view === "preview" && (
             <Panel kind="output" title={s.views.preview}>

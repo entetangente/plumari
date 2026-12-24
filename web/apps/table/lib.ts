@@ -1,5 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { parseNum } from "@/lib/number";
+import { amounts } from "./amounts";
 
 /** A table is a grid of strings. Row 0 is the header when `header` is on. */
 export type Grid = string[][];
@@ -308,9 +309,14 @@ export function toSql(g: Grid, header: boolean, table: string, lang = "en") {
 /** Plain digits without an exponent. */
 const numText = (n: number) => (/e/.test(String(n)) ? n.toFixed(Math.abs(n) < 1 ? 20 : 0).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") : String(n));
 
-/** Minimal .xlsx with one sheet. Numbers and dates become real Excel values, everything else is text. */
+/** Minimal .xlsx with one sheet. Numbers, amounts, percentages and dates become real Excel values, everything else is text. */
 export function toXlsx(g: Grid, header: boolean, lang = "en"): Blob {
   const cols = columns(g, header, lang);
+  const read = cols.map((_, i) => amounts(body(g, header).map((r) => r[i] ?? ""), lang));
+  // A post code or phone number in the column: then its other digits are no quantities either.
+  const codes = cols.map((_, i) => body(g, header).some((r) => isCode((r[i] ?? "").trim())));
+  const formats: string[] = [];
+  const styleOf = (f: string) => 4 + (formats.includes(f) ? formats.indexOf(f) : formats.push(f) - 1);
   // Control characters are not allowed in XML; Excel would call the whole file damaged.
   const x = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const rows = g
@@ -319,22 +325,26 @@ export function toXlsx(g: Grid, header: boolean, lang = "en"): Blob {
       const style = header && y === 0 ? ' s="1"' : "";
       if (!(header && y === 0) && c.trim() && !cols[i].code) {
         const col = cols[i];
-        // Amounts with a currency or percent sign stay text, otherwise the sign would be lost.
-        const n = col.nums[y - (header ? 1 : 0)] ?? typed(c);
-        if (typeof n === "number" && !/[^\d.,\s'’+-]/.test(c)) return `<c r="${ref}"><v>${n}</v></c>`;
+        const at = y - (header ? 1 : 0), a = read[i][at];
+        if (a?.format) return `<c r="${ref}" s="${styleOf(a.format)}"><v>${a.n}</v></c>`;
+        // In a column of numbers they all count; between words only what is clearly one.
+        const n = col.kind === "integer" || col.kind === "number" ? col.nums[at] : codes[i] ? null : a?.n;
+        if (n != null && !/[^\d.,\s'’+−-]/.test(c)) return `<c r="${ref}"><v>${n}</v></c>`;
         const d = col.kind === "date" ? toSerial(dateKey(c)) : NaN;
         if (d >= 61) return `<c r="${ref}" s="${Number.isInteger(d) ? 2 : 3}"><v>${d}</v></c>`;
       }
       return c === "" ? "" : `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${x(c)}</t></is></c>`;
     }).join("")}</row>`)
     .join("");
+  // Numbers that do not fit their column show up as ####.
+  const widths = cols.map((_, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.min(60, Math.max(9, ...g.slice(0, 5000).map((r) => (r[i] ?? "").length)) + 3)}" customWidth="1"/>`).join("");
   const files: Record<string, string> = {
     "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
     "_rels/.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     "xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="plumari" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     "xl/_rels/workbook.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
-    "xl/styles.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="14" applyNumberFormat="1"/><xf numFmtId="22" applyNumberFormat="1"/></cellXfs></styleSheet>`,
-    "xl/worksheets/sheet1.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${header ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : ""}<sheetData>${rows}</sheetData></worksheet>`,
+    "xl/styles.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${formats.length ? `<numFmts count="${formats.length}">${formats.map((f, i) => `<numFmt numFmtId="${164 + i}" formatCode="${x(f).replace(/"/g, "&quot;")}"/>`).join("")}</numFmts>` : ""}<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="${4 + formats.length}"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="14" applyNumberFormat="1"/><xf numFmtId="22" applyNumberFormat="1"/>${formats.map((_, i) => `<xf numFmtId="${164 + i}" applyNumberFormat="1"/>`).join("")}</cellXfs></styleSheet>`,
+    "xl/worksheets/sheet1.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${header ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : ""}<cols>${widths}</cols><sheetData>${rows}</sheetData></worksheet>`,
   };
   const zip = zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
   return new Blob([zip as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });

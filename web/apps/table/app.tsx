@@ -41,7 +41,7 @@ import {
   toXlsx,
   type Grid,
 } from "./lib";
-import { imageToPdf, openPdf } from "@/apps/pdf/lib";
+import { imageToPdf, openWithFonts } from "@/apps/pdf/lib";
 import { toDocx } from "./docx";
 import { best, holds, MAX_PAGES, PdfProblem, readPdf, tablesIn, type Found } from "./pdf";
 import { Original, SourceBar, type Source } from "./pdf-panel";
@@ -212,6 +212,7 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
     const before = docs.active;
     setProblem(null);
     setReading({ i: 1, of: 1 });
+    let doc: Awaited<ReturnType<typeof openWithFonts>> | undefined;
     try {
       let pages = 1;
       let blob = f.blob;
@@ -226,9 +227,9 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
       if (isImage(f)) ({ blob, px } = await imageToPdf(f.blob));
       const list = px ? await fromPicture(px) : await readPdf(
         async () => {
-          const d = await openPdf(f.blob);
-          pages = d.numPages;
-          return d;
+          doc = await openWithFonts(f.blob);
+          pages = doc.numPages;
+          return doc;
         },
         s.names,
         (i, of) => setReading({ i, of }),
@@ -252,6 +253,7 @@ export default function TableApp({ mode = "edit" }: { mode?: string }) {
     } catch (e) {
       setProblem(s.pdf.problem[e instanceof PdfProblem ? e.why : "broken"](f.name));
     } finally {
+      void doc?.loadingTask.destroy();
       busy.current = false;
       setReading(null);
     }
@@ -773,7 +775,7 @@ function Editor({
             {q && (
               <span className="text-sm text-muted">{s.matches(matches)}</span>
             )}
-            <div className="ml-auto flex gap-2">
+            <div className="ml-auto flex flex-wrap gap-2">
               <Button
                 size="sm"
                 onClick={() =>
