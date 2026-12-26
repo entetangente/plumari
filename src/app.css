@@ -111,8 +111,9 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 .nest-more > section > ul > li:not([data-cat]):hover::after { animation: sheen-pass 0.9s var(--ease-out); }
 
 /* ---------- Tool page ---------- */
-/* An empty check is as wide as a filled one. */
-.tool-work .flex-col > .self-start { align-self: stretch; }
+/* The field in a check is taller than its frame, so the frame shows the focus. */
+.tool-work textarea.absolute:focus-visible { outline: none; }
+.tool-work section:has(textarea.absolute:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 .tool-page { background: radial-gradient(70% 260px at 100% 0, color-mix(in oklab, var(--cat-solid) 26%, transparent), transparent 75%), radial-gradient(50% 200px at 0 0, color-mix(in oklab, var(--cat-solid) 9%, transparent), transparent 75%); }
 /* The documents sit on the page without a box of their own, and buttons that cannot do anything stay away. */
 .doc-bar { border-color: transparent; background: transparent; padding-inline: 0; }
