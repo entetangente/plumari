@@ -37,6 +37,7 @@ export const TOOL_SLUGS: Record<string, Slug> = {
   "pdf-compress": { en: "compress-pdf", de: "pdf-verkleinern" },
   "csv-json": { en: "csv-to-json", de: "csv-zu-json" },
   "academic-style": { en: "academic-style-checker", de: "wissenschaftlicher-stil" },
+  "shorten-text": { en: "shorten-text", de: "text-kuerzen" },
   citation: { en: "citation-generator", de: "zitieren" },
   "format-check": { en: "check-formatting", de: "formatierung-pruefen" },
   "latex-formula": { en: "latex-formula-editor", de: "latex-formeln" },

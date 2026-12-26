@@ -25,7 +25,7 @@ const cache = new Map<string, Rule[]>();
 const cached = (key: string, list: string) => cache.get(key) ?? cache.set(key, rules(list)).get(key)!;
 
 /** Everything that is not the author's own prose becomes spaces, so positions stay the same. */
-export function ownWords(text: string) {
+export function ownWords(text: string, formulas = false) {
   const blank = (s: string) => s.replace(/[^\n]/g, " ");
   const refs = /^[#\s\d.]*(?:Literaturverzeichnis|Literatur|Quellenverzeichnis|Quellen|References|Bibliography|Works cited)[:*\s]*$/gim;
   let end = text.length;
@@ -33,14 +33,14 @@ export function ownWords(text: string) {
   for (const m of text.matchAll(refs)) if (m.index > text.length * 0.4) end = m.index;
   return text.slice(0, end)
     .replace(/```[\s\S]*?(?:```|$)|`[^`\n]+`/g, blank)
-    .replace(/\$\$[\s\S]+?\$\$|\$[^$\n]+\$/g, blank)
+    .replace(/\$\$[\s\S]+?\$\$|\$[^$\n]+\$/g, formulas ? (m) => m : blank)
     .replace(/^>.*$/gm, blank)
     .replace(/„[^“”"\n]{1,1500}[“”"]|“[^”\n]{1,1500}”|»[^«\n]{1,1500}«|«[^»\n]{1,1500}»|"[^"\n]{1,1500}"/g, blank)
     .replace(/https?:\/\/\S+|www\.\S+|\S+@\S+\.\w+/g, blank) + blank(text.slice(end));
 }
 
 /** (Müller 2020), Müller (2020), [3], [@key], vgl., a footnote mark */
-const CITED = /\([^()\n]*\b(?:1[5-9]|20)\d\d[a-z]?\b[^()\n]*\)|\[(?:\d|@|\^)|\\(?:cite|footnote|parencite|autocite)|\bvgl\.|\bebd\b|\bibid\b|\bet al\b|[¹²³⁴-⁹]/i;
+export const CITED = /\([^()\n]*\b(?:1[5-9]|20)\d\d[a-z]?\b[^()\n]*\)|\[(?:\d|@|\^)|\\(?:cite|footnote|parencite|autocite)|\bvgl\.|\bebd\b|\bibid\b|\bet al\b|[¹²³⁴-⁹]/i;
 
 /** The word without its inflection, as far as the lists need it. */
 function* forms(w: string, lang: Lang) {

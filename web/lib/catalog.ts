@@ -117,6 +117,7 @@ const RAW: Raw[] = [
   ["grade-calculator", "calc", 82, "2026-12-23", "Grade Calculator", "Average weighted by ECTS, the grades you still need, and grades from abroad.", "Notenrechner", "Notenschnitt nach ECTS, nötige Noten für dein Ziel und Noten aus dem Ausland umrechnen.", "grade average gpa ects notenschnitt notendurchschnitt durchschnitt note noten studium bayerische formel bavarian formula abschlussnote uni"],
   ["study-timer", "everyday", 79, "2026-12-23", "Study Timer", "Study in rounds with breaks in between, with a sound at the end.", "Lerntimer", "In Runden lernen, mit Pausen dazwischen und einem Ton am Ende.", "pomodoro timer study focus lernen pause konzentration countdown break studium wecker"],
   ["academic-style", "text", 83, "2026-12-23", "Academic Style", "Check whether a paper sounds academic, with everyday language, missing references and specialist terms marked.", "Wissenschaftlicher Stil", "Prüfen, ob eine Arbeit wissenschaftlich klingt, mit markierter Umgangssprache, fehlenden Belegen und Fachwörtern.", "academic writing style jargon wissenschaftlich schreiben schreibstil fachsprache fachwörter fachbegriffe umgangssprache"],
+  ["shorten-text", "text", 78, "2026-12-26", "Shorten Text", "See what can be said in fewer words and where a specialist term fits.", "Text kürzen", "Sehen, was sich kürzer sagen lässt und wo ein Fachbegriff passt.", "shorten text kürzen kürzer concise wordy füllwörter fachbegriffe fachwörter einfügen ergänzen"],
   ["citation", "text", 81, "2026-12-23", "Citation Helper", "References in APA, Harvard and DIN ISO 690, also from BibTeX and RIS.", "Zitierhelfer", "Literaturangaben in APA, Harvard und DIN ISO 690, auch aus BibTeX und RIS.", "citation reference bibliography zitieren literaturverzeichnis quellen quellenangabe apa harvard din iso 690 bibtex ris hausarbeit"],
   ["format-check", "text", 79, "2026-12-24", "Check Formatting", "Check a paper against your guide and save a corrected Word file.", "Formatierung prüfen", "Eine Arbeit mit den Vorgaben vergleichen und eine korrigierte Word-Datei speichern.", "formatting format check guide word docx formatierung vorgaben"],
   ["latex-formula", "text", 80, "2026-12-23", "LaTeX Formulas", "Type a formula in LaTeX and take it along as a picture or for Word.", "LaTeX-Formeln", "Formel in LaTeX eintippen, sofort gesetzt sehen und als Bild oder für Word mitnehmen.", "latex tex formula equation math formel formeln gleichung mathe mathematik formeleditor equation editor chemistry chemie reaktionsgleichung mathml"],
@@ -164,7 +165,7 @@ export const catById = (id: CatId) => CATEGORIES.find((c) => c.id === id)!;
 export const catBySlug = (slug: string) => CATEGORIES.find((c) => c.id === categoryIdFromSlug(slug));
 export const toolById = (id: string) => TOOLS.find((t) => t.id === id);
 /** Tools that show up when they are needed (next step, a dropped file, a task, the search), not in the lists. */
-const QUIET = new Set(["pdf-scan", "format-check"]);
+const QUIET = new Set(["pdf-scan", "format-check", "shorten-text"]);
 export const LISTED = TOOLS.filter((t) => !QUIET.has(t.id));
 export const toolsInCat = (id: CatId) => LISTED.filter((t) => t.cat === id).sort((a, b) => b.pop - a.pop);
 
@@ -266,7 +267,7 @@ export const APPS: AppDef[] = [
   A("invoice", "files", "e-invoice", "e-rechnung", "platform", [["e-invoice", "read"]]),
   A("archive", "files", "archive", "archiv", "platform", [["unzip", "open"], ["zip-files", "pack"]]),
   A("media", "files", "media", "medien", "platform", [["video-cut", "cut"], ["video-convert", "convert"], ["extract-audio", "audio"], ["video-to-gif", "gif"]]),
-  A("write", "text", "write", "schreiben", "platform", [["word-counter", "count"], ["academic-style", "academic"], ["citation", "cite"], ["latex-formula", "formula"], ["format-check", "format"]]),
+  A("write", "text", "write", "schreiben", "platform", [["word-counter", "count"], ["academic-style", "academic"], ["shorten-text", "shorten"], ["citation", "cite"], ["latex-formula", "formula"], ["format-check", "format"]]),
   A("mask", "text", "anonymise", "anonymisieren", "platform", [["anonymize-text", "hide"]]),
   A("textshop", "text", "text shop", "textwerkstatt", "platform", [["case-converter", "case"]]),
   A("compare", "text", "compare", "vergleichen", "platform", [["diff-checker", "diff"]]),

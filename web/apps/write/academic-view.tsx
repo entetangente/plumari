@@ -1,11 +1,12 @@
 "use client";
 
-import { memo, useMemo, useRef, useState } from "react";
-import { Panel } from "@/components/tool/panel";
-import { Button } from "@/components/ui/button";
+import { useMemo, useState } from "react";
 import type { Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { check, group, type Hit, type Kind, type Reason, type Verdict } from "./academic";
+import { check, group, type Kind, type Reason, type Verdict } from "./academic";
+import { MarkedText, Start, useJump, type Mark } from "./marked";
+import { runOwn, type OwnRule } from "./own-rules";
+import { OwnRules } from "./own-rules-view";
 
 const S = {
   en: {
@@ -59,82 +60,49 @@ const LOOK: Record<Kind, string> = {
   term: "bg-cat-tint decoration-cat decoration-1",
 };
 
-/** A long thesis has thousands of marks; they only change with the text. */
-const Marked = memo(function Marked({ text, marks }: { text: string; marks: Hit[] }) {
-  const out: React.ReactNode[] = [];
-  let at = 0;
-  for (const h of marks) {
-    if (h.from > at) out.push(text.slice(at, h.from));
-    out.push(<mark key={h.from} data-at={h.from} className={cn("rounded-[3px] text-ink underline underline-offset-4", LOOK[h.kind])}>{text.slice(h.from, h.to)}</mark>);
-    at = h.to;
-  }
-  out.push(text.slice(at));
-  return <>{out}</>;
-});
+const OWN = "bg-err-soft decoration-err decoration-2";
 
-export function AcademicView({ text, lang, onText }: { text: string; lang: Locale; onText: (text: string) => void }) {
+export function AcademicView({ text, lang, rules, onText, onRules }: { text: string; lang: Locale; rules: OwnRule[]; onText: (text: string) => void; onRules: (r: OwnRule[]) => void }) {
   const s = S[lang];
   const r = useMemo(() => check(text, lang), [text, lang]);
-  const box = useRef<HTMLDivElement>(null);
-  const last = useRef<Record<string, number>>({});
-  if (!text.trim()) return <Start s={s} onText={onText} />;
-
-  /** Every click goes on to the next place of the same word. */
-  const jump = (key: string, at: number[]) => {
-    const i = ((last.current[key] ?? -1) + 1) % at.length;
-    last.current[key] = i;
-    const el = box.current?.querySelector<HTMLElement>(`[data-at="${at[i]}"]`);
-    if (!el || !box.current) return;
-    box.current.querySelector("[data-now]")?.removeAttribute("data-now");
-    el.setAttribute("data-now", "");
-    const b = box.current;
-    b.scrollTop += el.getBoundingClientRect().top - b.getBoundingClientRect().top - b.clientHeight / 3;
-    // On a phone the text is above the list and may be out of sight.
-    b.scrollIntoView({ block: "nearest" });
-  };
+  const own = useMemo(() => runOwn(r.text, rules), [r, rules]);
+  const marks = useMemo(() => {
+    // The own rules come first: they are what this paper is measured by.
+    const out: Mark[] = [];
+    for (const a of own.flatMap((x) => x.at).sort((a, b) => a.from - b.from || b.to - a.to)) if (a.from >= (out.at(-1)?.to ?? 0)) out.push({ ...a, look: OWN });
+    let i = 0;
+    const rest = r.marks.filter((h) => {
+      while (i < out.length && out[i].to <= h.from) i++;
+      return i >= out.length || out[i].from >= h.to;
+    }).map((h) => ({ from: h.from, to: h.to, look: LOOK[h.kind] }));
+    return [...out, ...rest].sort((a, b) => a.from - b.from);
+  }, [own, r]);
+  const { box, jump } = useJump();
+  const mine = <OwnRules rules={rules} results={text.trim() ? own : undefined} lang={lang} onRules={onRules} onJump={jump} />;
+  if (!text.trim()) return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <Start id="w-academic" title={s.title} empty={s.empty} run={s.run} onText={onText} />
+      <div className="flex min-w-0 flex-col gap-3">{mine}</div>
+    </div>
+  );
   const groups = [...PROBLEMS, "term" as const].map((kind) => ({ kind, items: group(r.text, r.marks, kind) })).filter((g) => g.items.length);
   const [head, sub] = s.verdict[r.verdict];
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <Panel kind="output" title={s.title} className="self-start">
-        <div ref={box} tabIndex={0} role="region" aria-label={s.title} lang={r.lang} className="h-[420px] overflow-auto p-5 text-[17px] leading-[1.8] whitespace-pre-wrap [overflow-wrap:anywhere] lg:h-[560px] [&_[data-now]]:outline-2 [&_[data-now]]:outline-offset-2 [&_[data-now]]:outline-[var(--focus)]">
-          <Marked text={r.text} marks={r.marks} />
-        </div>
-      </Panel>
+      <MarkedText box={box} title={s.title} lang={r.lang} text={r.text} marks={marks} />
       <div className="flex min-w-0 flex-col gap-3">
         <div role="status" className="flex flex-col gap-1 rounded-md border-2 border-cat bg-cat-tint p-4">
           <p className="text-xl font-bold">{head}</p>
           <p className="text-sm">{sub}</p>
           {r.verdict !== "short" && <p className="text-[13px] text-muted">{s.rate(new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(r.terms))}</p>}
         </div>
-        {!groups.some((g) => g.kind !== "term" && g.kind !== "person") && r.verdict !== "short" && <p className="text-sm text-muted">{s.clean}</p>}
+        {mine}
+        {!groups.some((g) => g.kind !== "term" && g.kind !== "person") && r.verdict !== "short" && !own.some((x) => x.state === "bad") && <p className="text-sm text-muted">{s.clean}</p>}
         {groups.map((g) => <Group key={g.kind} {...g} s={s} lang={r.lang} onJump={jump} />)}
         <p className="text-[13px] text-muted">{s.note}</p>
       </div>
     </div>
-  );
-}
-
-/** Pasting shows the result at once, typing waits for the button. */
-function Start({ s, onText }: { s: Strings; onText: (text: string) => void }) {
-  const [draft, setDraft] = useState("");
-  const pasted = useRef(false);
-  return (
-    <Panel title={s.title} titleFor="w-academic" actions={<Button size="sm" variant="primary" disabled={!draft.trim()} onClick={() => onText(draft)}>{s.run}</Button>}>
-      <textarea
-        id="w-academic"
-        value={draft}
-        placeholder={s.empty}
-        onPaste={() => (pasted.current = true)}
-        onChange={(e) => {
-          if (pasted.current && e.target.value.trim()) onText(e.target.value);
-          else setDraft(e.target.value);
-          pasted.current = false;
-        }}
-        className="block h-[420px] w-full resize-y bg-surface p-5 text-[17px] leading-[1.7] outline-none placeholder:text-subtle lg:h-[560px]"
-      />
-    </Panel>
   );
 }
 

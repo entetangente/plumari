@@ -101,6 +101,10 @@ export const TOOL_HOW: Record<string, L10n<string[]>> = {
     en: ["Paste your text.", "Read the verdict and look through the marked places.", "Click a word in the list to go to it in the text."],
     de: ["Text einfügen.", "Urteil lesen und die markierten Stellen durchgehen.", "Ein Wort in der Liste anklicken, um im Text dorthin zu springen."],
   },
+  "shorten-text": {
+    en: ["Paste your text.", "Go through the suggestions and take what fits.", "Read it again and copy the text."],
+    de: ["Text einfügen.", "Vorschläge durchgehen und übernehmen, was passt.", "Noch einmal lesen und den Text kopieren."],
+  },
   "word-counter": {
     en: ["Type or paste your text.", "All counts update as you write."],
     de: ["Text eingeben oder einfügen.", "Alle Werte aktualisieren sich beim Schreiben."],
