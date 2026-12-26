@@ -87,26 +87,64 @@ patch('if (num(parms(d, list.length - 1) ?? d, "ColorTransform") === 0) continue
 patch('d.delete(N("DecodeParms"));\n        d.set(N("Width")', 'd.delete(N("DecodeParms"));\n        d.delete(N("ColorTransform"));\n        d.set(N("Width")');
 writeFileSync(small, code);
 
-// Writing a paper is a place of its own, with one entry in the menu and everything else as tabs inside.
+// Papers have a mode of their own (src/science), which uses the checks from here. This app keeps the plain texts.
 const edit = (file, ...changes) => {
   const path = join(to, file);
   code = readFileSync(path, "utf8");
   for (const [a, b] of changes) patch(a, b);
   writeFileSync(path, code);
 };
+const line = (file, re) => {
+  const m = re.exec(readFileSync(join(to, file), "utf8"));
+  if (!m) throw new Error(`The web app changed, please adjust: ${re}`);
+  return m[0];
+};
 edit("apps/write/app.tsx",
-  ['type Check = "general" | "academic" | "shorten" | "format";\n', ""],
-  ['/** What "Prüfen" can check. All but "general" are modes, so that each can be a tool of its own; "format" works on a file. */\n', ""],
-  ['focus: "Check for", focuses: { general: "Readability", academic: "Academic style",', 'focuses: { academic: "Style",'],
-  ['focus: "Prüfen auf", focuses: { general: "Lesbarkeit", academic: "Wissenschaftlicher Stil",', 'focuses: { academic: "Stil",'],
-  ['  const analysing = formatting || academic || shortening || (st.mode === "count" && st.view === "analyse");\n', `  // Papers have their own tabs. A document that is already being checked as one keeps them everywhere.
-  const paper = (entry !== undefined && entry !== "count") || st.mode !== "count";
-  const { analyse: _, cite: sources, formula: formulas, ...simple } = s.views;
-  const tabs: [string, string][] = paper
-    ? [["write", s.views.write], ["academic", s.focuses.academic], ["shorten", s.focuses.shorten], ["format", s.focuses.format], ["cite", sources], ["formula", formulas], ["preview", s.views.preview]]
-    : [["write", simple.write], ["analyse", s.views.analyse], ["preview", simple.preview]];
-`],
-  [/<Segmented label=\{s\.view\}[^\n]*\n[^\n]*analysing && <Segmented[^\n]*/.exec(readFileSync(join(to, "apps/write/app.tsx"), "utf8"))[0], '<Segmented label={s.view} value={st.mode === "count" ? st.view : st.mode} onChange={(v: string) => patch(v === "write" || v === "analyse" || v === "preview" ? { mode: "count", view: v } : { mode: v as Mode })} options={tabs.map(([value, label]) => ({ value, label }))} />'],
+  ["type St = {", "export type St = {"],
+  ["const initial = (", "export const initial = ("],
+  ["const migrate = (", "export const migrate = ("],
+  ['import { analyse, markdown, scoreLabel } from "./text";\n', 'import { analyse, markdown, scoreLabel } from "./text";\nimport { moveToPapers, useKind } from "~/science/papers";\nimport { Button } from "@/components/ui/button";\n'],
+  ['import { useDocuments, useEntryMode } from "@/platform/documents";', 'import { useDocuments } from "@/platform/documents";'],
+  ["  const docs = useDocuments<St>(", "  const every = useDocuments<St>("],
+  ["  useEntryMode(docs, entry);", '  const docs = useKind(every, "count");'],
+  [line("apps/write/app.tsx", / {2}const analysing = [^\n]*\n/), "  const { cite: _cite, formula: _formula, ...views } = s.views;\n"],
+  [line("apps/write/app.tsx", /<Segmented label=\{s\.view\}[^\n]*\n[^\n]*analysing && <Segmented[^\n]*/), `<Segmented label={s.view} value={st.view} onChange={(v) => patch({ view: v as View })} options={Object.entries(views).map(([value, label]) => ({ value, label }))} />
+          {st.text.trim() && <Button size="sm" variant="ghost" className="ml-auto" onClick={() => moveToPapers(docs, lang, "academic")}>{lang === "de" ? "Als Arbeit prüfen" : "Check as a paper"}</Button>}`],
+  ["      onOpen={onOpen}\n", "      onOpen={(f) => {\n        onOpen(f);\n        moveToPapers(docs, lang);\n      }}\n"],
+);
+// The parts of the checks that the desk puts together in its own way.
+edit("apps/write/academic-view.tsx",
+  ["const S = {", "export const S = {"],
+  ["const LOOK: Record<Kind, string> = {", "export const LOOK: Record<Kind, string> = {"],
+  ["function Group({", "export function Group({"],
+);
+const lines = line("apps/write/shorten-view.tsx", / {2}const lines = \(part: Part\) => \{[\s\S]*?\n {2}\};\n/);
+edit("apps/write/shorten-view.tsx",
+  ["const S = {", "export const S = {"],
+  ["const PARTS: Part[]", "export const PARTS: Part[]"],
+  ["const LOOK: Record<Part, string> = {", "export const LOOK: Record<Part, string> = {"],
+  ["function Section({", "export function Section({"],
+  [lines, "  const lines = (part: Part) => linesOf(r, part);\n"],
+  ["export function ShortenView({", `export function linesOf(r: ReturnType<typeof shorten>, part: Part) {\n${lines.split("\n").slice(1, -2).map((l) => l.replace(/^ {2}/, "")).join("\n")}\n}\n\nexport function ShortenView({`],
+);
+edit("apps/write/format-view.tsx",
+  ["or write or paste a text under Write. It is then checked here.", "or write or paste a text. It is then checked here."],
+  ['ownText: "Your text from Write"', 'ownText: "Your text"'],
+  ["oder schreib oder füg einen Text unter „Schreiben“ ein, dann wird er hier geprüft.", "oder schreib oder füg einen Text ein, dann wird er hier geprüft."],
+  ["ownText: \"Dein Text aus „Schreiben“\"", 'ownText: "Dein Text"'],
+);
+// The open documents can stand somewhere else, and something else in their place.
+const tabs = line("platform/app-frame.tsx", / {8}<div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto[\s\S]*?<Plus size=\{18\} \/>\n {10}<\/Button>\n {8}<\/div>\n/);
+edit("platform/app-frame.tsx",
+  ['import { usePathname, useRouter } from "next/navigation";', 'import { usePathname, useRouter } from "next/navigation";\nimport { createPortal } from "react-dom";'],
+  ["  raw = false,\n  children,\n}: {", "  raw = false,\n  tabsIn,\n  bar,\n  children,\n}: {\n  /** where the open documents are listed instead of the bar; null while that place is not there yet */\n  tabsIn?: HTMLElement | null;\n  bar?: React.ReactNode;"],
+  [tabs, `        {tabsIn === undefined ? tabs : <div className="flex min-w-0 flex-1 items-center">{tabsIn && createPortal(tabs, tabsIn)}{bar}</div>}\n`],
+  ["  const title = (d: (typeof list)[number]) => docTitle(d, autoTitle, p.untitled);\n", `  const title = (d: (typeof list)[number]) => docTitle(d, autoTitle, p.untitled);\n  const tabs = (\n${tabs.replace(/^ {4}/gm, "")}  );\n`],
+);
+// "Weitermachen" leads a paper back to its desk instead of the plain texts.
+edit("platform/continue-section.tsx",
+  ['import { writePref } from "./prefs";', 'import { writePref } from "./prefs";\nimport { isPaper, paperHref } from "~/science/papers";'],
+  ["href={appHref(lang, a)}", 'href={d.app === "write" && isPaper(d.state as { mode: string }) ? paperHref("academic", lang) : appHref(lang, a)}'],
 );
 // What the new place holds is one way in, not four.
 edit("platform/areas.ts",

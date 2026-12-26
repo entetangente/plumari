@@ -7,6 +7,7 @@ import { Emblem } from "@/components/brand/emblem";
 import { appById, appHref } from "@/lib/catalog";
 import { idb, idbAvailable, onChange } from "./idb";
 import { writePref } from "./prefs";
+import { isPaper, paperHref } from "~/science/papers";
 import type { Doc } from "./documents";
 
 /** Start page: the documents you worked on last, one click back into them. Only shown when there are some. */
@@ -70,7 +71,7 @@ export function ContinueSection() {
           return (
             <li key={d.id} data-cat={a.cat}>
               <Link
-                href={appHref(lang, a)}
+                href={d.app === "write" && isPaper(d.state as { mode: string }) ? paperHref("academic", lang) : appHref(lang, a)}
                 onClick={() => writePref(`active:${d.app}`, d.id)}
                 className="tool-card sheen-hover flex h-full flex-col gap-2 rounded-md border border-line bg-surface p-4 hover:border-line-strong"
               >

@@ -1,6 +1,6 @@
-import { Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { ChevronRight, CircleHelp, FlaskConical, Settings2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleHelp, FlaskConical, Settings2, ShieldCheck } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useLang } from "@/components/providers/lang";
 import { useFavorites } from "@/components/providers/favorites";
@@ -32,10 +32,13 @@ import { Wing } from "~/wing";
 import { push, usePlace } from "~/router";
 import { Settings } from "~/settings";
 import { S, family } from "~/strings";
+import { S as PAPERS } from "~/science/strings";
 import { APP_VIEWS } from "~/tools";
 import { TEST } from "~/look";
 import { installNow, later, useUpdate } from "~/updates";
 import { receiveFiles } from "~/parcel";
+
+const ScienceApp = lazy(() => import("~/science/app"));
 
 export function Shell() {
   const { lang } = useLang();
@@ -44,6 +47,7 @@ export function Shell() {
   const [, first, second] = path.split("/").filter(Boolean);
   const area = second && (first === "bereich" || first === "area") ? areaBySlug(second) : undefined;
   const tool = second && !area ? toolById(toolIdFromSlug(second)) : undefined;
+  const science = !!tool && isScience(tool);
 
   useEffect(() => {
     if (!native) return;
@@ -77,11 +81,11 @@ export function Shell() {
   ]);
 
   return (
-    <div className="app-shell grid h-dvh grid-cols-[228px_minmax(0,1fr)] overflow-hidden">
-      <Rail tool={tool} place={first} />
+    <div data-mode={science ? "science" : undefined} className="app-shell grid h-dvh grid-cols-[228px_minmax(0,1fr)] overflow-hidden">
+      {science ? <PaperRail tool={tool} /> : <Rail tool={tool} place={first} />}
       <main id="main" tabIndex={-1} className="relative overflow-x-hidden overflow-y-auto outline-none">
         <div data-tauri-drag-region className="page-top absolute inset-x-0 top-0 z-10 h-7" />
-        {tool ? <ToolView key={`${tool.id}-${n}`} tool={tool} /> : area ? <AreaPage key={area.id} area={area} ideaHref={`/${lang}/idea`} /> : first === "settings" ? <Settings /> : first === "idea" ? <Idea /> : first === "help" ? <Help key={n} /> : first ? <Lost /> : <Nest />}
+        {science ? <PaperView key={`${tool.id}-${n}`} tool={tool} /> : tool ? <ToolView key={`${tool.id}-${n}`} tool={tool} /> : area ? <AreaPage key={area.id} area={area} ideaHref={`/${lang}/idea`} /> : first === "settings" ? <Settings /> : first === "idea" ? <Idea /> : first === "help" ? <Help key={n} /> : first ? <Lost /> : <Nest />}
       </main>
       <FlowCommands />
       <SavedNote />
@@ -126,7 +130,7 @@ function Nest() {
 }
 
 function ToolView({ tool }: { tool: Tool }) {
-  const { lang, t } = useLang();
+  const { lang } = useLang();
   const s = S[lang];
   const app = appForTool(tool.id);
   // Whoever came for a task reads that task, and the name of the tool below it.
@@ -136,29 +140,14 @@ function ToolView({ tool }: { tool: Tool }) {
   return (
     <div data-cat={tool.cat} className="tool-page min-h-full">
       <header className="tool-chrome tool-head flex items-center gap-4 px-7 pt-9 pb-4">
-        {isScience(tool) ? <span className="tile-shape inline-flex size-[42px] shrink-0 items-center justify-center bg-cat-tint text-cat"><FlaskConical size={24} aria-hidden /></span> : <Emblem cat={tool.cat} size={42} />}
+        <Emblem cat={tool.cat} size={42} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[23px] leading-tight font-bold">{task ? task.text[lang] : placeName(tool, lang)}</h1>
           <p className="truncate text-[14px] text-muted">{task ? placeName(tool, lang) : placeDesc(tool, lang)}</p>
         </div>
-        <Dialog.Root>
-          <Dialog.Trigger asChild>
-            <button type="button" aria-label={s.how} title={s.how} className="inline-flex size-10 items-center justify-center rounded-[10px] text-muted hover:bg-surface hover:text-ink"><CircleHelp size={18} /></button>
-          </Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Overlay className="overlay-fade fixed inset-0 z-50 bg-[#0b0918]/45" />
-            <Dialog.Content data-cat={tool.cat} aria-describedby={undefined} className="dialog-pop fixed top-[14vh] left-1/2 z-50 w-[min(520px,calc(100vw-32px))] -translate-x-1/2 rounded-[24px_0_24px_24px] border border-line bg-surface p-7 shadow-lg">
-              <Dialog.Title className="mb-4 text-xl font-bold">{s.how}</Dialog.Title>
-              <ol className="flex flex-col gap-3">
-                {(TOOL_HOW[tool.id]?.[lang] ?? []).map((step, i) => (
-                  <li key={i} className="flex gap-3 text-[15px] leading-relaxed"><span aria-hidden className="tile-shape inline-flex size-6 shrink-0 items-center justify-center bg-cat-tint text-[13px] font-bold text-cat">{i + 1}</span>{step}</li>
-                ))}
-              </ol>
-              <p className="mt-6 flex items-center gap-1.5 text-[13px] font-medium text-ok"><ShieldCheck size={15} aria-hidden />{s.local}</p>
-              <Dialog.Close className="mt-4 h-10 w-full rounded-sm bg-ink font-semibold text-bg">{t.nav.close}</Dialog.Close>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
+        <How cat={tool.cat} steps={TOOL_HOW[tool.id]?.[lang] ?? []}>
+          <button type="button" aria-label={s.how} title={s.how} className="inline-flex size-10 items-center justify-center rounded-[10px] text-muted hover:bg-surface hover:text-ink"><CircleHelp size={18} /></button>
+        </How>
         {/* Pins the whole app. A single tab pinned earlier can still be let go here. */}
         <FavButton id={isFav(tool.id) ? tool.id : door(tool).id} />
       </header>
@@ -168,6 +157,74 @@ function ToolView({ tool }: { tool: Tool }) {
         </AppErrorBoundary>
       </section>
     </div>
+  );
+}
+
+function How({ cat, steps, children }: { cat: CatId; steps: string[]; children: React.ReactNode }) {
+  const { lang, t } = useLang();
+  const s = S[lang];
+  return (
+    <Dialog.Root>
+      <Dialog.Trigger asChild>{children}</Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="overlay-fade fixed inset-0 z-50 bg-[#0b0918]/45" />
+        <Dialog.Content data-cat={cat} aria-describedby={undefined} className="dialog-pop fixed top-[14vh] left-1/2 z-50 w-[min(520px,calc(100vw-32px))] -translate-x-1/2 rounded-[24px_0_24px_24px] border border-line bg-surface p-7 shadow-lg">
+          <Dialog.Title className="mb-4 text-xl font-bold">{s.how}</Dialog.Title>
+          <ol className="flex flex-col gap-3">
+            {steps.map((step, i) => (
+              <li key={i} className="flex gap-3 text-[15px] leading-relaxed"><span aria-hidden className="tile-shape inline-flex size-6 shrink-0 items-center justify-center bg-cat-tint text-[13px] font-bold text-cat">{i + 1}</span>{step}</li>
+            ))}
+          </ol>
+          <p className="mt-6 flex items-center gap-1.5 text-[13px] font-medium text-ok"><ShieldCheck size={15} aria-hidden />{s.local}</p>
+          <Dialog.Close className="mt-4 h-10 w-full rounded-sm bg-ink font-semibold text-bg">{t.nav.close}</Dialog.Close>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+function PaperView({ tool }: { tool: Tool }) {
+  const { lang } = useLang();
+  return (
+    <div data-cat={tool.cat} className="tool-page min-h-full">
+      <section aria-label={placeName(tool, lang)} data-tool-root className="tool-work px-7 pt-8 pb-8">
+        <AppErrorBoundary app="write">
+          <Suspense fallback={<div aria-busy="true" className="h-[70vh]" />}><ScienceApp mode={appForTool(tool.id)!.mode} /></Suspense>
+        </AppErrorBoundary>
+      </section>
+    </div>
+  );
+}
+
+/** While a paper is open, the rail holds the papers and the way back, and nothing else. */
+function PaperRail({ tool }: { tool: Tool }) {
+  const { lang } = useLang();
+  const s = PAPERS[lang];
+  const { isFav } = useFavorites();
+  return (
+    <aside data-cat={tool.cat} className="rail paper-rail flex min-h-0 flex-col border-r border-line">
+      <div data-tauri-drag-region className="rail-top h-[46px] shrink-0" />
+      <div className="px-3">
+        <Link href={`/${lang}`} className="flex h-10 items-center gap-2 rounded-sm px-2 text-[14px] font-semibold text-muted hover:bg-surface-2 hover:text-ink"><ArrowLeft size={17} aria-hidden />{s.all}</Link>
+        <div className="mt-3 flex items-center gap-2 px-2">
+          <LiveBird size={28} lit={tool.cat} />
+          <span className="min-w-0 flex-1 text-[14.5px] leading-tight font-bold tracking-[-0.01em]">{placeName(tool, lang)}</span>
+          {/* Nothing needs a star here, but one from before can be let go. */}
+          {isFav(tool.id) && <FavButton id={tool.id} />}
+        </div>
+        {/* The search has no button here, its shortcut still works. */}
+        <div className="hidden"><SearchDialog /></div>
+      </div>
+      <nav aria-label={s.papers} className="mt-6 min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+        <p className="px-2 pb-1 text-[12px] font-semibold text-muted">{s.papers}</p>
+        <div id="papers" style={{ "--new": JSON.stringify(s.untitled) } as React.CSSProperties} />
+      </nav>
+      <div className="border-t border-line p-3">
+        <How cat={tool.cat} steps={s.how}>
+          <button type="button" className="flex h-9 w-full items-center gap-2.5 rounded-sm px-2 text-[14px] font-medium text-muted hover:bg-surface-2 hover:text-ink"><CircleHelp size={17} aria-hidden />{S[lang].how}</button>
+        </How>
+      </div>
+    </aside>
   );
 }
 
@@ -204,7 +261,7 @@ function Rail({ tool, place }: { tool?: Tool; place?: string }) {
         {CATEGORIES.map((c) => {
           const places = placesInCat(c.id);
           const spread = open === c.id;
-          const shown = spread ? places.filter((t) => !favs.includes(t.id)) : at && !isScience(at) && c.id === current && !favs.includes(at.id) ? [at] : [];
+          const shown = spread ? places.filter((t) => !favs.includes(t.id)) : at && c.id === current && !favs.includes(at.id) ? [at] : [];
           return (
             <div key={c.id} data-cat={c.id} className="rail-family">
               <button type="button" aria-expanded={spread} onClick={() => setOpen(spread ? null : c.id)} className="flex h-10 w-full items-center gap-2.5 rounded-sm px-2 text-left text-[14px] font-semibold hover:bg-surface-2">
@@ -217,8 +274,8 @@ function Rail({ tool, place }: { tool?: Tool; place?: string }) {
           );
         })}
         {!favs.includes(SCIENCE.id) && (
-          <Link data-cat={SCIENCE.cat} href={toolHref(lang, SCIENCE)} aria-current={at?.id === SCIENCE.id ? "page" : undefined} title={placeDesc(SCIENCE, lang)} className={cn("mt-2 flex h-10 items-center gap-2.5 rounded-sm px-2 text-[14px] font-semibold", at?.id === SCIENCE.id ? "bg-cat-tint text-cat" : "hover:bg-surface-2")}>
-            <span className="inline-flex size-6 items-center justify-center"><FlaskConical size={19} aria-hidden className={at?.id === SCIENCE.id ? undefined : "text-muted"} /></span>
+          <Link href={toolHref(lang, SCIENCE)} title={placeDesc(SCIENCE, lang)} className="mt-2 flex h-10 items-center gap-2.5 rounded-sm px-2 text-[14px] font-semibold hover:bg-surface-2">
+            <span className="inline-flex size-6 items-center justify-center"><FlaskConical size={19} aria-hidden className="text-muted" /></span>
             {placeName(SCIENCE, lang)}
           </Link>
         )}

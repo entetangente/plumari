@@ -21,7 +21,7 @@ export type Origin = Pick<Reading, "from" | "rest">;
 
 const S = {
   en: {
-    file: "What should be checked?", drop: "Drop a Word file or a PDF here", choose: "Choose a file", other: "Another file", remove: "Remove file", own: "or write or paste a text under Write. It is then checked here.", ownText: "Your text from Write", reading: "Reading the file …",
+    file: "What should be checked?", drop: "Drop a Word file or a PDF here", choose: "Choose a file", other: "Another file", remove: "Remove file", own: "or write or paste a text. It is then checked here.", ownText: "Your text", reading: "Reading the file …",
     guide: "What is required?", guideHint: "Paste what your guide says, for example from the website of your university.", example: "Font Times New Roman 12 pt, line spacing 1.5, margins 2.5 cm, justified, footnotes 10 pt …", take: "Take over rules", usual: "Start with common rules", nothing: "No rule recognised in this text. Add the rules by hand or start with the common ones.",
     rules: "Rules", add: "Add a rule …", again: "Paste a guide", keep: "Remember rules", name: "Name, e.g. History seminar", save: "Save", saved: "Remembered rules", drop1: "Delete", clear: "Remove all", cancel: "Cancel",
     names: { fonts: "Font", line: "Line spacing", align: "Alignment", hyphen: "Hyphenation", margins: "Margins", paper: "Paper size", pageNumbers: "Page numbers", headings: "Headings", foot: "Footnotes", quote: "Indented quotations", length: "Length", toc: "Table of contents", parts: "Required parts", quotes: "Quotation marks", spaces: "No double spaces" } as Record<RuleId, string>,
@@ -34,7 +34,7 @@ const S = {
     note: "Title pages, code and formulas are left alone.",
   },
   de: {
-    file: "Was soll geprüft werden?", drop: "Zieh eine Word-Datei oder ein PDF hierher", choose: "Datei auswählen", other: "Andere Datei", remove: "Datei entfernen", own: "oder schreib oder füg einen Text unter „Schreiben“ ein, dann wird er hier geprüft.", ownText: "Dein Text aus „Schreiben“", reading: "Datei wird gelesen …",
+    file: "Was soll geprüft werden?", drop: "Zieh eine Word-Datei oder ein PDF hierher", choose: "Datei auswählen", other: "Andere Datei", remove: "Datei entfernen", own: "oder schreib oder füg einen Text ein, dann wird er hier geprüft.", ownText: "Dein Text", reading: "Datei wird gelesen …",
     guide: "Was ist vorgegeben?", guideHint: "Füg ein, was in deinem Leitfaden steht, zum Beispiel von der Seite deiner Hochschule.", example: "Schriftart Times New Roman 12 pt, Zeilenabstand 1,5, Seitenränder 2,5 cm, Blocksatz, Fußnoten 10 pt …", take: "Regeln übernehmen", usual: "Mit üblichen Vorgaben anfangen", nothing: "In diesem Text wurde keine Regel erkannt. Füg die Regeln von Hand hinzu oder fang mit den üblichen an.",
     rules: "Regeln", add: "Regel hinzufügen …", again: "Leitfaden einfügen", keep: "Regeln merken", name: "Name, z. B. Seminar Geschichte", save: "Speichern", saved: "Gemerkte Regeln", drop1: "Löschen", clear: "Alle entfernen", cancel: "Abbrechen",
     names: { fonts: "Schrift", line: "Zeilenabstand", align: "Ausrichtung", hyphen: "Silbentrennung", margins: "Seitenränder", paper: "Papierformat", pageNumbers: "Seitenzahlen", headings: "Überschriften", foot: "Fußnoten", quote: "Eingerückte Zitate", length: "Umfang", toc: "Inhaltsverzeichnis", parts: "Pflichtteile", quotes: "Anführungszeichen", spaces: "Keine doppelten Leerzeichen" } as Record<RuleId, string>,

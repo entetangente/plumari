@@ -104,6 +104,25 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 .nest-more > section > ul > li:not([data-cat])::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 45%; pointer-events: none; background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--primary) 16%, transparent), transparent); transform: translateX(-140%) skewX(-20deg); }
 .nest-more > section > ul > li:not([data-cat]):hover::after { animation: sheen-pass 0.9s var(--ease-out); }
 
+/* ---------- Papers: the text and what is still open, side by side, each scrolling on its own ---------- */
+.paper-rail { background: color-mix(in oklab, var(--cat-tint) 55%, var(--surface)); animation: paper-in 0.28s var(--ease-out); }
+[data-mode="science"] .desk { animation: paper-in 0.28s var(--ease-out); }
+@keyframes paper-in { from { opacity: 0; } }
+#papers > div { flex-direction: column; align-items: stretch; overflow: visible; padding: 0; }
+#papers ul { flex-direction: column; align-items: stretch; }
+#papers li { max-width: none; border-radius: 9px 0 9px 9px; box-shadow: none; }
+#papers li > button:first-child { flex: 1; padding-left: 8px; text-align: left; }
+#papers li:has([aria-current]) { background: var(--surface); box-shadow: inset 3px 0 0 var(--cat-solid); }
+#papers li:has([aria-current]) > button:first-child { padding-left: 12px; font-weight: 600; }
+#papers > div > button { width: 100%; justify-content: flex-start; gap: 6px; padding-inline: 6px; font-size: 14px; }
+#papers > div > button::after { content: var(--new); }
+.desk-text > section { align-self: stretch; }
+.desk-point { border-radius: 14px 0 14px 14px; }
+.desk-body { animation: nest-rest 0.25s var(--ease-out); }
+.desk-own h2 { display: none; }
+.desk-text section > div > .overflow-auto, .desk-tall { height: max(360px, calc(100dvh - 210px)); }
+@media (min-width: 1024px) { .desk-list { height: max(412px, calc(100dvh - 158px)); overflow-y: auto; padding: 0 4px 4px; margin-inline: -4px; } }
+
 /* ---------- Tool page ---------- */
 /* The field in a check is taller than its frame, so the frame shows the focus. */
 .tool-work textarea.absolute:focus-visible { outline: none; }

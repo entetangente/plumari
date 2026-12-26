@@ -8,7 +8,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { downloadBlob, downloadText } from "@/lib/utils";
 import { AppFrame, type FileIn } from "@/platform/app-frame";
 import { oneOf } from "@/platform/conform";
-import { useDocuments, useEntryMode } from "@/platform/documents";
+import { useDocuments } from "@/platform/documents";
 import { usePref } from "@/platform/prefs";
 import { bibliography, htmlOf, markdownOf, plain, readSources, source, STYLES, type Lang, type Source, type Style } from "./cite";
 import { looksLikeSources } from "./looks-like-sources";
@@ -24,16 +24,20 @@ import { FormulaPanel } from "./formula-panel";
 import { looksLikeTex } from "./looks-like-tex";
 import { mathKey, setMath, useMath, type Shown } from "./use-tex";
 import { analyse, markdown, scoreLabel } from "./text";
+import { moveToPapers, useKind } from "~/science/papers";
+import { Button } from "@/components/ui/button";
 
 /** plumari schreiben: a writing desk with live counts, goals, readability, Markdown preview and the sources of a paper. */
 type View = "write" | "analyse" | "preview";
 const MODES = ["count", "academic", "shorten", "format", "cite", "formula"] as const;
 type Mode = (typeof MODES)[number];
-type St = { mode: Mode; tex: string; view: View; text: string; goal: string; sources: Source[]; style: Style; citeLang: Lang | ""; file?: FormatFile; rules?: Rules; origin?: Origin; own?: OwnRule[] };
+/** What "Prüfen" can check. All but "general" are modes, so that each can be a tool of its own; "format" works on a file. */
+type Check = "general" | "academic" | "shorten" | "format";
+export type St = { mode: Mode; tex: string; view: View; text: string; goal: string; sources: Source[]; style: Style; citeLang: Lang | ""; file?: FormatFile; rules?: Rules; origin?: Origin; own?: OwnRule[] };
 const APP = "write";
 const NO_RULES: Rules = {};
 const NO_OWN: OwnRule[] = [];
-const initial = (mode: St["mode"] = "count"): St => ({ mode, tex: "", view: "write", text: "", goal: "", sources: [], style: "apa", citeLang: "" });
+export const initial = (mode: St["mode"] = "count"): St => ({ mode, tex: "", view: "write", text: "", goal: "", sources: [], style: "apa", citeLang: "" });
 
 /** A file and rules may come from a link or a backup. */
 const format = (o: Partial<St>): Pick<St, "file" | "rules" | "origin"> => {
@@ -46,7 +50,7 @@ const format = (o: Partial<St>): Pick<St, "file" | "rules" | "origin"> => {
   };
 };
 
-const migrate = (x: unknown): St => {
+export const migrate = (x: unknown): St => {
   // The academic check used to be a setting of the analysis (0.3.0).
   const { focus, ...rest } = (x ?? {}) as Partial<St> & { focus?: string };
   const o = { ...initial(), ...rest };
@@ -56,7 +60,7 @@ const migrate = (x: unknown): St => {
 
 const S = {
   en: {
-    focuses: { academic: "Style", shorten: "Shorten", format: "Formatting" },
+    focus: "Check for", focuses: { general: "Readability", academic: "Academic style", shorten: "Shorten", format: "Formatting" },
     view: "View", views: { write: "Write", analyse: "Check", preview: "Preview", cite: "Sources", formula: "Formulas" }, wordFile: "Word equation (.docx)", refs: "References",
     placeholder: "Start typing or paste a text. Markdown works: # heading, **bold**, - list.",
     text: "Your text",
@@ -71,7 +75,7 @@ const S = {
     empty: "Write something to see the result.",
   },
   de: {
-    focuses: { academic: "Stil", shorten: "Kürzen", format: "Formatierung" },
+    focus: "Prüfen auf", focuses: { general: "Lesbarkeit", academic: "Wissenschaftlicher Stil", shorten: "Kürzen", format: "Formatierung" },
     view: "Ansicht", views: { write: "Schreiben", analyse: "Prüfen", preview: "Vorschau", cite: "Quellen", formula: "Formeln" }, wordFile: "Word-Formel (.docx)", refs: "Literaturverzeichnis",
     placeholder: "Einfach lostippen oder Text einfügen. Markdown geht auch: # Überschrift, **fett**, - Liste.",
     text: "Dein Text",
@@ -90,8 +94,8 @@ const S = {
 export default function WriteApp({ mode: entry }: { mode?: string }) {
   const { lang } = useLang();
   const s = S[lang];
-  const docs = useDocuments<St>(APP, { initial: () => initial(oneOf<Mode>(entry, MODES, "count")), migrate });
-  useEntryMode(docs, entry);
+  const every = useDocuments<St>(APP, { initial: () => initial(oneOf<Mode>(entry, MODES, "count")), migrate });
+  const docs = useKind(every, "count");
   const st = docs.active.state;
   const patch = (p: Partial<St>, key?: string) => docs.store.set((o) => ({ ...o, ...p }), key);
   const [saved, setLast] = usePref<Rules>("write:rules", NO_RULES);
@@ -115,12 +119,7 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
   const formatting = st.mode === "format";
   const academic = st.mode === "academic";
   const shortening = st.mode === "shorten";
-  // Papers have their own tabs. A document that is already being checked as one keeps them everywhere.
-  const paper = (entry !== undefined && entry !== "count") || st.mode !== "count";
-  const { analyse: _, cite: sources, formula: formulas, ...simple } = s.views;
-  const tabs: [string, string][] = paper
-    ? [["write", s.views.write], ["academic", s.focuses.academic], ["shorten", s.focuses.shorten], ["format", s.focuses.format], ["cite", sources], ["formula", formulas], ["preview", s.views.preview]]
-    : [["write", simple.write], ["analyse", s.views.analyse], ["preview", simple.preview]];
+  const { cite: _cite, formula: _formula, ...views } = s.views;
   const long: Mark[] = [];
   if (st.mode === "count" && st.view === "analyse") {
     let at = 0;
@@ -213,7 +212,10 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
       app={APP}
       docs={docs}
       accept={["text/plain", "text/markdown", "text/x-tex", ".tex", ".txt", ".md", ".bib", ".ris", ".docx", ".docm", ".dotx", ".doc", ".pdf"]}
-      onOpen={onOpen}
+      onOpen={(f) => {
+        onOpen(f);
+        moveToPapers(docs, lang);
+      }}
       share={() => ({ ...st, file: undefined })}
       shareSettings={() => ({ mode: st.mode, view: st.view, goal: st.goal, rules: st.rules, own: st.own })}
       next={!cite && !formula && !formatting && st.text.trim() ? "text" : null}
@@ -227,7 +229,8 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <Segmented label={s.view} value={st.mode === "count" ? st.view : st.mode} onChange={(v: string) => patch(v === "write" || v === "analyse" || v === "preview" ? { mode: "count", view: v } : { mode: v as Mode })} options={tabs.map(([value, label]) => ({ value, label }))} />
+          <Segmented label={s.view} value={st.view} onChange={(v) => patch({ view: v as View })} options={Object.entries(views).map(([value, label]) => ({ value, label }))} />
+          {st.text.trim() && <Button size="sm" variant="ghost" className="ml-auto" onClick={() => moveToPapers(docs, lang, "academic")}>{lang === "de" ? "Als Arbeit prüfen" : "Check as a paper"}</Button>}
         </div>
         {st.mode === "cite" ? <CitePanel sources={st.sources} style={st.style} citeLang={citeLang} lang={lang} onChange={patch} onInsert={insertList} /> : formula ? <FormulaPanel tex={st.tex} lang={lang} onChange={(tex, key) => patch({ tex }, key)} onInsert={insertFormula} /> : formatting ? <FormatView file={st.file} text={st.text} rules={st.rules ?? last} origin={st.origin} lang={lang} onFile={(file) => patch({ file })} onText={(v) => patch({ text: v })} onRules={setRules} /> : academic ? <AcademicView value={st.text} text={text} lang={lang} rules={own} onText={setText} onRules={setOwn} /> : shortening ? <ShortenView text={st.text} lang={lang} rules={own} onText={setText} /> : <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           {st.view === "write" && editor}

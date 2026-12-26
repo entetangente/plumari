@@ -8,7 +8,7 @@ import { MarkedText, useJump, type Mark } from "./marked";
 import { runOwn, type OwnRule } from "./own-rules";
 import { OwnRules } from "./own-rules-view";
 
-const S = {
+export const S = {
   en: {
     title: "Academic style",
     empty: "Paste your text here to see whether it sounds academic.",
@@ -51,7 +51,7 @@ const S = {
 type Strings = (typeof S)["de"];
 const PROBLEMS: Kind[] = ["casual", "vague", "claim", "short", "person"];
 
-const LOOK: Record<Kind, string> = {
+export const LOOK: Record<Kind, string> = {
   casual: "bg-warn-soft decoration-warn decoration-2",
   vague: "bg-warn-soft decoration-warn decoration-dotted decoration-2",
   claim: "bg-warn-soft decoration-warn decoration-dashed decoration-2",
@@ -101,7 +101,7 @@ export function AcademicView({ value, text, lang, rules, onText, onRules }: { /*
   );
 }
 
-function Group({ kind, items, s, lang, onJump }: { kind: Kind; items: ReturnType<typeof group>; s: Strings; lang: Locale; onJump: (key: string, at: number[]) => void }) {
+export function Group({ kind, items, s, lang, onJump }: { kind: Kind; items: ReturnType<typeof group>; s: Strings; lang: Locale; onJump: (key: string, at: number[]) => void }) {
   const [all, setAll] = useState(false);
   const chips = kind === "term" || kind === "person" || kind === "short";
   const few = chips ? 8 : 5;

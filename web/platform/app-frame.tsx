@@ -21,6 +21,7 @@ import { takeHandoff, takeSetup } from "./handoff";
 import { detect, nextSteps, resolve } from "./content";
 import { handOff } from "./handoff";
 import { usePathname, useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import { clearTrail, extendTrail, flowTitle, getFlow, getRun, saveFlow, setRun, updateLastStep, useFlowState, type Run, type Step as FlowStep } from "./flows";
 import { appForTool } from "@/lib/catalog";
 import { toolIdFromSlug } from "@/lib/slugs";
@@ -56,8 +57,13 @@ export function AppFrame<S>({
   results,
   hold = false,
   raw = false,
+  tabsIn,
+  bar,
   children,
 }: {
+  /** where the open documents are listed instead of the bar; null while that place is not there yet */
+  tabsIn?: HTMLElement | null;
+  bar?: React.ReactNode;
   app: string;
   docs: DocsApi<S>;
   autoTitle?: (s: S) => string | null | undefined;
@@ -363,6 +369,18 @@ export function AppFrame<S>({
   const takeTrayItem = async (it: TrayItem) => onOpen(isText(it.mime, it.name) ? { name: it.name, text: await trayItemText(it), mime: it.mime } : { name: it.name, text: "", mime: it.mime, blob: it.blob });
   const usable = tray.filter((t) => raw || accepts(accept, t.mime));
   const title = (d: (typeof list)[number]) => docTitle(d, autoTitle, p.untitled);
+  const tabs = (
+    <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-0.5 [scrollbar-width:none] max-sm:basis-full">
+      <ul aria-label={p.docs} className="flex items-center gap-1">
+      {list.map((d) => (
+        <DocTab key={d.id} title={title(d)} active={d.id === active.id} onSelect={() => store.select(d.id)} onClose={() => closeDoc(d)} onRename={(t) => store.rename(d.id, t)} p={p} />
+      ))}
+      </ul>
+      <Button variant="ghost" size="iconSm" aria-label={p.newDoc} title={hint(p.newDoc, kbd("new"))} onClick={() => store.newDoc()}>
+        <Plus size={18} />
+      </Button>
+    </div>
+  );
 
   return (
     <div
@@ -386,16 +404,7 @@ export function AppFrame<S>({
     >
       {/* Document bar */}
       <div className="doc-bar flex min-h-12 flex-wrap items-center gap-1 rounded-md border border-line bg-surface px-1.5 py-1">
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-0.5 [scrollbar-width:none] max-sm:basis-full">
-          <ul aria-label={p.docs} className="flex items-center gap-1">
-          {list.map((d) => (
-            <DocTab key={d.id} title={title(d)} active={d.id === active.id} onSelect={() => store.select(d.id)} onClose={() => closeDoc(d)} onRename={(t) => store.rename(d.id, t)} p={p} />
-          ))}
-          </ul>
-          <Button variant="ghost" size="iconSm" aria-label={p.newDoc} title={hint(p.newDoc, kbd("new"))} onClick={() => store.newDoc()}>
-            <Plus size={18} />
-          </Button>
-        </div>
+        {tabsIn === undefined ? tabs : <div className="flex min-w-0 flex-1 items-center">{tabsIn && createPortal(tabs, tabsIn)}{bar}</div>}
         <div className="flex flex-wrap items-center gap-0.5">
           <IconBtn label={p.undo} keys={kbd("undo")} onClick={store.undo} disabled={!docs.canUndo}><Undo2 size={18} /></IconBtn>
           <IconBtn label={p.redo} keys={kbd("redo")} onClick={store.redo} disabled={!docs.canRedo}><Redo2 size={18} /></IconBtn>

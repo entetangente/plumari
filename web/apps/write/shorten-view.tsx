@@ -9,7 +9,7 @@ import { MarkedText, useJump } from "./marked";
 import type { OwnRule } from "./own-rules";
 import { apply, shorten, type Idea, type Part } from "./shorten";
 
-const S = {
+export const S = {
   en: {
     title: "Shorten", empty: "Paste your text here to see what can be shorter and where a specialist term fits.",
     words: (n: string) => `${n} words`, saves: (n: number) => (n === 1 ? "1 word less is possible" : `${n} words less are possible`), maybe: (n: number) => (n === 1 ? "1 more word may be unnecessary" : `${n} more words may be unnecessary`), none: "No roundabout wording found.", longest: "Your longest sentences are listed below. That is where cutting pays most.",
@@ -30,14 +30,24 @@ const S = {
   },
 };
 type Strings = (typeof S)["de"];
-const PARTS: Part[] = ["short", "maybe", "term", "split"];
-const LOOK: Record<Part, string> = {
+export const PARTS: Part[] = ["short", "maybe", "term", "split"];
+export const LOOK: Record<Part, string> = {
   short: "bg-warn-soft decoration-warn decoration-2",
   term: "bg-cat-tint decoration-cat decoration-2",
   maybe: "bg-warn-soft decoration-warn decoration-dotted decoration-2",
   split: "bg-transparent decoration-control decoration-dotted decoration-2",
 };
 type Line = { key: string; word: string; ideas: Idea[] };
+
+export function linesOf(r: ReturnType<typeof shorten>, part: Part) {
+  const out = new Map<string, Line>();
+  for (const h of r.ideas) if (h.part === part) {
+    const word = h.name ?? r.text.slice(h.from, h.to).trim().replace(/\s+/g, " ");
+    const key = part === "split" ? String(h.from) : `${word.toLowerCase()}>${(h.put ?? h.tip ?? "").toLowerCase()}>${h.put === undefined}`;
+    (out.get(key) ?? out.set(key, { key, word, ideas: [] }).get(key)!).ideas.push(h);
+  }
+  return [...out.values()];
+}
 
 export function ShortenView({ text, lang, rules, onText }: { text: string; lang: Locale; rules: OwnRule[]; onText: (text: string, key?: string) => void }) {
   const s = S[lang];
@@ -47,15 +57,7 @@ export function ShortenView({ text, lang, rules, onText }: { text: string; lang:
   const { box, jump } = useJump();
 
   /** The same wording several times is one line. */
-  const lines = (part: Part) => {
-    const out = new Map<string, Line>();
-    for (const h of r.ideas) if (h.part === part) {
-      const word = h.name ?? r.text.slice(h.from, h.to).trim().replace(/\s+/g, " ");
-      const key = part === "split" ? String(h.from) : `${word.toLowerCase()}>${(h.put ?? h.tip ?? "").toLowerCase()}>${h.put === undefined}`;
-      (out.get(key) ?? out.set(key, { key, word, ideas: [] }).get(key)!).ideas.push(h);
-    }
-    return [...out.values()];
-  };
+  const lines = (part: Part) => linesOf(r, part);
   // The places belong to the text they were found in, not to one that is being typed.
   const take = (ideas: Idea[]) => { if (late === text) onText(apply(r.text, ideas)); };
   const has = (part: Part) => r.ideas.some((h) => h.part === part);
@@ -75,7 +77,7 @@ export function ShortenView({ text, lang, rules, onText }: { text: string; lang:
   );
 }
 
-function Section({ part, lines, s, lang, onJump, onTake }: { part: Part; lines: Line[]; s: Strings; lang: Locale; onJump: (key: string, at: number[]) => void; onTake: (ideas: Idea[]) => void }) {
+export function Section({ part, lines, s, lang, onJump, onTake }: { part: Part; lines: Line[]; s: Strings; lang: Locale; onJump: (key: string, at: number[]) => void; onTake: (ideas: Idea[]) => void }) {
   const [all, setAll] = useState(false);
   if (!lines.length) return null;
   const few = part === "split" ? 3 : 6;
