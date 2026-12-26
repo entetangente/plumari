@@ -2,7 +2,7 @@ import type { Locale, L10n } from "./i18n";
 import { SEARCH_WORDS } from "./search-words";
 import { categoryIdFromSlug, categorySlug, toolSlug } from "./slugs";
 
-export type CatId = "dev" | "calc" | "files" | "text" | "design" | "everyday";
+export type CatId = "dev" | "calc" | "files" | "text" | "science" | "design" | "everyday";
 
 export type Category = {
   id: CatId;
@@ -48,6 +48,15 @@ export const CATEGORIES: Category[] = [
     long: {
       en: "Roomy text areas and instant results for counting, comparing and reshaping text.",
       de: "Großzügige Textfelder und sofortige Ergebnisse zum Zählen, Vergleichen und Umformen von Text.",
+    },
+  },
+  {
+    id: "science",
+    name: "Academic",
+    desc: { en: "Check, shorten and reference papers.", de: "Arbeiten prüfen, kürzen und belegen." },
+    long: {
+      en: "Style, your own rules, formatting, references and formulas for papers and reports.",
+      de: "Stil, eigene Regeln, Formatierung, Quellen und Formeln für Arbeiten und Protokolle.",
     },
   },
   {
@@ -116,11 +125,11 @@ const RAW: Raw[] = [
   ["timezone", "everyday", 63, "2026-10-10", "Time Zone Converter", "Find a meeting time across time zones.", "Zeitzonenrechner", "Eine Uhrzeit über Zeitzonen hinweg finden.", "time zone zeitzone uhrzeit meeting utc"],
   ["grade-calculator", "calc", 82, "2026-12-23", "Grade Calculator", "Average weighted by ECTS, the grades you still need, and grades from abroad.", "Notenrechner", "Notenschnitt nach ECTS, nötige Noten für dein Ziel und Noten aus dem Ausland umrechnen.", "grade average gpa ects notenschnitt notendurchschnitt durchschnitt note noten studium bayerische formel bavarian formula abschlussnote uni"],
   ["study-timer", "everyday", 79, "2026-12-23", "Study Timer", "Study in rounds with breaks in between, with a sound at the end.", "Lerntimer", "In Runden lernen, mit Pausen dazwischen und einem Ton am Ende.", "pomodoro timer study focus lernen pause konzentration countdown break studium wecker"],
-  ["academic-style", "text", 83, "2026-12-23", "Academic Style", "Check whether a paper sounds academic, with everyday language, missing references and specialist terms marked.", "Wissenschaftlicher Stil", "Prüfen, ob eine Arbeit wissenschaftlich klingt, mit markierter Umgangssprache, fehlenden Belegen und Fachwörtern.", "academic writing style jargon wissenschaftlich schreiben schreibstil fachsprache fachwörter fachbegriffe umgangssprache"],
-  ["shorten-text", "text", 78, "2026-12-26", "Shorten Text", "See what can be said in fewer words and where a specialist term fits.", "Text kürzen", "Sehen, was sich kürzer sagen lässt und wo ein Fachbegriff passt.", "shorten text kürzen kürzer concise wordy füllwörter fachbegriffe fachwörter einfügen ergänzen"],
-  ["citation", "text", 81, "2026-12-23", "Citation Helper", "References in APA, Harvard and DIN ISO 690, also from BibTeX and RIS.", "Zitierhelfer", "Literaturangaben in APA, Harvard und DIN ISO 690, auch aus BibTeX und RIS.", "citation reference bibliography zitieren literaturverzeichnis quellen quellenangabe apa harvard din iso 690 bibtex ris hausarbeit"],
-  ["format-check", "text", 79, "2026-12-24", "Check Formatting", "Check a paper against your guide and save a corrected Word file.", "Formatierung prüfen", "Eine Arbeit mit den Vorgaben vergleichen und eine korrigierte Word-Datei speichern.", "formatting format check guide word docx formatierung vorgaben"],
-  ["latex-formula", "text", 80, "2026-12-23", "LaTeX Formulas", "Type a formula in LaTeX and take it along as a picture or for Word.", "LaTeX-Formeln", "Formel in LaTeX eintippen, sofort gesetzt sehen und als Bild oder für Word mitnehmen.", "latex tex formula equation math formel formeln gleichung mathe mathematik formeleditor equation editor chemistry chemie reaktionsgleichung mathml"],
+  ["academic-style", "science", 83, "2026-12-23", "Academic Style", "Check whether a paper sounds academic, with everyday language, missing references and specialist terms marked.", "Wissenschaftlicher Stil", "Prüfen, ob eine Arbeit wissenschaftlich klingt, mit markierter Umgangssprache, fehlenden Belegen und Fachwörtern.", "academic writing style jargon wissenschaftlich schreiben schreibstil fachsprache fachwörter fachbegriffe umgangssprache"],
+  ["shorten-text", "science", 78, "2026-12-26", "Shorten Text", "See what can be said in fewer words and where a specialist term fits.", "Text kürzen", "Sehen, was sich kürzer sagen lässt und wo ein Fachbegriff passt.", "shorten text kürzen kürzer concise wordy füllwörter fachbegriffe fachwörter einfügen ergänzen"],
+  ["citation", "science", 81, "2026-12-23", "Citation Helper", "References in APA, Harvard and DIN ISO 690, also from BibTeX and RIS.", "Zitierhelfer", "Literaturangaben in APA, Harvard und DIN ISO 690, auch aus BibTeX und RIS.", "citation reference bibliography zitieren literaturverzeichnis quellen quellenangabe apa harvard din iso 690 bibtex ris hausarbeit"],
+  ["format-check", "science", 79, "2026-12-24", "Check Formatting", "Check a paper against your guide and save a corrected Word file.", "Formatierung prüfen", "Eine Arbeit mit den Vorgaben vergleichen und eine korrigierte Word-Datei speichern.", "formatting format check guide word docx formatierung vorgaben"],
+  ["latex-formula", "science", 80, "2026-12-23", "LaTeX Formulas", "Type a formula in LaTeX and take it along as a picture or for Word.", "LaTeX-Formeln", "Formel in LaTeX eintippen, sofort gesetzt sehen und als Bild oder für Word mitnehmen.", "latex tex formula equation math formel formeln gleichung mathe mathematik formeleditor equation editor chemistry chemie reaktionsgleichung mathml"],
   ["note-calculator", "calc", 84, "2026-12-22", "Note Calculator", "Write a note and get a result next to every line, with units, percent and dates.", "Notizrechner", "Schreib einen Zettel, daneben steht zu jeder Zeile das Ergebnis, mit Einheiten, Prozent und Datum.", "note calculator notizrechner notepad rechnen zettel soulver units budget taschenrechner calculator summe"],
   ["e-invoice", "files", 83, "2026-12-22", "Invoice Reader", "Read e-invoices and PDF invoices, check the sums and get a payment code.", "Rechnung lesen", "E-Rechnungen und PDF-Rechnungen auslesen, nachrechnen und per GiroCode bezahlen.", "e-invoice erechnung e-rechnung xrechnung zugferd factur-x invoice rechnung xml viewer girocode epc ubl cii peppol"],
   ["anonymize-text", "text", 85, "2026-12-22", "Anonymise Text", "Hide names, addresses and account details before you paste a text into an AI chat, then restore the answer.", "Text anonymisieren", "Namen, Adressen und Kontodaten verbergen, bevor ein Text in einen KI-Chat geht, und die Antwort zurückübersetzen.", "anonymize anonymise anonymisieren pseudonymisieren schwärzen redact privacy datenschutz dsgvo gdpr chatgpt claude ki ai prompt names namen mask placeholder"],

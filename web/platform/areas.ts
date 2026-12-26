@@ -36,15 +36,12 @@ export const AREAS: Area[] = [
         tasks: [
           t("slides", "Folien aus dem Semester zu einem PDF verbinden", "Join a term's slides into one PDF", "pdf-merge", { words: "vorlesung skript slides script" }),
           t("phototext", "Text aus einem Buch oder Foto holen", "Get the text out of a book or photo", "pdf-scan", { words: "scan ocr texterkennung buchseite kopie abtippen notizen tafel whiteboard abfotografieren book page recognise" }),
-          t("formula", "Formeln in LaTeX schreiben und in Word einfügen", "Write formulas in LaTeX and put them into Word", "latex-formula", { words: "gleichung mathe physik chemie equation math" }),
         ],
       },
       {
         name: { de: "Hausarbeit", en: "Papers" },
         tasks: [
-          t("format", "Formatierung nach den Vorgaben prüfen", "Check the formatting against your guide", "format-check", { words: "formatvorlage leitfaden richtlinien seitenrand zeilenabstand blocksatz seminararbeit bachelorarbeit abgabe word margins spacing essay thesis" }),
-          t("sources", "Quellen richtig angeben", "Cite your sources", "citation", { words: "literaturverzeichnis bachelorarbeit thesis references" }),
-          t("academic", "Prüfen, ob ein Text wissenschaftlich klingt", "Check whether a text sounds academic", "academic-style", { words: "wissenschaftlicher wissenschaftliches schreiben schreibstil stil fachsprache fachwoerter fachbegriffe umgangssprache bachelorarbeit academic writing style jargon informal thesis" }),
+          t("academic", "Eine Arbeit prüfen, kürzen und belegen", "Check, shorten and reference a paper", "academic-style", { words: "wissenschaft wissenschaftlich schreiben hausarbeit seminararbeit bachelorarbeit masterarbeit protokoll abgabe thesis academic writing paper" }),
         ],
       },
       {

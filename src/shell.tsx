@@ -7,7 +7,7 @@ import { useFavorites } from "@/components/providers/favorites";
 import { Emblem } from "@/components/brand/emblem";
 import { FavButton } from "@/components/tool/fav-button";
 import { SearchDialog } from "@/components/search/search-dialog";
-import { CATEGORIES, appForTool, toolById, toolHref, toolsInCat, type CatId, type Tool } from "@/lib/catalog";
+import { CATEGORIES, appForTool, toolById, toolHref, type CatId, type Tool } from "@/lib/catalog";
 import { toolIdFromSlug } from "@/lib/slugs";
 import { cn } from "@/lib/utils";
 import { TOOL_HOW } from "@/content/how";
@@ -27,6 +27,7 @@ import { BIRD, native, reveal, type Handover } from "~/native";
 import { openTarget } from "~/open";
 import { WindowButtons } from "~/window-buttons";
 import { Welcome } from "~/welcome";
+import { door, placeDesc, placeName, placesInCat } from "~/places";
 import { Wing } from "~/wing";
 import { push, usePlace } from "~/router";
 import { Settings } from "~/settings";
@@ -129,13 +130,14 @@ function ToolView({ tool }: { tool: Tool }) {
   // Whoever came for a task reads that task, and the name of the tool below it.
   const [task] = useState(() => takeTask(tool.id));
   const View = app && APP_VIEWS[app.app.id];
+  const { isFav } = useFavorites();
   return (
     <div data-cat={tool.cat} className="tool-page min-h-full">
       <header className="tool-chrome tool-head flex items-center gap-4 px-7 pt-9 pb-4">
         <Emblem cat={tool.cat} size={42} />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[23px] leading-tight font-bold">{task ? task.text[lang] : tool.name[lang]}</h1>
-          <p className="truncate text-[14px] text-muted">{task ? tool.name[lang] : tool.desc[lang]}</p>
+          <h1 className="truncate text-[23px] leading-tight font-bold">{task ? task.text[lang] : placeName(tool, lang)}</h1>
+          <p className="truncate text-[14px] text-muted">{task ? placeName(tool, lang) : placeDesc(tool, lang)}</p>
         </div>
         <Dialog.Root>
           <Dialog.Trigger asChild>
@@ -155,7 +157,8 @@ function ToolView({ tool }: { tool: Tool }) {
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>
-        <FavButton id={tool.id} />
+        {/* Pins the whole app. A single tab pinned earlier can still be let go here. */}
+        <FavButton id={isFav(tool.id) ? tool.id : door(tool).id} />
       </header>
       <section aria-label={tool.name[lang]} data-tool-root className="tool-work px-7 pt-1 pb-10">
         <AppErrorBoundary app={app?.app.id}>
@@ -175,6 +178,9 @@ function Rail({ tool, place }: { tool?: Tool; place?: string }) {
   const [open, setOpen] = useState<CatId | null>(null);
   const current = tool?.cat;
   const pinned = favs.map(toolById).filter((t): t is Tool => !!t);
+  const here = tool && door(tool);
+  // What is pinned stands at the top and only there.
+  const at = here && (pinned.find((t) => t.id === tool.id) ?? pinned.find((t) => t.id === here.id) ?? here);
   return (
     <aside className="rail flex min-h-0 flex-col border-r border-line">
       <div data-tauri-drag-region className="rail-top h-[46px] shrink-0" />
@@ -190,11 +196,23 @@ function Rail({ tool, place }: { tool?: Tool; place?: string }) {
         {pinned.length > 0 && (
           <div className="mb-3">
             <p className="px-2 pb-1 text-[12px] font-semibold text-muted">{s.pinned}</p>
-            <ul>{pinned.map((t) => <RailTool key={t.id} t={t} on={t.id === tool?.id} dot />)}</ul>
+            <ul>{pinned.map((t) => <RailTool key={t.id} t={t} name={door(t).id === t.id ? placeName(t, lang) : t.name[lang]} on={t.id === at?.id} dot />)}</ul>
           </div>
         )}
         {CATEGORIES.map((c) => {
+          const places = placesInCat(c.id);
+          const only = places.length === 1 ? places[0] : null;
+          if (only && favs.includes(only.id)) return null;
+          if (only) return (
+            <div key={c.id} data-cat={c.id} className="rail-family">
+              <Link href={toolHref(lang, only)} aria-current={at?.id === only.id ? "page" : undefined} title={placeDesc(only, lang)} className={cn("flex h-10 w-full items-center gap-2.5 rounded-sm px-2 text-[14px] font-semibold", at?.id === only.id ? "bg-cat-tint text-cat" : "hover:bg-surface-2")}>
+                <Emblem cat={c.id} size={24} />
+                <span className="flex-1">{family(c.id, lang)}</span>
+              </Link>
+            </div>
+          );
           const spread = open === c.id;
+          const shown = spread ? places.filter((t) => !favs.includes(t.id)) : at && c.id === current && !favs.includes(at.id) ? [at] : [];
           return (
             <div key={c.id} data-cat={c.id} className="rail-family">
               <button type="button" aria-expanded={spread} onClick={() => setOpen(spread ? null : c.id)} className="flex h-10 w-full items-center gap-2.5 rounded-sm px-2 text-left text-[14px] font-semibold hover:bg-surface-2">
@@ -202,7 +220,7 @@ function Rail({ tool, place }: { tool?: Tool; place?: string }) {
                 <span className="flex-1">{family(c.id, lang)}</span>
                 <ChevronRight size={15} aria-hidden className={cn("text-subtle transition-transform duration-200", spread && "rotate-90")} />
               </button>
-              {(spread || (tool && c.id === current && !favs.includes(tool.id))) && <ul className="rail-tools mb-2 ml-[19px] border-l-2 border-cat/35 pl-2">{(spread ? toolsInCat(c.id) : [tool!]).map((t) => <RailTool key={t.id} t={t} on={t.id === tool?.id} />)}</ul>}
+              {shown.length > 0 && <ul className="rail-tools mb-2 ml-[19px] border-l-2 border-cat/35 pl-2">{shown.map((t) => <RailTool key={t.id} t={t} name={placeName(t, lang)} on={t.id === at?.id} />)}</ul>}
             </div>
           );
         })}
@@ -221,13 +239,13 @@ function Rail({ tool, place }: { tool?: Tool; place?: string }) {
   );
 }
 
-function RailTool({ t, on, dot }: { t: Tool; on: boolean; dot?: boolean }) {
+function RailTool({ t, name, on, dot }: { t: Tool; name: string; on: boolean; dot?: boolean }) {
   const { lang } = useLang();
   return (
     <li data-cat={t.cat}>
-      <Link href={toolHref(lang, t)} aria-current={on ? "page" : undefined} title={`${t.desc[lang]} (${family(t.cat, lang)})`} className={cn("rail-tool flex h-8 items-center gap-2 px-2 text-[13.5px]", on ? "is-on bg-cat-solid font-semibold text-white" : "text-muted hover:text-ink")}>
+      <Link href={toolHref(lang, t)} aria-current={on ? "page" : undefined} title={`${dot && door(t).id !== t.id ? t.desc[lang] : placeDesc(t, lang)} (${family(t.cat, lang)})`} className={cn("rail-tool flex h-8 items-center gap-2 px-2 text-[13.5px]", on ? "is-on bg-cat-solid font-semibold text-white" : "text-muted hover:text-ink")}>
         {dot && !on && <span aria-hidden className="rail-dot size-2 shrink-0 bg-cat-solid" />}
-        <span className="truncate">{t.name[lang]}</span>
+        <span className="truncate">{name}</span>
       </Link>
     </li>
   );

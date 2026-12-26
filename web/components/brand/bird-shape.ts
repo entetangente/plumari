@@ -19,7 +19,7 @@ export const EYE = { cx: 72.7, cy: 16, r: 5.8 };
 export const featherTransform = (s: number) => `translate(0 100) scale(${s}) translate(0 -100)`;
 
 /** Light theme colours, for files that cannot follow the theme (favicon, app icons, OG image). */
-export const BIRD_COLORS = { body: "#5340D6", eye: "#FFFFFF", design: "#C0267A", calc: "#C2410C", everyday: "#3A721B", files: "#0D6F7E", dev: "#2F55D4", text: "#6D3FD0" } as const;
+export const BIRD_COLORS = { science: "#475569", body: "#5340D6", eye: "#FFFFFF", design: "#C0267A", calc: "#C2410C", everyday: "#3A721B", files: "#0D6F7E", dev: "#2F55D4", text: "#6D3FD0" } as const;
 
 /** The same bird as a standalone SVG string in light colours, for favicon, app icons and the OG image. */
 export function birdSvg({ feathers = 6, pad = 0, bg, lit }: { feathers?: 3 | 6; pad?: number; bg?: string; lit?: CatId } = {}) {

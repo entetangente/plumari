@@ -28,8 +28,6 @@ import { analyse, markdown, scoreLabel, WORD } from "./text";
 type View = "write" | "analyse" | "preview";
 const MODES = ["count", "academic", "shorten", "format", "cite", "formula"] as const;
 type Mode = (typeof MODES)[number];
-/** What "Prüfen" can check. All but "general" are modes, so that each can be a tool of its own; "format" works on a file. */
-type Check = "general" | "academic" | "shorten" | "format";
 type St = { mode: Mode; tex: string; view: View; text: string; goal: string; sources: Source[]; style: Style; citeLang: Lang | ""; file?: FormatFile; rules?: Rules; origin?: Origin; own?: OwnRule[] };
 const APP = "write";
 const NO_RULES: Rules = {};
@@ -57,7 +55,7 @@ const migrate = (x: unknown): St => {
 
 const S = {
   en: {
-    focus: "Check for", focuses: { general: "Readability", academic: "Academic style", shorten: "Shorten", format: "Formatting" },
+    focuses: { academic: "Style", shorten: "Shorten", format: "Formatting" },
     view: "View", views: { write: "Write", analyse: "Check", preview: "Preview", cite: "Sources", formula: "Formulas" }, wordFile: "Word equation (.docx)", refs: "References",
     placeholder: "Start typing or paste a text. Markdown works: # heading, **bold**, - list.",
     text: "Your text",
@@ -72,7 +70,7 @@ const S = {
     empty: "Write something to see the result.",
   },
   de: {
-    focus: "Prüfen auf", focuses: { general: "Lesbarkeit", academic: "Wissenschaftlicher Stil", shorten: "Kürzen", format: "Formatierung" },
+    focuses: { academic: "Stil", shorten: "Kürzen", format: "Formatierung" },
     view: "Ansicht", views: { write: "Schreiben", analyse: "Prüfen", preview: "Vorschau", cite: "Quellen", formula: "Formeln" }, wordFile: "Word-Formel (.docx)", refs: "Literaturverzeichnis",
     placeholder: "Einfach lostippen oder Text einfügen. Markdown geht auch: # Überschrift, **fett**, - Liste.",
     text: "Dein Text",
@@ -116,7 +114,12 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
   const formatting = st.mode === "format";
   const academic = st.mode === "academic";
   const shortening = st.mode === "shorten";
-  const analysing = formatting || academic || shortening || (st.mode === "count" && st.view === "analyse");
+  // Papers have their own tabs. A document that is already being checked as one keeps them everywhere.
+  const paper = (entry !== undefined && entry !== "count") || st.mode !== "count";
+  const { analyse: _, cite: sources, formula: formulas, ...simple } = s.views;
+  const tabs: [string, string][] = paper
+    ? [["write", s.views.write], ["academic", s.focuses.academic], ["shorten", s.focuses.shorten], ["format", s.focuses.format], ["cite", sources], ["formula", formulas], ["preview", s.views.preview]]
+    : [["write", simple.write], ["analyse", s.views.analyse], ["preview", simple.preview]];
   // Text with long sentences marked, keeping the original line breaks.
   const marked: { t: string; long: boolean }[] = [];
   if (st.view === "analyse") {
@@ -225,8 +228,7 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <Segmented label={s.view} value={st.mode === "count" ? st.view : st.mode === "cite" || st.mode === "formula" ? st.mode : "analyse"} onChange={(v: View | "cite" | "formula") => patch(v === "cite" || v === "formula" ? { mode: v } : { mode: "count", view: v })} options={(Object.keys(s.views) as (View | "cite" | "formula")[]).map((v) => ({ value: v, label: s.views[v] }))} />
-          {analysing && <Segmented size="sm" label={s.focus} value={formatting ? "format" : academic ? "academic" : shortening ? "shorten" : "general"} onChange={(v: Check) => patch(v === "general" ? { mode: "count", view: "analyse" } : { mode: v })} options={(Object.keys(s.focuses) as Check[]).map((v) => ({ value: v, label: s.focuses[v] }))} />}
+          <Segmented label={s.view} value={st.mode === "count" ? st.view : st.mode} onChange={(v: string) => patch(v === "write" || v === "analyse" || v === "preview" ? { mode: "count", view: v } : { mode: v as Mode })} options={tabs.map(([value, label]) => ({ value, label }))} />
         </div>
         {st.mode === "cite" ? <CitePanel sources={st.sources} style={st.style} citeLang={citeLang} lang={lang} onChange={patch} onInsert={insertList} /> : formula ? <FormulaPanel tex={st.tex} lang={lang} onChange={(tex, key) => patch({ tex }, key)} onInsert={insertFormula} /> : formatting ? <FormatView file={st.file} text={st.text} rules={st.rules ?? last} origin={st.origin} lang={lang} onFile={(file) => patch({ file })} onText={(v) => patch({ text: v })} onRules={setRules} /> : academic ? <AcademicView text={text} lang={lang} rules={own} onText={(v) => patch({ text: v })} onRules={setOwn} /> : shortening ? <ShortenView text={st.text} lang={lang} rules={own} onText={(v) => patch({ text: v })} /> : <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           {st.view === "write" && editor}

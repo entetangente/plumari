@@ -87,6 +87,59 @@ patch('if (num(parms(d, list.length - 1) ?? d, "ColorTransform") === 0) continue
 patch('d.delete(N("DecodeParms"));\n        d.set(N("Width")', 'd.delete(N("DecodeParms"));\n        d.delete(N("ColorTransform"));\n        d.set(N("Width")');
 writeFileSync(small, code);
 
+// Writing a paper is a place of its own, with one entry in the menu and everything else as tabs inside.
+const edit = (file, ...changes) => {
+  const path = join(to, file);
+  code = readFileSync(path, "utf8");
+  for (const [a, b] of changes) patch(a, b);
+  writeFileSync(path, code);
+};
+edit("lib/catalog.ts",
+  ['"text" | "design" | "everyday";', '"text" | "science" | "design" | "everyday";'],
+  ['  {\n    id: "design",\n    name: "Design",', `  {
+    id: "science",
+    name: "Academic",
+    desc: { en: "Check, shorten and reference papers.", de: "Arbeiten prüfen, kürzen und belegen." },
+    long: {
+      en: "Style, your own rules, formatting, references and formulas for papers and reports.",
+      de: "Stil, eigene Regeln, Formatierung, Quellen und Formeln für Arbeiten und Protokolle.",
+    },
+  },
+  {
+    id: "design",
+    name: "Design",`],
+  ...["academic-style", "shorten-text", "citation", "format-check", "latex-formula"].map((t) => [`["${t}", "text",`, `["${t}", "science",`]),
+);
+edit("lib/slugs.ts", ['  design: { en: "design", de: "design" },', '  science: { en: "academic", de: "wissenschaft" },\n  design: { en: "design", de: "design" },']);
+edit("components/brand/emblem.tsx", ["  design: (\n", `  science: (
+    <>
+      <path d="M20 11.5 H28" />
+      <path d="M21.5 11.5 V20 L13.5 33.5 C12.6 35.1 13.6 36.5 15.2 36.5 H32.8 C34.4 36.5 35.4 35.1 34.5 33.5 L26.5 20 V11.5" />
+      <path d="M18 28.5 H30" />
+    </>
+  ),
+  design: (\n`]);
+edit("components/brand/bird-shape.ts", ["export const BIRD_COLORS = {", 'export const BIRD_COLORS = { science: "#475569",']);
+edit("apps/write/app.tsx",
+  ['type Check = "general" | "academic" | "shorten" | "format";\n', ""],
+  ['/** What "Prüfen" can check. All but "general" are modes, so that each can be a tool of its own; "format" works on a file. */\n', ""],
+  ['focus: "Check for", focuses: { general: "Readability", academic: "Academic style",', 'focuses: { academic: "Style",'],
+  ['focus: "Prüfen auf", focuses: { general: "Lesbarkeit", academic: "Wissenschaftlicher Stil",', 'focuses: { academic: "Stil",'],
+  ['  const analysing = formatting || academic || shortening || (st.mode === "count" && st.view === "analyse");\n', `  // Papers have their own tabs. A document that is already being checked as one keeps them everywhere.
+  const paper = (entry !== undefined && entry !== "count") || st.mode !== "count";
+  const { analyse: _, cite: sources, formula: formulas, ...simple } = s.views;
+  const tabs: [string, string][] = paper
+    ? [["write", s.views.write], ["academic", s.focuses.academic], ["shorten", s.focuses.shorten], ["format", s.focuses.format], ["cite", sources], ["formula", formulas], ["preview", s.views.preview]]
+    : [["write", simple.write], ["analyse", s.views.analyse], ["preview", simple.preview]];
+`],
+  [/<Segmented label=\{s\.view\}[^\n]*\n[^\n]*analysing && <Segmented[^\n]*/.exec(readFileSync(join(to, "apps/write/app.tsx"), "utf8"))[0], '<Segmented label={s.view} value={st.mode === "count" ? st.view : st.mode} onChange={(v: string) => patch(v === "write" || v === "analyse" || v === "preview" ? { mode: "count", view: v } : { mode: v as Mode })} options={tabs.map(([value, label]) => ({ value, label }))} />'],
+);
+// What the new place holds is one way in, not four.
+edit("platform/areas.ts",
+  [/ {10}t\("formula", [^\n]*\n/.exec(readFileSync(join(to, "platform/areas.ts"), "utf8"))[0], ""],
+  [/ {10}t\("format", [^\n]*\n {10}t\("sources", [^\n]*\n {10}t\("academic", [^\n]*\n/.exec(readFileSync(join(to, "platform/areas.ts"), "utf8"))[0], '          t("academic", "Eine Arbeit prüfen, kürzen und belegen", "Check, shorten and reference a paper", "academic-style", { words: "wissenschaft wissenschaftlich schreiben hausarbeit seminararbeit bachelorarbeit masterarbeit protokoll abgabe thesis academic writing paper" }),\n'],
+);
+
 // The reader for PDFs has to be the same version as the package.
 cpSync(join(root, "node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs"), join(root, "public/vendor/pdf.worker.min.mjs"));
 

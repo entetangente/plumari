@@ -7,7 +7,9 @@ import { BIRD } from "~/native";
  * The bird as a companion: its eye follows the pointer, it blinks, lights the feather of whatever
  * was recognised, opens its beak side for a dragged file and flutters when something worked.
  */
-export function LiveBird({ size, lit, eager = false, className }: { size: number; lit?: CatId | null; eager?: boolean; className?: string }) {
+export function LiveBird({ size, lit: seen, eager = false, className }: { size: number; lit?: CatId | null; eager?: boolean; className?: string }) {
+  // The wing has six feathers; papers belong to the one for text.
+  const lit = seen === "science" ? "text" : seen;
   const id = useId().replace(/:/g, "");
   const ref = useRef<SVGSVGElement>(null);
   const eye = useRef<SVGGElement>(null);
