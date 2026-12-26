@@ -77,11 +77,11 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 .wing-tool { display: block; overflow: hidden; padding: 4px 8px; border-radius: 9px 0 9px 9px; font-size: 13.5px; line-height: 22px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
 .wing-tool:hover { background: rgb(255 255 255 / 0.2); }
 @media (max-width: 1060px) {
-  .wing-feather:not([data-open]) .wing-name { padding: 16px 4px 18px 26px; align-items: center; }
-  .wing-feather:not([data-open]):first-child .wing-name { padding-left: 4px; }
-  .wing-feather:not([data-open]) .wing-name span { writing-mode: vertical-rl; rotate: 180deg; }
-  .wing-feather:not([data-open]) .wing-name svg { width: 28px; height: 28px; }
-  .wing-feather[data-open] { flex-grow: 5; }
+  .wing[data-spread] .wing-feather:not([data-open]) .wing-name { padding: 16px 4px 18px 26px; align-items: center; }
+  .wing[data-spread] .wing-feather:not([data-open]):first-child .wing-name { padding-left: 4px; }
+  .wing[data-spread] .wing-feather:not([data-open]) .wing-name span { writing-mode: vertical-rl; rotate: 180deg; }
+  .wing[data-spread] .wing-feather:not([data-open]) .wing-name svg { width: 28px; height: 28px; }
+  .wing[data-spread] .wing-feather[data-open] { flex-grow: 5; }
 }
 .wing :focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
 
