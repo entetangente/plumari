@@ -6,14 +6,42 @@ import type { Lang } from "./academic-words";
  * One rule per line: pattern => what to write instead, "-" leaves it out. $1 is the ending that was found.
  * plumari puts the replacement into the text with one click, so it has to fit the sentence whatever stands
  * around it: same gender, same case, same word order. Where the sentence has to be rebuilt, "? " in front
- * makes it a tip without a button.
+ * makes it a tip without a button. "!" alone is a lead-in that can go, "!…"
+ * says what to do instead of naming a word.
  */
 const E = "(e[nmrs]?|er|es)?";
 const NUMBER = "(?= (?:\\d|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|zwölf|mehreren))";
 /** "die Geschwindigkeit der Reaktion, die …": the rest would lose what it belongs to. */
 const END = "(?!, (?:d[aei]\\p{Ll}* |welche))";
-const DONE = "(?: [\\p{L}\\d-]+){0,5} (?:durchgeführt|durchführen|durchzuführen|vorgenommen|vorzunehmen|vornehmen)";
+const DONE = "(?: [\\p{L}\\d-]+){0,5} (?:durchgeführt|durchführen|durchzuführen|vorgenommen|vorzunehmen|vornehmen|erfolgt|erfolgte|erfolgten|erfolgen)";
 const doing = (noun: string, verb: string) => `(?:${noun})${DONE} => ? ${verb}`;
+
+/** "Die Zugabe des Wassers erfolgte langsam": the verb says it in fewer words. */
+const VERBS = `
+Untersuchung(?:en)? => untersuchen
+Messung(?:en)? => messen
+Berechnung(?:en)? => berechnen
+Bestimmung(?:en)? => bestimmen
+Analysen? => analysieren
+Befragung(?:en)? => befragen
+Auswertung(?:en)? => auswerten
+Titration(?:en)? => titrieren
+Änderung(?:en)?|Veränderung(?:en)? => ändern
+Zugabe => zugeben
+Herstellung => herstellen
+Trennung => trennen
+Reinigung => reinigen
+Umsetzung => umsetzen
+Überprüfung(?:en)? => überprüfen
+Entwicklung => entwickeln
+Verwendung => verwenden
+Anpassung(?:en)? => anpassen
+Durchführung => durchführen
+Vergleiche?(?:s)? => vergleichen
+Einteilung => einteilen
+Erhebung(?:en)? => erheben
+Beobachtung(?:en)? => beobachten
+`;
 
 export const SHORTER: Record<Lang, string> = {
   de: `
@@ -67,17 +95,50 @@ Testversuch(en|es|e|s)? => Versuch$1
 Einzelindividu(um|en|ums) => Individu$1
 (?:es )?(?:ist|sei|muss|soll|sollte)(?: es)?(?: (?:hier|hierbei|dabei|auch|noch|an dieser Stelle|wichtig|jedoch|zudem|außerdem))*,? (?:darauf hinzuweisen|darauf hingewiesen(?: werden)?|zu erwähnen|erwähnt(?: werden)?|anzumerken|angemerkt(?: werden)?|zu beachten|festzuhalten|festgehalten werden|gesagt werden), dass => ? !
 es lässt sich (?:festhalten|sagen|feststellen), dass|es kann (?:gesagt|festgehalten|festgestellt) werden, dass => ? !
+(?:aus dem|der) Grund(?: dafür| hierfür)? ist, dass => ? weil
+aus dem Grunde?, (?:weil|dass|da) => weil
+(?:dadurch|deswegen|deshalb|daher), (?:dass|weil) => ? weil
+in (?:unserer |der )?heutigen? Zeit|in der heutigen Zeit|heutzutage|am heutigen Tage? => heute
+im Jahre?(?= \\d{4}) => -
+in erster Linie|vor allen Dingen => vor allem
+zu guter Letzt => schließlich
+ab und zu|hin und wieder|von Zeit zu Zeit|ab und an => manchmal
+so gut wie(?= (?:alle|keine?|nie|nichts|immer|jede)) => fast
+zusätzlich noch|noch zusätzlich|zusätzlich auch|auch zusätzlich => zusätzlich
+(?:außerdem|zudem|ebenso) (?=(?:ist|sind|war|waren|hat|haben|wird|werden|kann|können|muss|müssen|soll) (?:es |das |dies |sie |er )?auch(?!\\p{L})) => ? !doppelt mit „auch“
+auch noch => auch
+(?:dann|danach) anschließend|anschließend (?:dann|danach) => anschließend
+ganz besonders => besonders
+jede([rsnm])? einzelnen? => jede$1
+viele verschiedene => viele
+nicht (?:unwichtig|unerheblich|unbedeutend) => ? wichtig, erheblich
+nicht selten => oft
+mehr und mehr => zunehmend
+(?<=(?:ist|sind|war|waren|wäre|wären|sei)(?: (?:auch|hier|dabei|daher|deshalb|somit|also|hierbei|für \\p{L}+)){0,2} )von (?:sehr )?(?:großer|hoher|enormer|besonderer|zentraler|entscheidender) (?:Bedeutung|Wichtigkeit|Relevanz) => wichtig
+von (?:sehr )?(?:großer|hoher|enormer|besonderer|zentraler|entscheidender) (?:Bedeutung|Wichtigkeit|Relevanz)(?= (?:ist|sind|war|waren|sein)(?!\\p{L})) => wichtig
+spielt(?: \\p{L}+){0,4} eine (?:sehr )?(?:wichtige|große|zentrale|entscheidende|bedeutende) Rolle|spielen(?: \\p{L}+){0,4} eine (?:sehr )?(?:wichtige|große|zentrale|entscheidende|bedeutende) Rolle|eine (?:sehr )?(?:wichtige|große|zentrale|entscheidende|bedeutende) Rolle(?: \\p{L}+){0,3} (?:spielt|spielen|spielte|spielten) => ? ist wichtig
+(?:einen|keinen|welchen) (?:\\p{L}+en )?Einfluss(?: [\\p{L}-]+){0,3} auf => ? beeinflussen
+(?:führt|führte|führen|führten|beiträgt|geführt|bewirkt|bewirkte)(?: \\p{L}+){0,2} dazu, dass|dazu (?:führt|führte|führen|führten|geführt|beiträgt)(?: \\p{L}+)?, dass => ? !direkt sagen, was geschieht
+(?:die Tatsache|der Umstand|den Umstand), dass => ? dass
+(?:es handelt|handelt es) sich(?: (?:hierbei|dabei|hier|also))* um => ? ist
+(?:es ist|ist es)(?: \\p{L}+){0,3} möglich,? => ? können
+(?:es ist|ist es)(?: \\p{L}+){0,3} (?:notwendig|nötig|erforderlich),? => ? müssen
+(?:es besteht|besteht)(?: \\p{L}+){0,2} die Möglichkeit => ? können
+(?:es gibt|gibt es) (?:\\p{L}+ ){1,3}\\p{Lu}\\p{L}+, (?:die|der|das|wie|welche[rs]?) => ? !ohne „es gibt“ beginnen
+(?:diejenigen|derjenige|diejenige|dasjenige)(?: \\p{Lu}\\p{L}+)?, (?:die|der|das|welche[rs]?) => ? wer, die
+nicht nur(?: [\\p{L}-]+){1,8}, sondern(?: \\p{L}+)? auch|sowohl(?: [\\p{L}-]+){1,6} als auch => ? und
+(?:konnten?|kann|können)(?: [\\p{L}\\d%,-]+){0,7} (?:beobachtet|festgestellt|bestimmt|gemessen|nachgewiesen|gezeigt|ermittelt|berechnet|erhalten|isoliert|identifiziert|bestätigt|verwendet) werden(?!, dass) => ? wurde
+(?:es |hierbei |dabei )?(?:konnte|wurde|wird|kann|hat sich|zeigte|zeigt)(?: es)?(?: (?:auch|dabei|hier|hierbei|somit|also|außerdem|jedoch|sich|deutlich|bereits))*(?: (?:beobachtet|festgestellt|gezeigt|deutlich|erkannt|gesagt|beachtet|herausgefunden|nachgewiesen|bemerkt)(?: werden)?)?, dass => ? !
+(?:ich|wir) (?:finden?|denken?|glauben?|meinen?|bin der Meinung|sind der Meinung|bin der Ansicht|bin überzeugt|möchten?(?: \\p{L}+){0,3} (?:mitteilen|sagen|betonen|darauf hinweisen)), dass => ? !
+(?:man (?:kann|könnte)|kann man)(?: \\p{L}+){0,2} (?:sagen|sehen|erkennen|feststellen|beobachten), dass|man (?:sieht|erkennt|merkt), dass => ? !
+(?:es|das|dies) (?:ist|war)(?: (?:auch|sehr|außerdem|besonders|dabei|natürlich|zudem))* (?:wichtig|klar|offensichtlich|deutlich|bekannt|interessant|auffällig|selbstverständlich), dass|(?:ist|war) es(?: (?:auch|sehr|besonders|natürlich|jedoch))* (?:wichtig|klar|offensichtlich|deutlich|bekannt|interessant|auffällig), dass => ? !
+(?:meiner|unserer) (?:Meinung|Ansicht|Auffassung) nach|aus meiner Sicht => ? !
+wie (?:bereits|schon|oben|zuvor|vorher)(?: (?:oben|zuvor|vorher|bereits))? (?:erwähnt|gesagt|beschrieben|genannt|erläutert|dargestellt|angesprochen) => ? !
+mit dem Ziel, => ? um … zu
+ein Großteil (?:der|des|von) => ? die meisten
 eine (?:Vielzahl|große Anzahl|große Zahl|große Menge) (?:von|an) => ? viele
 in der Lage(?: \\p{L}+){0,6} zu|(?:ist|sind|war|waren) in der Lage => ? können
-${doing("Untersuchung(?:en)?", "untersuchen")}
-${doing("Messung(?:en)?", "messen")}
-${doing("Berechnung(?:en)?", "berechnen")}
-${doing("Bestimmung(?:en)?", "bestimmen")}
-${doing("Analysen?", "analysieren")}
-${doing("Befragung(?:en)?", "befragen")}
-${doing("Auswertung(?:en)?", "auswerten")}
-${doing("Titration(?:en)?", "titrieren")}
-${doing("Änderung(?:en)?|Veränderung(?:en)?", "ändern")}
+${VERBS.trim().split("\n").map((l) => doing(...(l.split(" => ") as [string, string]))).join("\n")}
 (?:Verwendung|Anwendung) (?:finden|findet|fand|fanden|gefunden)|zu[rm] (?:Anwendung|Einsatz) (?:kommen|kommt|kam|kamen|gekommen) => ? verwenden
 unter Beweis (?:stellen|stellt|stellte|gestellt) => ? beweisen
 zum Ausdruck (?:bringen|bringt|brachte|gebracht) => ? ausdrücken
@@ -123,9 +184,44 @@ repeat again => repeat
 combined together => combined
 (?:investigation|analysis|measurement|examination|evaluation|calculation)s? (?:of|on)?(?: \\p{L}+){0,5} (?:was|were) (?:carried out|conducted|performed|made) => ? investigate, analyse, measure
 (?:carr(?:y|ied) out|conduct(?:ed)?|perform(?:ed)?) an? (?:\\p{L}+ )?(?:investigation|analysis|examination|evaluation) => ? investigate, analyse, examine
+the (?:main )?reason (?:for this |why \\p{L}+ )?is (?:that|because) => ? because
+there (?:is|are|was|were) (?:\\p{L}+ ){1,4}(?:that|who|which) => ? !start without “there is”
+(?:it is|is it) (?:\\p{L}+ )?possible (?:to|that) => ? can
+(?:it is|is it) (?:\\p{L}+ )?necessary (?:to|that) => ? must
+(?:I|we) (?:think|believe|feel|would like to say|am of the opinion) that|in my (?:personal )?opinion,?|from my point of view,? => ? !
+(?:it can be (?:seen|said|observed)|it was (?:found|observed|shown)|it has been (?:shown|found)|it is (?:clear|obvious|evident|known|important)|it turns out|we can see|the fact is) that => ? !
+as (?:already |previously )?(?:mentioned|stated|described|noted)(?: (?:above|before|earlier|previously))? => ? !
+plays? an? (?:very )?(?:important|major|key|crucial|central|significant|vital) role => ? is important
+(?:is|are) of (?:great|high|major|particular) (?:importance|significance) => ? is important
+(?:has|have|had) an? (?:\\p{L}+ )?(?:influence|impact|effect) on => ? affect
+the fact that => ? that
+not only(?: [\\p{L}-]+){1,8} but also|both(?: [\\p{L}-]+){1,4} as well as => ? and
+as well as => and
+nowadays|in today's (?:world|society|modern world|day and age) => today
+in the year(?= \\d{4}) => in
+many different => many
+in addition to this|in addition to that => also
+a lot of|lots of => many
+at the same time => ? while
+(?:is|are) (?:\\p{L}+ )?(?:capable of) => ? can
+in terms of => ? !name it directly
 (?:made|make|makes) (?:a|the) decision => ? decide
 (?:gives?|gave) an indication => ? indicate
 `,
+};
+
+/**
+ * Often to be left out, but not always. Shown on their own and never taken all at once, since
+ * "sehr" can be meant.
+ */
+export const MAYBE: Record<Lang, string> = {
+  de: "sehr|wirklich|einfach(?! zu)|natürlich|wohl|ziemlich|relativ(?! zu)|recht(?= \\p{Ll})|besonders(?= \\p{Ll})|insbesondere|grundsätzlich|insgesamt|generell|letztendlich|letztlich|schlussendlich|überhaupt|tatsächlich|offensichtlich|selbstverständlich|bekanntlich|im Allgemeinen|im Wesentlichen|mehr oder weniger|gegebenenfalls|hiermit|hierbei|dabei|jeweils|bereits|leider|sicherlich|zweifellos|sogar|eben|halt|absolut|völlig|komplett|extrem|äußerst|höchst|unter anderem|unter Umständen|in gewisser Weise|gewissermaßen|zudem auch|ebenfalls|nochmals|noch einmal",
+  en: "very|just|simply|quite|rather|somewhat|really|certainly|generally|overall|essentially|particularly|especially|extremely|highly|totally|completely|absolutely|obviously|clearly|of course|perhaps|in general|more or less|relatively|fairly|definitely|already|even|also",
+};
+/** "die erhaltenen Kristalle": the article already points at them. */
+export const MAYBE_ADJECTIVE: Record<Lang, string> = {
+  de: "(?:erhalten|vorliegend|entsprechend|jeweilig|sogenannt|verschieden|unterschiedlich|bestehend|vorhanden|genannt|obengenannt|besagt|durchgeführt|verwendet|betreffend|diesbezüglich)e[nmrs]?",
+  en: "obtained|respective|various|different|existing|aforementioned|above-mentioned|so-called|entire|corresponding|given|actual|specific|particular",
 };
 
 /** Left out only in the middle of a sentence; "Eigentlich ist …" would lose its first place. */

@@ -19,10 +19,11 @@ import { FormatView, isDocx, isPdf, type FormatFile, type Origin } from "./forma
 import { sanitize, type Rules } from "./format/rules";
 import { sanitizeOwn, type OwnRule } from "./own-rules";
 import { ShortenView } from "./shorten-view";
+import { MarkedText, type Mark } from "./marked";
 import { FormulaPanel } from "./formula-panel";
 import { looksLikeTex } from "./looks-like-tex";
 import { mathKey, setMath, useMath, type Shown } from "./use-tex";
-import { analyse, markdown, scoreLabel, WORD } from "./text";
+import { analyse, markdown, scoreLabel } from "./text";
 
 /** plumari schreiben: a writing desk with live counts, goals, readability, Markdown preview and the sources of a paper. */
 type View = "write" | "analyse" | "preview";
@@ -120,19 +121,17 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
   const tabs: [string, string][] = paper
     ? [["write", s.views.write], ["academic", s.focuses.academic], ["shorten", s.focuses.shorten], ["format", s.focuses.format], ["cite", sources], ["formula", formulas], ["preview", s.views.preview]]
     : [["write", simple.write], ["analyse", s.views.analyse], ["preview", simple.preview]];
-  // Text with long sentences marked, keeping the original line breaks.
-  const marked: { t: string; long: boolean }[] = [];
-  if (st.view === "analyse") {
+  const long: Mark[] = [];
+  if (st.mode === "count" && st.view === "analyse") {
     let at = 0;
     for (const ls of a.longSentences) {
-      const i = text.indexOf(ls, at);
-      if (i < 0) continue;
-      if (i > at) marked.push({ t: text.slice(at, i), long: false });
-      marked.push({ t: ls, long: true });
-      at = i + ls.length;
+      const from = text.indexOf(ls, at);
+      if (from < 0) continue;
+      at = from + ls.length;
+      long.push({ from, to: at, look: "bg-warn-soft decoration-warn decoration-2" });
     }
-    if (at < text.length) marked.push({ t: text.slice(at), long: false });
   }
+  const setText = (v: string, key?: string) => patch({ text: v }, key);
 
   const citeLang: Lang = st.citeLang || lang;
   /** At the end of the text, in place of an earlier list. */
@@ -230,7 +229,7 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
         <div className="flex flex-wrap items-center gap-3">
           <Segmented label={s.view} value={st.mode === "count" ? st.view : st.mode} onChange={(v: string) => patch(v === "write" || v === "analyse" || v === "preview" ? { mode: "count", view: v } : { mode: v as Mode })} options={tabs.map(([value, label]) => ({ value, label }))} />
         </div>
-        {st.mode === "cite" ? <CitePanel sources={st.sources} style={st.style} citeLang={citeLang} lang={lang} onChange={patch} onInsert={insertList} /> : formula ? <FormulaPanel tex={st.tex} lang={lang} onChange={(tex, key) => patch({ tex }, key)} onInsert={insertFormula} /> : formatting ? <FormatView file={st.file} text={st.text} rules={st.rules ?? last} origin={st.origin} lang={lang} onFile={(file) => patch({ file })} onText={(v) => patch({ text: v })} onRules={setRules} /> : academic ? <AcademicView text={text} lang={lang} rules={own} onText={(v) => patch({ text: v })} onRules={setOwn} /> : shortening ? <ShortenView text={st.text} lang={lang} rules={own} onText={(v) => patch({ text: v })} /> : <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        {st.mode === "cite" ? <CitePanel sources={st.sources} style={st.style} citeLang={citeLang} lang={lang} onChange={patch} onInsert={insertList} /> : formula ? <FormulaPanel tex={st.tex} lang={lang} onChange={(tex, key) => patch({ tex }, key)} onInsert={insertFormula} /> : formatting ? <FormatView file={st.file} text={st.text} rules={st.rules ?? last} origin={st.origin} lang={lang} onFile={(file) => patch({ file })} onText={(v) => patch({ text: v })} onRules={setRules} /> : academic ? <AcademicView value={st.text} text={text} lang={lang} rules={own} onText={setText} onRules={setOwn} /> : shortening ? <ShortenView text={st.text} lang={lang} rules={own} onText={setText} /> : <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           {st.view === "write" && editor}
           {st.view === "preview" && (
             <Panel kind="output" title={s.views.preview}>
@@ -242,21 +241,7 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
             </Panel>
           )}
           {st.view === "analyse" && (
-            <Panel kind="output" title={s.views.analyse} meta={a.longSentences.length ? <span>{a.longSentences.length} × &gt; 25</span> : null}>
-              {marked.length ? (
-                <div tabIndex={0} role="region" aria-label={s.views.analyse} lang={a.lang} className="h-[420px] overflow-auto p-5 text-[17px] leading-[1.8] whitespace-pre-wrap lg:h-[560px]">
-                  {marked.map((x, i) =>
-                    x.long ? (
-                      <mark key={i} className="rounded-[3px] bg-warn-soft text-ink underline decoration-warn decoration-2 underline-offset-4" title={`${(x.t.match(WORD) || []).length} ${s.words}`}>{x.t}</mark>
-                    ) : (
-                      <span key={i}>{x.t}</span>
-                    ),
-                  )}
-                </div>
-              ) : (
-                <p className="p-6 text-muted">{s.empty}</p>
-              )}
-            </Panel>
+            <MarkedText id="w-check" title={s.views.analyse} meta={a.longSentences.length ? <span>{a.longSentences.length} × &gt; 25</span> : null} lang={a.lang} value={st.text} text={text} marks={long} placeholder={s.placeholder} onText={setText} />
           )}
 
           <div className="flex min-w-0 flex-col gap-3" aria-live="polite" aria-atomic="false">

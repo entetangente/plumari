@@ -4,14 +4,14 @@ import { useMemo, useState } from "react";
 import type { Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { check, group, type Kind, type Reason, type Verdict } from "./academic";
-import { MarkedText, Start, useJump, type Mark } from "./marked";
+import { MarkedText, useJump, type Mark } from "./marked";
 import { runOwn, type OwnRule } from "./own-rules";
 import { OwnRules } from "./own-rules-view";
 
 const S = {
   en: {
     title: "Academic style",
-    empty: "Paste your text here to see whether it sounds academic.", run: "Check",
+    empty: "Paste your text here to see whether it sounds academic.",
     verdict: {
       short: ["Still too short", "The check needs at least 50 words."],
       academic: ["Sounds academic", "Many specialist terms, hardly any everyday language."],
@@ -30,7 +30,7 @@ const S = {
   },
   de: {
     title: "Wissenschaftlicher Stil",
-    empty: "Füge hier deinen Text ein, dann siehst du, ob er wissenschaftlich klingt.", run: "Prüfen",
+    empty: "Füge hier deinen Text ein, dann siehst du, ob er wissenschaftlich klingt.",
     verdict: {
       short: ["Noch zu kurz", "Die Prüfung braucht mindestens 50 Wörter."],
       academic: ["Klingt wissenschaftlich", "Viele Fachwörter, kaum Alltagssprache."],
@@ -62,7 +62,7 @@ const LOOK: Record<Kind, string> = {
 
 const OWN = "bg-err-soft decoration-err decoration-2";
 
-export function AcademicView({ text, lang, rules, onText, onRules }: { text: string; lang: Locale; rules: OwnRule[]; onText: (text: string) => void; onRules: (r: OwnRule[]) => void }) {
+export function AcademicView({ value, text, lang, rules, onText, onRules }: { /** what is in the field, and the slightly older text the marks belong to */ value: string; text: string; lang: Locale; rules: OwnRule[]; onText: (text: string, key?: string) => void; onRules: (r: OwnRule[]) => void }) {
   const s = S[lang];
   const r = useMemo(() => check(text, lang), [text, lang]);
   const own = useMemo(() => runOwn(r.text, rules), [r, rules]);
@@ -79,28 +79,23 @@ export function AcademicView({ text, lang, rules, onText, onRules }: { text: str
   }, [own, r]);
   const { box, jump } = useJump();
   const mine = <OwnRules rules={rules} results={text.trim() ? own : undefined} lang={lang} onRules={onRules} onJump={jump} />;
-  if (!text.trim()) return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <Start id="w-academic" title={s.title} empty={s.empty} run={s.run} onText={onText} />
-      <div className="flex min-w-0 flex-col gap-3">{mine}</div>
-    </div>
-  );
+  const empty = !text.trim();
   const groups = [...PROBLEMS, "term" as const].map((kind) => ({ kind, items: group(r.text, r.marks, kind) })).filter((g) => g.items.length);
   const [head, sub] = s.verdict[r.verdict];
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <MarkedText box={box} title={s.title} lang={r.lang} text={r.text} marks={marks} />
+      <MarkedText id="w-academic" box={box} title={s.title} lang={r.lang} value={value} text={r.text} marks={marks} placeholder={s.empty} onText={onText} />
       <div className="flex min-w-0 flex-col gap-3">
-        <div role="status" className="flex flex-col gap-1 rounded-md border-2 border-cat bg-cat-tint p-4">
+        {!empty && <div role="status" className="flex flex-col gap-1 rounded-md border-2 border-cat bg-cat-tint p-4">
           <p className="text-xl font-bold">{head}</p>
           <p className="text-sm">{sub}</p>
           {r.verdict !== "short" && <p className="text-[13px] text-muted">{s.rate(new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(r.terms))}</p>}
-        </div>
+        </div>}
         {mine}
-        {!groups.some((g) => g.kind !== "term" && g.kind !== "person") && r.verdict !== "short" && !own.some((x) => x.state === "bad") && <p className="text-sm text-muted">{s.clean}</p>}
+        {!empty && !groups.some((g) => g.kind !== "term" && g.kind !== "person") && r.verdict !== "short" && !own.some((x) => x.state === "bad") && <p className="text-sm text-muted">{s.clean}</p>}
         {groups.map((g) => <Group key={g.kind} {...g} s={s} lang={r.lang} onJump={jump} />)}
-        <p className="text-[13px] text-muted">{s.note}</p>
+        {!empty && <p className="text-[13px] text-muted">{s.note}</p>}
       </div>
     </div>
   );

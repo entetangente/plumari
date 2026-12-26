@@ -1,11 +1,10 @@
 "use client";
 
-import { memo, useRef, useState } from "react";
+import { memo, useRef } from "react";
 import { Panel } from "@/components/tool/panel";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-/** The text with its marked places, for the checks that go through a list beside it. */
+/** A text field with marked places, for the checks that go through a list beside it. */
 export type Mark = { from: number; to: number; look: string };
 
 /** A long thesis has thousands of marks; they only change with the text. */
@@ -14,19 +13,27 @@ const Marks = memo(function Marks({ text, marks }: { text: string; marks: Mark[]
   let at = 0;
   for (const h of marks) {
     if (h.from > at) out.push(text.slice(at, h.from));
-    out.push(<mark key={h.from} data-at={h.from} className={cn("rounded-[3px] text-ink underline underline-offset-4", h.look)}>{text.slice(h.from, h.to)}</mark>);
+    out.push(<mark key={h.from} data-at={h.from} className={cn("rounded-[3px] text-transparent underline underline-offset-4", h.look)}>{text.slice(h.from, h.to)}</mark>);
     at = h.to;
   }
   out.push(text.slice(at));
   return <>{out}</>;
 });
 
-/** `marks` are sorted and do not overlap. */
-export function MarkedText({ box, title, lang, text, marks, actions }: { box: React.RefObject<HTMLDivElement | null>; title: string; lang: string; text: string; marks: Mark[]; actions?: React.ReactNode }) {
+const TYPE = "p-5 text-[17px] leading-[1.8] whitespace-pre-wrap [overflow-wrap:anywhere]";
+/**
+ * A field cannot mark single words, so the marks are drawn behind it by a copy of the text that is itself
+ * invisible. Both need the same type and width, and they scroll together because the box around them scrolls.
+ * `text` may be a moment behind `value` while typing. `marks` are sorted and do not overlap.
+ */
+export function MarkedText({ id, box, title, meta, lang, value, text, marks, placeholder, actions, onText }: { id: string; box?: React.RefObject<HTMLDivElement | null>; title: string; meta?: React.ReactNode; lang: string; value: string; text: string; marks: Mark[]; placeholder: string; actions?: React.ReactNode; onText: (text: string, key?: string) => void }) {
   return (
-    <Panel kind="output" title={title} className="self-start" actions={actions}>
-      <div ref={box} tabIndex={0} role="region" aria-label={title} lang={lang} className="h-[420px] overflow-auto p-5 text-[17px] leading-[1.8] whitespace-pre-wrap [overflow-wrap:anywhere] lg:h-[560px] [&_[data-now]]:outline-2 [&_[data-now]]:outline-offset-2 [&_[data-now]]:outline-[var(--focus)]">
-        <Marks text={text} marks={marks} />
+    <Panel kind="output" title={title} titleFor={id} meta={meta} className="self-start" actions={actions}>
+      <div ref={box} className="h-[420px] overflow-auto lg:h-[560px] [&_[data-now]]:outline-2 [&_[data-now]]:outline-offset-2 [&_[data-now]]:outline-[var(--focus)]">
+        <div className="relative min-h-full">
+          <div aria-hidden className={cn(TYPE, "text-transparent select-none")}><Marks text={text} marks={marks} />{"\n"}</div>
+          <textarea id={id} lang={lang} value={value} placeholder={placeholder} onChange={(e) => onText(e.target.value, "text")} className={cn(TYPE, "absolute inset-0 block size-full resize-none overflow-hidden bg-transparent text-ink outline-none placeholder:text-subtle")} />
+        </div>
       </div>
     </Panel>
   );
@@ -51,26 +58,4 @@ export function useJump() {
     b.scrollIntoView({ block: "nearest" });
   };
   return { box, jump };
-}
-
-/** Pasting shows the result at once, typing waits for the button. */
-export function Start({ id, title, empty, run, onText }: { id: string; title: string; empty: string; run: string; onText: (text: string) => void }) {
-  const [draft, setDraft] = useState("");
-  const pasted = useRef(false);
-  return (
-    <Panel title={title} titleFor={id} className="self-start" actions={<Button size="sm" variant="primary" disabled={!draft.trim()} onClick={() => onText(draft)}>{run}</Button>}>
-      <textarea
-        id={id}
-        value={draft}
-        placeholder={empty}
-        onPaste={() => (pasted.current = true)}
-        onChange={(e) => {
-          if (pasted.current && e.target.value.trim()) onText(e.target.value);
-          else setDraft(e.target.value);
-          pasted.current = false;
-        }}
-        className="block h-[420px] w-full resize-y bg-surface p-5 text-[17px] leading-[1.7] outline-none placeholder:text-subtle lg:h-[560px]"
-      />
-    </Panel>
-  );
 }
