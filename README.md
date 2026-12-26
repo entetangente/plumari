@@ -79,6 +79,8 @@ Leg deine Arbeit als Word-Datei oder PDF ab und füg die Vorgaben deiner Hochsch
 
 - **LaTeX-Formeln:** Tipp eine Formel ein und sieh sie sofort gesetzt. Du kannst sie als Bild kopieren oder so für Word speichern, dass sie dort bearbeitbar bleibt.
 - **Wissenschaftlicher Stil:** plumari markiert Umgangssprache, ungenaue Wörter und Stellen, an denen ein Beleg fehlt. Das sind Hinweise, keine Bewertung.
+- **Eigene Regeln:** Leg selbst fest, worauf plumari in wissenschaftlichen Texten achten soll. Du schreibst die Regel als Satz, zum Beispiel „k muss als Gleichgewichtskonstante erklärt sein“.
+- **Text kürzen:** plumari zeigt, was sich kürzer sagen lässt und wo ein Fachbegriff passt. Die Vorschläge kommen aus Wortlisten, lies den Text danach also noch einmal durch.
 
 ![Eine Formel in LaTeX und daneben die gesetzte Formel](docs/formel.png)
 
@@ -88,7 +90,7 @@ Leg deine Arbeit als Word-Datei oder PDF ab und füg die Vorgaben deiner Hochsch
 |---|---|
 | **Dateien** | Bilder verkleinern und umwandeln, PDFs zusammenfügen und verkleinern, Fotos scannen und Text lesen, Tabellen aus PDFs holen, Text in Tabellen verwandeln, Rechnungen lesen, ZIP öffnen und erstellen, Videos schneiden, umwandeln und als GIF speichern, Ton herausziehen, Tabellen bearbeiten und umwandeln |
 | **Rechnen** | Prozent, Einheiten, Datumsdifferenz, Mehrwertsteuer, Notizrechner, Kredit, Sparen, Inflation, Notenrechner |
-| **Text** | Text schreiben und prüfen, Formatierung nach Vorgaben prüfen, Text aufräumen, Texte vergleichen, Text anonymisieren, Quellen zitieren, LaTeX-Formeln, wissenschaftlichen Stil prüfen, Lorem Ipsum |
+| **Text** | Text schreiben und prüfen, Formatierung nach Vorgaben prüfen, Text aufräumen, Texte vergleichen, Text anonymisieren, Quellen zitieren, LaTeX-Formeln, wissenschaftlichen Stil prüfen, Text kürzen, Lorem Ipsum |
 | **Gestalten** | Farben umrechnen, Kontrast prüfen, SVG optimieren, Favicon und App-Icons erstellen |
 | **Entwickeln** | JSON, Base64, URL, UUID, JWT, Regex, CSS-Verlauf, CSS-Schatten, CSS-Bewegung, fließende Schriftgrößen, CSS formatieren |
 | **Alltag** | QR-Codes, Passwörter, Zeitzonen, Lerntimer, Gewinner und Teams auslosen, Zufallszahlen, Würfel und Münze |

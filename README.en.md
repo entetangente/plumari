@@ -77,6 +77,8 @@ Drop your paper as a Word file or a PDF and paste your university's rules, such 
 
 - **LaTeX formulas:** type a formula and see it set at once. Copy it as a picture, or save it for Word, where you can still edit it.
 - **Academic style:** plumari marks everyday language, vague words and places where a reference is missing. These are hints, not a grade.
+- **Your own rules:** decide what plumari looks out for in academic texts. Write the rule as a sentence, for example "k must be explained as equilibrium constant".
+- **Shorten text:** plumari shows what can be said in fewer words and where a specialist term fits. The suggestions come from word lists, so please read your text again afterwards.
 
 ![A formula in LaTeX and next to it the formula as it is set](docs/en/formel.png)
 
@@ -86,7 +88,7 @@ Drop your paper as a Word file or a PDF and paste your university's rules, such 
 |---|---|
 | **Files** | compress and convert images, merge and compress PDFs, scan photos and read their text, get tables out of PDFs, turn text into tables, read invoices, open and create ZIP files, cut and convert video, video to GIF, extract audio, edit and convert tables |
 | **Calculate** | percentages, units, date difference, VAT, note calculator, loans, savings, inflation, grade calculator |
-| **Text** | write and check text, check formatting against a guide, clean up text, text diff, anonymise text, cite sources, LaTeX formulas, check for academic style, lorem ipsum |
+| **Text** | write and check text, check formatting against a guide, clean up text, text diff, anonymise text, cite sources, LaTeX formulas, check for academic style, shorten text, lorem ipsum |
 | **Design** | colour converter, contrast checker, SVG optimiser, favicons and app icons |
 | **Dev** | JSON, Base64, URL, UUID, JWT, regex, CSS gradient, shadow and easing, fluid type scale, CSS formatter |
 | **Everyday** | QR codes, passwords, time zones, study timer, draw winners and teams, random numbers, dice and coin |
