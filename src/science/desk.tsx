@@ -7,6 +7,7 @@ import { check as checkStyle, group, type Kind } from "@/apps/write/academic";
 import { Group, LOOK as STYLE_LOOK, S as STYLE } from "@/apps/write/academic-view";
 import { gaps } from "@/apps/write/cite";
 import { check as checkFormat } from "@/apps/write/format/check";
+import { run } from "@/apps/write/format/plan";
 import type { Rules } from "@/apps/write/format/rules";
 import { MarkedText, useJump, type Mark } from "@/apps/write/marked";
 import { runOwn, type OwnRule } from "@/apps/write/own-rules";
@@ -54,6 +55,8 @@ export function Desk({ st, text, lang, own, rules, file, start, onText, onOwn, o
   const mine = useMemo(() => runOwn(style.text, own), [style, own]);
   const short = useMemo(() => shorten(text, lang, own), [text, lang, own]);
   const layout = useMemo(() => (file.model ? checkFormat(file.model, rules, lang) : []), [file.model, rules, lang]);
+  // Rules in people's own words count like the others. One that nobody could read yet stays open.
+  const free = useMemo(() => (rules.free ?? []).map((x) => (x.plan && x.plan !== "other" && file.model?.facts ? run(x.plan, file.model.facts, lang) : { state: "open" as const })), [rules, file.model, lang]);
   const f = new Intl.NumberFormat(lang);
 
   const points: Point[] = [];
@@ -103,14 +106,15 @@ export function Desk({ st, text, lang, own, rules, file, start, onText, onOwn, o
     ),
   });
 
-  const judged = layout.filter((r) => r.state !== "open");
+  const all = [...layout, ...free];
+  const judged = all.filter((r) => r.state !== "open");
   const met = judged.filter((r) => r.state === "ok").length;
   const asked = Object.keys(rules).length > 0;
   points.push({
     id: "format",
     state: asked && file.model && judged.length ? (met < judged.length ? "bad" : "ok") : "idle",
     n: judged.length - met,
-    text: file.bad ? s.formatBad : !asked ? s.noFormat : file.busy ? s.formatReading : !file.model ? s.wait : judged.length ? s.formatSum(met, judged.length) + (!st.file && layout.length > judged.length ? s.formatRest(layout.length - judged.length) : "") : s.needsFile,
+    text: file.bad ? s.formatBad : !asked ? s.noFormat : file.busy ? s.formatReading : !file.model ? s.wait : judged.length ? s.formatSum(met, judged.length) + (all.length > judged.length ? (st.file ? s.formatLeft : s.formatRest)(all.length - judged.length) : "") : st.file ? s.formatOpen : s.needsFile,
     go: () => onPage("format"),
   });
 

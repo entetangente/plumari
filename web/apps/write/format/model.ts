@@ -1,3 +1,5 @@
+import type { Fact } from "./facts";
+
 /** What a document looks like, the same for Word files, PDFs and plain text, so one check fits all. */
 export type Kind = "body" | "list" | "quote" | "heading" | "title" | "toc" | "caption" | "table" | "foot" | "references" | "cover" | "code";
 export type Run = { font: string; size: number; n: number };
@@ -24,6 +26,8 @@ export type Model = {
   hyphen: boolean | null;
   /** number of pages; Word files carry the number from the last time they were saved in Word */
   count: number | null;
+  /** what freely written rules are checked against, only for Word files */
+  facts?: Fact[];
 };
 
 /** Fonts whose signs stand for symbols, not for text. */

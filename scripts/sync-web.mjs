@@ -132,6 +132,8 @@ edit("apps/write/format-view.tsx",
   ['ownText: "Your text from Write"', 'ownText: "Your text"'],
   ["oder schreib oder füg einen Text unter „Schreiben“ ein, dann wird er hier geprüft.", "oder schreib oder füg einen Text ein, dann wird er hier geprüft."],
   ["ownText: \"Dein Text aus „Schreiben“\"", 'ownText: "Dein Text"'],
+  ["Schriftart Times New Roman 12 pt, Zeilenabstand 1,5, Seitenränder 2,5 cm, Blocksatz, Fußnoten 10 pt …", "Schriftart Times New Roman 12 pt, Zeilenabstand 1,5, Blocksatz. Formeln müssen zentriert sein …"],
+  ["Font Times New Roman 12 pt, line spacing 1.5, margins 2.5 cm, justified, footnotes 10 pt …", "Times New Roman 12 pt, line spacing 1.5, justified. Formulas must be centred …"],
 );
 // The open documents can stand somewhere else, and something else in their place.
 const tabs = line("platform/app-frame.tsx", / {8}<div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto[\s\S]*?<Plus size=\{18\} \/>\n {10}<\/Button>\n {8}<\/div>\n/);

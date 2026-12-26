@@ -5,6 +5,7 @@ import { HeroState } from "@/components/hero/hero-state";
 import type { Locale } from "@/lib/i18n";
 import { localizePath } from "@/lib/slugs";
 import { readPref, usePref } from "@/platform/prefs";
+import { startAi } from "~/ai";
 import { DEFAULT_SHORTCUT, LANG, SHORTCUT, startLook, systemLang } from "~/look";
 import { installBridge, ready as showWindow, setShortcut, setTrayLabels } from "~/native";
 import { clearParcels } from "~/parcel";
@@ -16,6 +17,7 @@ import { welcomeNewcomers } from "~/welcome";
 import "~/app.css";
 
 installBridge();
+startAi();
 startLook();
 setShortcut(readPref(SHORTCUT, DEFAULT_SHORTCUT));
 

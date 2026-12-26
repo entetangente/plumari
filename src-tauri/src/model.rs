@@ -1,0 +1,480 @@
+//! A language model that runs on this computer, as a program of its own (llama.cpp) that only plumari can
+//! reach. Model and program are fetched once, after the person asked for it, and must match the
+//! checksums below. The model runs while it is needed and ends after a few minutes without a question.
+//! Knows nothing about windows or pages, see ai.rs for that.
+
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::{
+    collections::hash_map::RandomState,
+    fs::{self, File, OpenOptions},
+    hash::{BuildHasher, Hasher},
+    io::{Read, Write},
+    net::TcpListener,
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    sync::{
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        Arc, Mutex, MutexGuard,
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+/// A file that is fetched. Address, size and checksum belong together: change all three or none.
+pub struct Part {
+    pub url: &'static str,
+    pub bytes: u64,
+    pub sha256: &'static str,
+}
+
+#[derive(Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Why {
+    Network,
+    Disk,
+    Start,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Status {
+    Rest,
+    Loading,
+    Failed(Why),
+}
+
+/// What the page sees, the same shape as AiState in web/platform/ai.ts.
+#[derive(Serialize, Clone)]
+#[serde(tag = "is", rename_all = "lowercase")]
+pub enum State {
+    None,
+    Off {
+        bytes: u64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        need: Option<&'static str>,
+    },
+    Loading {
+        done: u64,
+        bytes: u64,
+    },
+    Ready {
+        bytes: u64,
+    },
+    Failed {
+        why: Why,
+        bytes: u64,
+    },
+}
+
+struct Server {
+    child: Child,
+    port: u16,
+    key: String,
+    used: Instant,
+}
+
+pub struct Model {
+    dir: PathBuf,
+    model: &'static Part,
+    engine: Option<&'static Part>,
+    changed: Box<dyn Fn() + Send + Sync>,
+    status: Mutex<Status>,
+    done: AtomicU64,
+    stop: AtomicBool,
+    server: Mutex<Option<Server>>,
+}
+
+const IDLE: Duration = Duration::from_secs(5 * 60);
+/// Room for the instructions and the longest rule, with some to spare.
+const CONTEXT: &str = "8192";
+/// 16 GB, as computers with that much report it.
+const MEMORY: u64 = 14_500_000_000;
+
+fn own<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl Model {
+    pub fn new(dir: PathBuf, model: &'static Part, engine: Option<&'static Part>, changed: Box<dyn Fn() + Send + Sync>) -> Arc<Self> {
+        Arc::new(Self { dir, model, engine, changed, status: Mutex::new(Status::Rest), done: AtomicU64::new(0), stop: AtomicBool::new(false), server: Mutex::new(None) })
+    }
+
+    fn weights(&self) -> PathBuf {
+        // Named after its content, so a newer model never meets the older file.
+        self.dir.join(format!("{}.gguf", &self.model.sha256[..16]))
+    }
+    fn program_dir(&self) -> Option<PathBuf> {
+        Some(self.dir.join(format!("engine-{}", &self.engine?.sha256[..16])))
+    }
+    fn program(&self) -> Option<PathBuf> {
+        fn find(dir: &Path, name: &str, deep: u8) -> Option<PathBuf> {
+            let here = dir.join(name);
+            if here.is_file() {
+                return Some(here);
+            }
+            if deep == 0 {
+                return None;
+            }
+            fs::read_dir(dir).ok()?.flatten().filter(|e| e.path().is_dir()).find_map(|e| find(&e.path(), name, deep - 1))
+        }
+        find(&self.program_dir()?, if cfg!(windows) { "llama-server.exe" } else { "llama-server" }, 3)
+    }
+    fn there(&self) -> bool {
+        self.program().is_some() && fs::metadata(self.weights()).is_ok_and(|m| m.len() == self.model.bytes)
+    }
+
+    pub fn state(&self) -> State {
+        let Some(engine) = self.engine else { return State::None };
+        let bytes = self.model.bytes + engine.bytes;
+        match *own(&self.status) {
+            Status::Loading => State::Loading { done: self.done.load(Ordering::Relaxed), bytes },
+            Status::Failed(why) => State::Failed { why, bytes },
+            Status::Rest if self.there() => State::Ready { bytes },
+            Status::Rest => State::Off {
+                bytes,
+                need: if memory().is_some_and(|m| m < MEMORY) {
+                    Some("memory")
+                } else if room(&self.dir).is_some_and(|r| r + self.partly() < bytes + bytes / 10) {
+                    Some("disk")
+                } else {
+                    None
+                },
+            },
+        }
+    }
+    fn partly(&self) -> u64 {
+        fs::metadata(self.weights().with_extension("part")).map_or(0, |m| m.len())
+    }
+    fn set(&self, s: Status) {
+        *own(&self.status) = s;
+        (self.changed)();
+    }
+
+    /// Fetches what is missing, in the background. A second call while it runs does nothing.
+    pub fn load(self: &Arc<Self>) {
+        {
+            let mut s = own(&self.status);
+            if *s == Status::Loading {
+                return;
+            }
+            *s = Status::Loading;
+        }
+        self.stop.store(false, Ordering::Relaxed);
+        self.done.store(self.partly(), Ordering::Relaxed);
+        (self.changed)();
+        let me = self.clone();
+        thread::spawn(move || {
+            let end = me.fetch_all();
+            me.set(match end {
+                Ok(()) => Status::Rest,
+                Err(_) if me.stop.load(Ordering::Relaxed) => Status::Rest,
+                Err(why) => Status::Failed(why),
+            });
+        });
+    }
+    pub fn halt(&self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+    /// Ends everything and gives the space back.
+    pub fn remove(&self) -> Result<(), String> {
+        self.halt();
+        self.end();
+        // A download that is still running notices the stop after its next piece.
+        for _ in 0..100 {
+            if *own(&self.status) != Status::Loading {
+                break;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+        let gone = if self.dir.exists() { fs::remove_dir_all(&self.dir).map_err(|e| e.to_string()) } else { Ok(()) };
+        self.set(Status::Rest);
+        gone
+    }
+
+    fn fetch_all(&self) -> Result<(), Why> {
+        fs::create_dir_all(&self.dir).map_err(|_| Why::Disk)?;
+        let engine = self.engine.ok_or(Why::Start)?;
+        // The small one first: if this computer cannot use it, nobody waits for the large one.
+        if self.program().is_none() {
+            let pack = self.dir.join("engine.pack");
+            self.fetch(engine, &pack, 0)?;
+            let (to, tmp) = (self.program_dir().ok_or(Why::Start)?, self.dir.join("engine.tmp"));
+            let _ = fs::remove_dir_all(&tmp);
+            let _ = fs::remove_dir_all(&to);
+            fs::create_dir_all(&tmp).map_err(|_| Why::Disk)?;
+            // Windows has had tar since 2018, and it opens zip files too.
+            let tar = if cfg!(windows) { format!("{}\\System32\\tar.exe", std::env::var("SystemRoot").unwrap_or("C:\\Windows".into())) } else { "/usr/bin/tar".into() };
+            let done = quiet(Command::new(tar).arg("-xf").arg(&pack).arg("-C").arg(&tmp)).status();
+            if !done.is_ok_and(|s| s.success()) || fs::rename(&tmp, &to).is_err() || self.program().is_none() {
+                return Err(Why::Disk);
+            }
+            let _ = fs::remove_file(pack);
+        }
+        // Windows without the Visual C++ runtime cannot start it, for example.
+        if !quiet(Command::new(self.program().ok_or(Why::Start)?).arg("--version").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())).status().is_ok_and(|s| s.success()) {
+            return Err(Why::Start);
+        }
+        if !self.there() {
+            self.fetch(self.model, &self.weights(), engine.bytes)?;
+        }
+        Ok(())
+    }
+
+    /// Continues where an earlier try ended. The file gets its name only after its checksum was right.
+    fn fetch(&self, part: &Part, to: &Path, before: u64) -> Result<(), Why> {
+        let tmp = to.with_extension("part");
+        let net = reqwest::blocking::Client::builder().connect_timeout(Duration::from_secs(20)).timeout(None).build().map_err(|_| Why::Network)?;
+        let mut tries = 0;
+        loop {
+            let mut at = fs::metadata(&tmp).map_or(0, |m| m.len());
+            if at > part.bytes {
+                fs::remove_file(&tmp).map_err(|_| Why::Disk)?;
+                at = 0;
+            }
+            if at == part.bytes {
+                break;
+            }
+            let start = at;
+            let got = self.piece(&net, part, &tmp, &mut at, before);
+            if self.stop.load(Ordering::Relaxed) || got == Err(Why::Disk) {
+                return Err(Why::Disk);
+            }
+            if at < part.bytes {
+                // A short break of the network is nobody's business. Without any progress it is.
+                tries = if at > start { 0 } else { tries + 1 };
+                if tries >= 5 {
+                    return Err(Why::Network);
+                }
+                for _ in 0..(10 << tries) {
+                    if self.stop.load(Ordering::Relaxed) {
+                        return Err(Why::Network);
+                    }
+                    thread::sleep(Duration::from_millis(100));
+                }
+            }
+        }
+        if checksum(&tmp).map_err(|_| Why::Disk)? != part.sha256 {
+            let _ = fs::remove_file(&tmp);
+            return Err(Why::Network);
+        }
+        fs::rename(&tmp, to).map_err(|_| Why::Disk)
+    }
+    fn piece(&self, net: &reqwest::blocking::Client, part: &Part, tmp: &Path, at: &mut u64, before: u64) -> Result<(), Why> {
+        let mut ask = net.get(part.url);
+        if *at > 0 {
+            ask = ask.header("Range", format!("bytes={at}-"));
+        }
+        let mut r = ask.send().and_then(|r| r.error_for_status()).map_err(|_| Why::Network)?;
+        let goes_on = r.status().as_u16() == 206;
+        if !goes_on {
+            *at = 0;
+        }
+        let mut file = OpenOptions::new().create(true).write(true).append(goes_on).truncate(!goes_on).open(tmp).map_err(|_| Why::Disk)?;
+        let mut buf = vec![0; 1 << 20];
+        let mut told = Instant::now();
+        loop {
+            let n = r.read(&mut buf).map_err(|_| Why::Network)?;
+            if n == 0 {
+                return Ok(());
+            }
+            if *at + n as u64 > part.bytes {
+                return Err(Why::Network);
+            }
+            file.write_all(&buf[..n]).map_err(|_| Why::Disk)?;
+            *at += n as u64;
+            self.done.store(before + *at, Ordering::Relaxed);
+            if self.stop.load(Ordering::Relaxed) {
+                return Err(Why::Network);
+            }
+            if told.elapsed() > Duration::from_millis(700) {
+                told = Instant::now();
+                (self.changed)();
+            }
+        }
+    }
+
+    /// One answer in the shape of the grammar. Starts the model when it is not running.
+    pub fn ask(self: &Arc<Self>, system: &str, user: &str, grammar: &str) -> Result<String, String> {
+        // Held until the answer is there: one question at a time.
+        let mut slot = own(&self.server);
+        if slot.as_mut().is_some_and(|s| !matches!(s.child.try_wait(), Ok(None))) {
+            *slot = None;
+        }
+        if slot.is_none() {
+            if !self.there() {
+                return Err("not loaded".into());
+            }
+            match self.start() {
+                Ok(s) => *slot = Some(s),
+                Err(e) => {
+                    self.set(Status::Failed(Why::Start));
+                    return Err(e);
+                }
+            }
+            self.watch();
+        }
+        let s = slot.as_mut().ok_or("not running")?;
+        let body = serde_json::json!({
+            "messages": [{ "role": "system", "content": system }, { "role": "user", "content": user }],
+            "temperature": 0, "max_tokens": 400, "cache_prompt": true, "grammar": grammar,
+            "chat_template_kwargs": { "enable_thinking": false },
+        });
+        let answer = (|| {
+            let r = local(Duration::from_secs(300))?.post(format!("http://127.0.0.1:{}/v1/chat/completions", s.port)).bearer_auth(&s.key).header("Content-Type", "application/json").body(body.to_string()).send()?.error_for_status()?;
+            r.text()
+        })()
+        .map_err(|e| e.to_string());
+        s.used = Instant::now();
+        let v: serde_json::Value = serde_json::from_str(&answer?).map_err(|e| e.to_string())?;
+        Ok(v["choices"][0]["message"]["content"].as_str().ok_or("no answer")?.to_owned())
+    }
+
+    fn start(&self) -> Result<Server, String> {
+        let program = self.program().ok_or("no program")?;
+        let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
+        // Web pages can reach local ports too. Without this key they get no answer.
+        let key = (0..2).map(|_| format!("{:016x}", RandomState::new().build_hasher().finish())).collect::<String>();
+        let log = File::create(self.dir.join("engine.log")).map_err(|e| e.to_string())?;
+        let mut cmd = Command::new(&program);
+        cmd.arg("-m").arg(self.weights()).args(["--host", "127.0.0.1", "--port", &port.to_string(), "-c", CONTEXT, "-np", "1", "--reasoning-budget", "0"]);
+        cmd.env("LLAMA_API_KEY", &key).current_dir(program.parent().unwrap_or(&self.dir)).stdin(Stdio::null()).stdout(Stdio::null()).stderr(log);
+        let mut child = quiet(&mut cmd).spawn().map_err(|e| e.to_string())?;
+        let _ = fs::write(self.dir.join("engine.pid"), child.id().to_string());
+        #[cfg(windows)]
+        tie(&child);
+        let from = Instant::now();
+        while from.elapsed() < Duration::from_secs(180) {
+            if !matches!(child.try_wait(), Ok(None)) {
+                return Err("the program ended".into());
+            }
+            let up = local(Duration::from_secs(2)).and_then(|c| c.get(format!("http://127.0.0.1:{port}/health")).send()).is_ok_and(|r| r.status().is_success());
+            if up {
+                return Ok(Server { child, port, key, used: Instant::now() });
+            }
+            thread::sleep(Duration::from_millis(250));
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+        Err("did not start in time".into())
+    }
+    /// The model takes several gigabytes of memory, so it does not stay longer than needed.
+    fn watch(self: &Arc<Self>) {
+        let me = Arc::downgrade(self);
+        thread::spawn(move || loop {
+            thread::sleep(Duration::from_secs(20));
+            let Some(me) = me.upgrade() else { return };
+            let mut slot = own(&me.server);
+            match slot.as_ref() {
+                None => return,
+                Some(s) if s.used.elapsed() > IDLE => {
+                    kill(&mut slot);
+                    return;
+                }
+                _ => {}
+            }
+        });
+    }
+    /// Called when plumari quits. Does not wait for a question that is being answered.
+    pub fn end(&self) {
+        match self.server.try_lock() {
+            Ok(mut slot) => kill(&mut slot),
+            Err(_) => self.end_old(),
+        }
+    }
+    /// If plumari was ended by force, the program of that time may still be there.
+    pub fn end_old(&self) {
+        let file = self.dir.join("engine.pid");
+        let Some(pid) = fs::read_to_string(&file).ok().and_then(|s| s.trim().parse::<u32>().ok()) else { return };
+        #[cfg(unix)]
+        {
+            // The number may belong to another program by now.
+            let who = Command::new("/bin/ps").args(["-p", &pid.to_string(), "-o", "command="]).output();
+            if who.is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains(&*self.dir.to_string_lossy())) {
+                let _ = Command::new("/bin/kill").arg(pid.to_string()).status();
+            }
+        }
+        // On Windows the program ends together with plumari, see tie().
+        #[cfg(windows)]
+        let _ = pid;
+        let _ = fs::remove_file(file);
+    }
+}
+
+fn kill(slot: &mut Option<Server>) {
+    if let Some(mut s) = slot.take() {
+        let _ = s.child.kill();
+        let _ = s.child.wait();
+    }
+}
+
+/// For the own program on this computer, so no proxy.
+fn local(wait: Duration) -> reqwest::Result<reqwest::blocking::Client> {
+    reqwest::blocking::Client::builder().no_proxy().timeout(wait).build()
+}
+
+fn checksum(p: &Path) -> std::io::Result<String> {
+    let (mut f, mut h, mut buf) = (File::open(p)?, Sha256::new(), vec![0; 1 << 20]);
+    loop {
+        match f.read(&mut buf)? {
+            0 => return Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect()),
+            n => h.update(&buf[..n]),
+        }
+    }
+}
+
+/// No black window on Windows.
+fn quiet(c: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(c, windows_sys::Win32::System::Threading::CREATE_NO_WINDOW | windows_sys::Win32::System::Threading::BELOW_NORMAL_PRIORITY_CLASS);
+    c
+}
+
+/// Windows ends the child when plumari ends, however that happens.
+#[cfg(windows)]
+fn tie(child: &Child) {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::System::JobObjects::*;
+    unsafe {
+        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        if job.is_null() {
+            return;
+        }
+        let mut rules: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+        rules.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        SetInformationJobObject(job, JobObjectExtendedLimitInformation, (&raw const rules).cast(), std::mem::size_of_val(&rules) as u32);
+        AssignProcessToJobObject(job, child.as_raw_handle().cast());
+        // The handle stays open on purpose: closing it is what ends the child.
+    }
+}
+
+/// Bytes of memory in this computer.
+fn memory() -> Option<u64> {
+    #[cfg(target_os = "macos")]
+    return String::from_utf8(Command::new("/usr/sbin/sysctl").args(["-n", "hw.memsize"]).output().ok()?.stdout).ok()?.trim().parse().ok();
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut m: MEMORYSTATUSEX = std::mem::zeroed();
+        m.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+        return (GlobalMemoryStatusEx(&mut m) != 0).then_some(m.ullTotalPhys);
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    None
+}
+
+/// Free bytes on the disk that holds this folder, or its nearest parent that exists.
+fn room(dir: &Path) -> Option<u64> {
+    let dir = dir.ancestors().find(|d| d.exists())?;
+    #[cfg(unix)]
+    {
+        let out = Command::new("/bin/df").arg("-Pk").arg(dir).output().ok()?;
+        String::from_utf8_lossy(&out.stdout).lines().nth(1)?.split_whitespace().nth(3)?.parse::<u64>().ok().map(|k| k * 1024)
+    }
+    #[cfg(windows)]
+    unsafe {
+        use std::os::windows::ffi::OsStrExt;
+        let path: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
+        let mut free = 0u64;
+        (windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(path.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) != 0).then_some(free)
+    }
+}

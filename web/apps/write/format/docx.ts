@@ -202,7 +202,7 @@ export class Docx {
     }
     return "left";
   }
-  private first = (p: P, name: string) => this.pLayers(p).map((l) => kid(l, name)).find(Boolean);
+  first = (p: P, name: string) => this.pLayers(p).map((l) => kid(l, name)).find(Boolean);
 
   /** Formulas, pictures and notes have no letters, but a place in the text. */
   textOf(run: Element): string {

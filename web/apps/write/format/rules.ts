@@ -2,6 +2,10 @@
  * What a guide asks for. Every rule is optional: only what is set is checked. Numbers stay the text
  * people typed ("1,5", "10-12"), num() and range() read them.
  */
+import { sanitizePlan, type Answer } from "./plan";
+
+/** A rule in people's own words. No plan yet: nobody has read it so far. */
+export type Free = { text: string; plan?: Answer; /** read by the language model, not by fixed patterns */ ai?: true; /** a sentence of the pasted guide */ guide?: true };
 export type FontRule = { name: string; size: string };
 export type Rules = {
   /** any one of these */
@@ -22,8 +26,9 @@ export type Rules = {
   parts?: string;
   quotes?: "de" | "en";
   spaces?: true;
+  free?: Free[];
 };
-export type RuleId = keyof Rules;
+export type RuleId = Exclude<keyof Rules, "free">;
 /** The order in which rules are shown. */
 export const RULE_IDS: RuleId[] = ["fonts", "line", "align", "hyphen", "margins", "paper", "pageNumbers", "headings", "foot", "quote", "length", "toc", "parts", "quotes", "spaces"];
 
@@ -72,6 +77,9 @@ export function range(s: string | undefined): [number, number] | null {
   return lo === null || hi === null || more !== undefined ? null : lo <= hi ? [lo, hi] : [hi, lo];
 }
 
+/** More than any guide has, but a pasted book must not keep the computer busy for hours. */
+export const FREE_MAX = 60;
+
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 const str = (x: unknown, max = 80) => (typeof x === "string" ? x.slice(0, max) : "");
 
@@ -100,6 +108,13 @@ export function sanitize(x: unknown): Rules {
   set("quote", texts(x.quote, ["size", "line"]));
   const l = texts(x.length, ["min", "max"]);
   if (l) r.length = { ...l, unit: pick((x.length as { unit?: unknown }).unit, ["pages", "words", "chars"]) ?? "pages" };
+  if (Array.isArray(x.free)) {
+    const free = x.free.filter(isObj).slice(0, FREE_MAX).filter((o) => str(o.text, 300).trim()).map((o): Free => {
+      const plan = o.plan === "other" ? "other" : sanitizePlan(o.plan) ?? undefined;
+      return { text: str(o.text, 300).trim(), ...(plan && { plan }), ...(plan && o.ai === true && { ai: true }), ...(o.guide === true && { guide: true }) };
+    });
+    if (free.length) r.free = free;
+  }
   return r;
 }
 

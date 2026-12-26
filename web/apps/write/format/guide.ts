@@ -23,7 +23,7 @@ const SCOPES = {
   h2: /(?:unterkapitel|unterüberschrift|sub-?headings?|(?:2\.|zweit\p{L}+)\s*(?:ebene|ordnung)|(?:heading|überschrift|level|ebene)\s*2)/iu,
   h1: /(?:kapitelüberschrift|hauptüberschrift|chapter (?:title|heading)|(?:1\.|erst\p{L}+)\s*(?:ebene|ordnung)|(?:heading|überschrift|level|ebene)\s*1)/iu,
   head: /überschrift|headings?\b/i,
-  other: /deckblatt|titelblatt|title page|abbildung|tabelle|caption|captions|abstract\b|bibliograph|literaturverzeichnis|kopfzeile|superscript/i,
+  other: /deckblatt|titelblatt|title page|abbildung|tabelle|caption|captions|abstract\b|bibliograph|literaturverzeichnis|kopfzeile|superscript|formeln?\b|gleichung|equation|formula/i,
   body: /haupttext|fließtext|fliesstext|textkörper|im text\b|body|main text/i,
 };
 type Scope = keyof typeof SCOPES;
@@ -194,7 +194,7 @@ export function readGuide(text: string, lang: string): Reading {
     if (listed.length >= 2) { for (const p of listed) parts.add(p[lang === "de" ? "de" : "en"]); note("parts", s); }
 
     // Length: the paper as a whole, not its introduction and not a quotation.
-    if (!/einleitung|fazit|schluss|zitat|quot|kapitel|abstract|deckblatt|introduction|absatz|exposé/i.test(s)) {
+    if (!/einleitung|fazit|schluss|zitat|quot|kapitel|abstract|deckblatt|introduction|zusammenfassung|diskussion|ergebnis|theorie|abs(?:a|ä)tz|exposé|(?<!\p{L})s(?:a|ä)tze?\b|sentence|paragraph/iu.test(s)) {
       const about = /umfang|länge|lang\b|seminar|hausarbeit|thesis|arbeit\b|length|essay|dissertation|paper|zeichen|words/i.test(s);
       for (const m of about ? s.matchAll(/(max(?:imal|\.)?|höchst(?:ens|grenze von)|obergrenze von|nicht mehr als|up to|at most|no more than|mindestens|min(?:destens|\.)|at least|wenigstens)?\s*(?:ca\.\s*|etwa\s*|about\s*)?(\d[\d., ]*\d|\d)\s*(?:(?:-|–|bis(?: maximal)?|to)\s*(?:max\.\s*|maximal\s*)?(\d[\d., ]*\d|\d)\s*)?(seiten|pages|wörter|worte|words|zeichen|characters)(?!\p{L})/giu) : []) {
         const [a, b] = [count(m[2]), m[3] ? count(m[3]) : null];
@@ -209,7 +209,7 @@ export function readGuide(text: string, lang: string): Reading {
     }
     const after = JSON.stringify([rules, fonts, sizes, lines, margin, least, lengths.length, [...parts]]);
     const used = Object.values(from).includes(s.slice(0, 240));
-    if (before === after && !used && s.length > 12 && /\d|muss|müssen|soll|must|should|nicht|darf|bitte|werden|\bsind\b|\bzu [a-zäöüß]+e?n\b|\b[a-zäöüß]+zu[a-zäöüß]+en\b|empf|require|shall|please|recommend/i.test(s)) rest.push(s);
+    if (before === after && !used && s.length > 12 && /\d|muss|müssen|soll|must|should|nicht|darf|bitte|werden|\bsind\b|\bzu [a-zäöüß]+e?n\b|\b[a-zäöüß]+zu[a-zäöüß]+en\b|empf|braucht|brauchen|verwende|schreib|vermeide|(?<!\p{L})(?:jede[rsnm]?|alle|kein(?:e[nmrs]?)?|nur|immer|nie|ohne|höchstens|mindestens)(?!\p{L})|require|shall|please|recommend|\b(?:needs?|every|each|avoid|never|only)\b/iu.test(s)) rest.push(s);
   }
 
   const size = (k: Scope) => (sizes[k]?.length ? span(sizes[k], lang) + (open.has(k) && new Set(sizes[k]).size === 1 ? "+" : "") : "");

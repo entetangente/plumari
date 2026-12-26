@@ -1,8 +1,10 @@
 //! The native half of plumari: windows, menu bar, global shortcut and saving files.
-//! All tools run in the web view. Only update.rs talks to the network, to fetch new versions.
+//! All tools run in the web view. Only update.rs (new versions) and ai.rs (the language model, after a click) talk to the network.
 
+mod ai;
 mod files;
 mod idea;
+mod model;
 mod notify;
 #[cfg(target_os = "macos")]
 mod panel;
@@ -125,6 +127,11 @@ pub fn run() {
             update::update_find,
             update::update_install,
             update::update_forget,
+            ai::ai_state,
+            ai::ai_load,
+            ai::ai_stop,
+            ai::ai_remove,
+            ai::ai_ask,
             set_labels,
             ready
         ])
@@ -140,6 +147,7 @@ pub fn run() {
                 update::at_start(&handle);
             }
             notify::start(&handle);
+            ai::start(&handle)?;
             #[cfg(target_os = "macos")]
             app.set_menu(app_menu(&handle)?)?;
             #[cfg(target_os = "macos")]
@@ -199,10 +207,13 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("plumari could not start")
-        .run(|_app, _event| {
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                ai::end(app);
+            }
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen { has_visible_windows: false, .. } = _event {
-                windows::show_main(_app);
+            if let tauri::RunEvent::Reopen { has_visible_windows: false, .. } = event {
+                windows::show_main(app);
             }
         });
 }

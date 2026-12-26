@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLang } from "@/components/providers/lang";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
+import { ai, useAi } from "@/platform/ai";
 import { DataManager } from "@/platform/data-manager";
 import { usePref } from "@/platform/prefs";
 import { patchLook, useLook } from "@/platform/profile/model";
@@ -51,6 +52,19 @@ function Updates() {
         {u.state === "ready" ? <Button size="sm" onClick={installNow}>{s.updateNow}</Button> : <Button size="sm" disabled={u.state === "busy"} onClick={() => find(true)}>{s.updateFind}</Button>}
       </div>
       <p role="status" className="w-full text-[13px] font-medium text-muted empty:hidden">{say}</p>
+    </Row>
+  );
+}
+
+/** Only there once a language model is on the disk, so that its space can be freed again. */
+function LanguageModel() {
+  const { lang } = useLang();
+  const s = S[lang];
+  const state = useAi();
+  if (state.is !== "ready") return null;
+  return (
+    <Row title={s.model} hint={s.modelHint(new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(state.bytes / 1e9))}>
+      <Button size="sm" onClick={() => ai()?.remove()}>{s.modelRemove}</Button>
     </Row>
   );
 }
@@ -108,6 +122,7 @@ export function Settings() {
           <Segmented size="sm" label={s.motion} value={look.motion ?? "system"} onChange={(motion) => patchLook({ motion })} options={(["system", "less"] as const).map((v) => ({ value: v, label: s.motions[v] }))} />
         </Row>
         {!TEST && <Updates />}
+        <LanguageModel />
       </div>
       <h2 className="mt-12 text-[22px] font-bold">{s.data}</h2>
       <p className="mt-1 text-[15px] text-muted">{s.dataSub}</p>

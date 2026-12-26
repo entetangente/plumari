@@ -65,7 +65,8 @@ npm run app:test -- win  # baut die Testfassung für Windows nach release/test
 
 ## Gut zu wissen
 
-- **Kein Internet für die Werkzeuge:** Die Sperre steht als `csp` in `src-tauri/tauri.conf.json`. Nur `src-tauri/src/update.rs` geht ins Netz.
+- **Kein Internet für die Werkzeuge:** Die Sperre steht als `csp` in `src-tauri/tauri.conf.json`. Ins Netz gehen nur `src-tauri/src/update.rs` und, nach einem Klick auf „Laden“, `src-tauri/src/model.rs`.
+- **Sprachmodell:** `src-tauri/src/ai.rs` nennt Adresse, Größe und Prüfsumme des Modells und der Pakete von llama.cpp. Alle drei Angaben gehören zusammen: beim Wechsel auf eine neue Version das Paket laden, `shasum -a 256` und die Größe in Bytes eintragen. plumari nimmt nur Dateien, deren Prüfsumme stimmt.
 - **Updates:** `src/updates.ts` entscheidet, wann gesucht wird. `update.rs` lädt das Paket, prüft die Signatur und installiert es beim nächsten Start.
 - **Ideen:** `src/idea.tsx` öffnet ein ausgefülltes Issue im Browser. Die App selbst schickt nichts ab.
 - **Dateien in Dokumenten** liegen in einer eigenen Datenbank (`src/files-store.ts`), weil WebKit sie sonst nach einem Neustart nicht mehr lesen kann.

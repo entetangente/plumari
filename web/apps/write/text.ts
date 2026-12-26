@@ -14,6 +14,7 @@ function abbreviated(before: string, after: string) {
   const w = /([\p{L}\p{N}]+)\.$/u.exec(before)?.[1];
   if (!w) return false;
   if (/^\d{1,2}$/.test(w)) return /^(\p{Ll}|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|Jahrhundert|Klasse|Platz|Stock|Kapitel|\d)/u.test(after);
+  if (/^(?:abb|tab|gl|gln|fig|eq|kap)$/i.test(w) && /^\(?\d/.test(after)) return true; // "siehe Abb. 1"
   if (OPEN_ENDED.has(w.toLowerCase())) return /^\p{Ll}/u.test(after);
   return ABBR.has(w.toLowerCase());
 }

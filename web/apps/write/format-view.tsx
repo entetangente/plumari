@@ -7,13 +7,17 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import type { Locale } from "@/lib/i18n";
 import { cn, downloadBlob } from "@/lib/utils";
+import { ai } from "@/platform/ai";
 import { usePresets } from "@/platform/presets";
 import { check, type Result } from "./format/check";
 import { correct, fromText, isDocx, isPdf, problem, read, type Problem } from "./format";
 import { readGuide, type Reading } from "./format/guide";
 import type { Model } from "./format/model";
 import { fixQuotes, fixSpaces } from "./format/typing";
-import { RULE_IDS, START, usual, type RuleId, type Rules } from "./format/rules";
+import { asFree, useReading } from "./format/free";
+import { plainPlan, run } from "./format/plan";
+import { FREE_MAX, RULE_IDS, START, usual, type Free, type RuleId, type Rules } from "./format/rules";
+import { AiHint, AiOffer, FreeAdd, FreeRow } from "./free-view";
 
 export type FormatFile = { name: string; blob: Blob };
 /** Where the rules came from, kept with them so people can compare. */
@@ -22,7 +26,7 @@ export type Origin = Pick<Reading, "from" | "rest">;
 const S = {
   en: {
     file: "What should be checked?", drop: "Drop a Word file or a PDF here", choose: "Choose a file", other: "Another file", remove: "Remove file", own: "or write or paste a text. It is then checked here.", ownText: "Your text", reading: "Reading the file …",
-    guide: "What is required?", guideHint: "Paste what your guide says, for example from the website of your university.", example: "Font Times New Roman 12 pt, line spacing 1.5, margins 2.5 cm, justified, footnotes 10 pt …", take: "Take over rules", usual: "Start with common rules", nothing: "No rule recognised in this text. Add the rules by hand or start with the common ones.",
+    guide: "What is required?", guideHint: "Paste what your guide says, for example from the website of your university.", example: "Times New Roman 12 pt, line spacing 1.5, justified. Formulas must be centred …", take: "Take over rules", usual: "Start with common rules", nothing: "No rule recognised in this text. Add the rules by hand or start with the common ones.",
     rules: "Rules", add: "Add a rule …", again: "Paste a guide", keep: "Remember rules", name: "Name, e.g. History seminar", save: "Save", saved: "Remembered rules", drop1: "Delete", clear: "Remove all", cancel: "Cancel",
     names: { fonts: "Font", line: "Line spacing", align: "Alignment", hyphen: "Hyphenation", margins: "Margins", paper: "Paper size", pageNumbers: "Page numbers", headings: "Headings", foot: "Footnotes", quote: "Indented quotations", length: "Length", toc: "Table of contents", parts: "Required parts", quotes: "Quotation marks", spaces: "No double spaces" } as Record<RuleId, string>,
     ok: "met", bad: "not met", open: "not checked", size: "Size in pt", fontName: "Font", or: "or", orMore: "Add another allowed font", lineLabel: "Line spacing",
@@ -35,7 +39,7 @@ const S = {
   },
   de: {
     file: "Was soll geprüft werden?", drop: "Zieh eine Word-Datei oder ein PDF hierher", choose: "Datei auswählen", other: "Andere Datei", remove: "Datei entfernen", own: "oder schreib oder füg einen Text ein, dann wird er hier geprüft.", ownText: "Dein Text", reading: "Datei wird gelesen …",
-    guide: "Was ist vorgegeben?", guideHint: "Füg ein, was in deinem Leitfaden steht, zum Beispiel von der Seite deiner Hochschule.", example: "Schriftart Times New Roman 12 pt, Zeilenabstand 1,5, Seitenränder 2,5 cm, Blocksatz, Fußnoten 10 pt …", take: "Regeln übernehmen", usual: "Mit üblichen Vorgaben anfangen", nothing: "In diesem Text wurde keine Regel erkannt. Füg die Regeln von Hand hinzu oder fang mit den üblichen an.",
+    guide: "Was ist vorgegeben?", guideHint: "Füg ein, was in deinem Leitfaden steht, zum Beispiel von der Seite deiner Hochschule.", example: "Schriftart Times New Roman 12 pt, Zeilenabstand 1,5, Blocksatz. Formeln müssen zentriert sein …", take: "Regeln übernehmen", usual: "Mit üblichen Vorgaben anfangen", nothing: "In diesem Text wurde keine Regel erkannt. Füg die Regeln von Hand hinzu oder fang mit den üblichen an.",
     rules: "Regeln", add: "Regel hinzufügen …", again: "Leitfaden einfügen", keep: "Regeln merken", name: "Name, z. B. Seminar Geschichte", save: "Speichern", saved: "Gemerkte Regeln", drop1: "Löschen", clear: "Alle entfernen", cancel: "Abbrechen",
     names: { fonts: "Schrift", line: "Zeilenabstand", align: "Ausrichtung", hyphen: "Silbentrennung", margins: "Seitenränder", paper: "Papierformat", pageNumbers: "Seitenzahlen", headings: "Überschriften", foot: "Fußnoten", quote: "Eingerückte Zitate", length: "Umfang", toc: "Inhaltsverzeichnis", parts: "Pflichtteile", quotes: "Anführungszeichen", spaces: "Keine doppelten Leerzeichen" } as Record<RuleId, string>,
     ok: "erfüllt", bad: "nicht erfüllt", open: "nicht geprüft", size: "Größe in pt", fontName: "Schriftart", or: "oder", orMore: "Weitere erlaubte Schrift", lineLabel: "Zeilenabstand",
@@ -50,6 +54,7 @@ const S = {
 type Strings = (typeof S)["de"];
 const FONTS = ["Times New Roman", "Arial", "Calibri", "Cambria", "Garamond", "Georgia", "Helvetica", "Verdana", "Aptos", "Book Antiqua", "Palatino Linotype"];
 
+const NO_FREE: Free[] = [];
 type Loaded = { blob: Blob; model?: Model; err?: Problem };
 
 export function FormatView({ file, text, rules, origin, lang, onFile, onText, onRules }: { file?: FormatFile; text: string; rules: Rules; origin?: Origin; lang: Locale; onFile: (f?: FormatFile) => void; onText: (t: string) => void; onRules: (r: Rules, o?: Origin, key?: string) => void }) {
@@ -74,7 +79,33 @@ export function FormatView({ file, text, rules, origin, lang, onFile, onText, on
   const results = useMemo(() => (model ? check(model, rules, lang) : []), [model, rules, lang]);
   const set = RULE_IDS.filter((id) => rules[id] !== undefined);
   const todo = results.filter((r) => r.fix && !skip[r.id]).map((r) => r.id);
-  const judged = results.filter((r) => r.state !== "open");
+  const free = rules.free ?? NO_FREE;
+  const setFree = (list: Free[], key?: string) => {
+    const next = { ...rules, free: list };
+    if (!list.length) delete (next as Rules).free;
+    onRules(next, origin, key);
+  };
+  const reading = useReading(free, (text, got) => setFree(free.map((f) => (f.text === text && !f.plan ? { ...f, ...got } : f)), "free-read"));
+  const outcomes = useMemo(() => (rules.free ?? NO_FREE).map((f) => (f.plan && f.plan !== "other" && model?.facts ? run(f.plan, model.facts, lang) : undefined)), [rules.free, model, lang]);
+  // What a guide says beyond formatting is listed at the end, an own rule keeps its place and says why.
+  const rows = free.map((f, i) => ({ f, r: outcomes[i], i })).filter(({ f }) => !(f.guide && (f.plan === "other" || (!f.plan && reading.state.is === "none"))));
+  const rest = [...new Set([...(origin?.rest ?? []), ...free.filter((_, i) => !rows.some((x) => x.i === i)).map((f) => f.text)])];
+  const unread = free.filter((f) => !f.plan).length;
+  const add = (text: string): boolean => {
+    if (free.some((f) => f.text === text) || free.length >= FREE_MAX) return true;
+    if (!plainPlan(text)) {
+      const g = readGuide(text, lang);
+      if (Object.keys(g.rules).length && !g.rest.length) {
+        onRules({ ...rules, ...g.rules }, { from: { ...origin?.from, ...g.from }, rest: origin?.rest ?? [] });
+        return true;
+      }
+      if (reading.state.is === "none") return false;
+    }
+    setFree([...free, asFree(text)]);
+    return true;
+  };
+  const judged = [...results, ...outcomes.filter((o) => o !== undefined)].filter((r) => r.state !== "open");
+  const open = results.length + rows.length - judged.length;
   const met = judged.filter((r) => r.state === "ok").length;
   const pdf = !!file && isPdf(file.name, file.blob.type);
   const saved = done && done.blob === blob && done.rules === rules ? done : null;
@@ -105,15 +136,21 @@ export function FormatView({ file, text, rules, origin, lang, onFile, onText, on
       <div className="flex min-w-0 flex-col gap-4">
         <Source file={file} own={!!own} s={s} onFile={onFile} />
         {now?.err && <ErrorNote>{s.err[now.err]}</ErrorNote>}
-        {!set.length || guide ? (
-          <Guide s={s} lang={lang} onCancel={set.length ? () => setGuide(false) : undefined} onRules={(r, o) => { onRules(r, o); setGuide(false); }} />
+        {!(set.length || free.length) || guide ? (
+          <Guide s={s} lang={lang} onCancel={set.length || free.length ? () => setGuide(false) : undefined} onRules={(r, o) => { onRules(r, o); setGuide(false); }} />
         ) : (
           <Panel title={s.rules} actions={<Button size="sm" variant="ghost" onClick={() => setGuide(true)}>{s.again}</Button>}>
             <ul className="divide-y divide-line">
               {set.map((id) => (
                 <Row key={id} id={id} rules={rules} r={results.find((x) => x.id === id)} s={s} lang={lang} from={origin?.from?.[id]} skipped={!!skip[id]} onSkip={(v) => setSkip((o) => ({ ...o, [id]: v || undefined }))} onChange={(r, key) => onRules(r, origin, key)} />
               ))}
+              {rows.map(({ f, r, i }) => (
+                <FreeRow key={f.text} rule={f} r={r} from={!model ? "none" : model.facts ? "word" : "other"} lang={lang} now={reading.now === f.text} broken={reading.broken.has(f.text)} onAgain={reading.again} onRemove={() => setFree(free.filter((_, k) => k !== i))} />
+              ))}
             </ul>
+            <AiOffer state={reading.state} rules={unread} lang={lang} />
+            <FreeAdd lang={lang} onAdd={add} />
+            {(!unread || reading.state.is === "ready") && <AiHint state={reading.state} lang={lang} />}
             <div className="flex flex-wrap items-center gap-2 border-t border-line p-3">
               {set.length < RULE_IDS.length && (
                 <Select aria-label={s.add} value="" onChange={(e) => { const id = e.target.value as RuleId; if (START[id]) onRules({ ...rules, [id]: START[id](lang) }, origin); }} className="h-9 w-auto min-w-[200px] text-sm">
@@ -126,22 +163,22 @@ export function FormatView({ file, text, rules, origin, lang, onFile, onText, on
             </div>
           </Panel>
         )}
-        {!guide && !!set.length && !!origin?.rest?.length && (
+        {!guide && !!(set.length || free.length) && !!rest.length && (
           <details className="rounded-md border border-line bg-surface px-4 py-3 text-sm">
-            <summary className="cursor-pointer font-semibold">{s.rest(origin.rest.length)}</summary>
+            <summary className="cursor-pointer font-semibold">{s.rest(rest.length)}</summary>
             <p className="mt-2 text-muted">{s.restHint}</p>
-            <ul className="mt-1 list-disc pl-5">{origin.rest.map((x) => <li key={x} className="py-0.5 [overflow-wrap:anywhere]">{x}</li>)}</ul>
+            <ul className="mt-1 list-disc pl-5">{rest.map((x) => <li key={x} className="py-0.5 [overflow-wrap:anywhere]">{x}</li>)}</ul>
           </details>
         )}
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
         <div role="status" className="flex flex-col gap-1 rounded-md border-2 border-cat bg-cat-tint p-4">
-          {blob && !now ? <p>{s.reading}</p> : !model || !set.length ? <p className="text-sm">{!model ? s.waiting : s.guideHint}</p> : (
+          {blob && !now ? <p>{s.reading}</p> : !model || !(set.length || free.length) ? <p className="text-sm">{!model ? s.waiting : s.guideHint}</p> : (
             <>
               <p className="text-xl font-bold">{s.sum(met, judged.length)}</p>
               {judged.length > 0 && met === judged.length && <p className="text-sm">{s.all}</p>}
-              {results.length > judged.length && <p className="text-sm text-muted">{s.openSum(results.length - judged.length)}</p>}
+              {open > 0 && <p className="text-sm text-muted">{s.openSum(open)}</p>}
             </>
           )}
         </div>
@@ -210,7 +247,10 @@ function Guide({ s, lang, onRules, onCancel }: { s: Strings; lang: Locale; onRul
   const { list, remove } = usePresets<Rules>(APP);
   const take = () => {
     const { rules, from, rest } = readGuide(draft, lang);
-    if (Object.keys(rules).length) onRules(rules, { from, rest });
+    const free = rest.slice(0, FREE_MAX).map((x) => asFree(x, true));
+    // Without a model on this computer, sentences no pattern can read stay a list for people.
+    const some = Object.keys(rules).length > 0 || free.some((f) => f.plan) || (free.length > 0 && !!ai());
+    if (some) onRules({ ...rules, ...(free.length && { free }) }, { from, rest: rest.slice(FREE_MAX) });
     else setNone(true);
   };
   return (

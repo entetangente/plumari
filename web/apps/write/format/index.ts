@@ -1,6 +1,7 @@
 /** Entry points for the view: read any file or text, and write a corrected copy of a Word file. */
 import { check, type Result } from "./check";
 import { Docx, DocxProblem } from "./docx";
+import { facts } from "./facts";
 import { fix } from "./fix";
 import type { Model, Para } from "./model";
 import type { RuleId, Rules } from "./rules";
@@ -11,7 +12,8 @@ export const isPdf = (name: string, type = "") => /\.pdf$/i.test(name) || type =
 
 export async function read(file: Blob, name: string, lang: "de" | "en"): Promise<Model> {
   if (isPdf(name, file.type)) return (await import("./pdf")).readPdfModel(file, lang);
-  return new Docx(new Uint8Array(await file.arrayBuffer())).model();
+  const d = new Docx(new Uint8Array(await file.arrayBuffer()));
+  return { ...d.model(), facts: facts(d) };
 }
 export const problem = (e: unknown): Problem => ((e as { why?: Problem })?.why ?? (e instanceof DocxProblem ? e.why : "broken"));
 
