@@ -33,13 +33,6 @@ const GLYPHS: Record<CatId, React.ReactNode> = {
       <path d="M14 33 L25 30.5" />
     </>
   ),
-  science: (
-    <>
-      <path d="M20 11.5 H28" />
-      <path d="M21.5 11.5 V20 L13.5 33.5 C12.6 35.1 13.6 36.5 15.2 36.5 H32.8 C34.4 36.5 35.4 35.1 34.5 33.5 L26.5 20 V11.5" />
-      <path d="M18 28.5 H30" />
-    </>
-  ),
   design: (
     <>
       <path d="M24 10 L34 24 L28.5 37 H19.5 L14 24 Z" />

@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { ChevronRight, CircleHelp, Settings2, ShieldCheck } from "lucide-react";
+import { ChevronRight, CircleHelp, FlaskConical, Settings2, ShieldCheck } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useLang } from "@/components/providers/lang";
 import { useFavorites } from "@/components/providers/favorites";
@@ -27,7 +27,7 @@ import { BIRD, native, reveal, type Handover } from "~/native";
 import { openTarget } from "~/open";
 import { WindowButtons } from "~/window-buttons";
 import { Welcome } from "~/welcome";
-import { door, placeDesc, placeName, placesInCat } from "~/places";
+import { SCIENCE, door, isScience, placeDesc, placeName, placesInCat } from "~/places";
 import { Wing } from "~/wing";
 import { push, usePlace } from "~/router";
 import { Settings } from "~/settings";
@@ -113,7 +113,9 @@ function Nest() {
       <div className="mx-auto w-full max-w-[940px] px-8">
         <Catcher feather={feather} onOpen={(t: Target) => openTarget(t, lang)} />
       </div>
-      <div className="nest-rest -mt-5 mx-auto w-full max-w-[940px] px-8"><AreaRow /></div>
+      <div className="nest-rest -mt-5 mx-auto w-full max-w-[940px] px-8"><AreaRow>
+          <Link href={toolHref(lang, SCIENCE)} className="inline-flex h-10 items-center rounded-[12px_0_12px_12px] border border-line bg-surface px-4 text-[15px] font-semibold transition-colors hover:border-primary hover:text-primary">{placeName(SCIENCE, lang)}</Link>
+        </AreaRow></div>
       <div className="nest-rest mx-auto w-full max-w-[940px] px-8"><Wing onFeather={setFeather} /></div>
       <div className="nest-rest nest-more flex flex-col gap-12">
         <ContinueSection />
@@ -134,7 +136,7 @@ function ToolView({ tool }: { tool: Tool }) {
   return (
     <div data-cat={tool.cat} className="tool-page min-h-full">
       <header className="tool-chrome tool-head flex items-center gap-4 px-7 pt-9 pb-4">
-        <Emblem cat={tool.cat} size={42} />
+        {isScience(tool) ? <span className="tile-shape inline-flex size-[42px] shrink-0 items-center justify-center bg-cat-tint text-cat"><FlaskConical size={24} aria-hidden /></span> : <Emblem cat={tool.cat} size={42} />}
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[23px] leading-tight font-bold">{task ? task.text[lang] : placeName(tool, lang)}</h1>
           <p className="truncate text-[14px] text-muted">{task ? placeName(tool, lang) : placeDesc(tool, lang)}</p>
@@ -201,18 +203,8 @@ function Rail({ tool, place }: { tool?: Tool; place?: string }) {
         )}
         {CATEGORIES.map((c) => {
           const places = placesInCat(c.id);
-          const only = places.length === 1 ? places[0] : null;
-          if (only && favs.includes(only.id)) return null;
-          if (only) return (
-            <div key={c.id} data-cat={c.id} className="rail-family">
-              <Link href={toolHref(lang, only)} aria-current={at?.id === only.id ? "page" : undefined} title={placeDesc(only, lang)} className={cn("flex h-10 w-full items-center gap-2.5 rounded-sm px-2 text-[14px] font-semibold", at?.id === only.id ? "bg-cat-tint text-cat" : "hover:bg-surface-2")}>
-                <Emblem cat={c.id} size={24} />
-                <span className="flex-1">{family(c.id, lang)}</span>
-              </Link>
-            </div>
-          );
           const spread = open === c.id;
-          const shown = spread ? places.filter((t) => !favs.includes(t.id)) : at && c.id === current && !favs.includes(at.id) ? [at] : [];
+          const shown = spread ? places.filter((t) => !favs.includes(t.id)) : at && !isScience(at) && c.id === current && !favs.includes(at.id) ? [at] : [];
           return (
             <div key={c.id} data-cat={c.id} className="rail-family">
               <button type="button" aria-expanded={spread} onClick={() => setOpen(spread ? null : c.id)} className="flex h-10 w-full items-center gap-2.5 rounded-sm px-2 text-left text-[14px] font-semibold hover:bg-surface-2">
@@ -224,6 +216,12 @@ function Rail({ tool, place }: { tool?: Tool; place?: string }) {
             </div>
           );
         })}
+        {!favs.includes(SCIENCE.id) && (
+          <Link data-cat={SCIENCE.cat} href={toolHref(lang, SCIENCE)} aria-current={at?.id === SCIENCE.id ? "page" : undefined} title={placeDesc(SCIENCE, lang)} className={cn("mt-2 flex h-10 items-center gap-2.5 rounded-sm px-2 text-[14px] font-semibold", at?.id === SCIENCE.id ? "bg-cat-tint text-cat" : "hover:bg-surface-2")}>
+            <span className="inline-flex size-6 items-center justify-center"><FlaskConical size={19} aria-hidden className={at?.id === SCIENCE.id ? undefined : "text-muted"} /></span>
+            {placeName(SCIENCE, lang)}
+          </Link>
+        )}
       </nav>
       <div className="border-t border-line p-3">
         <Link href={`/${lang}/help`} aria-current={place === "help" ? "page" : undefined} className={cn("flex h-9 items-center gap-2.5 rounded-sm px-2 text-[14px] font-medium", place === "help" || place === "idea" ? "bg-primary-soft text-primary" : "text-muted hover:bg-surface-2 hover:text-ink")}>

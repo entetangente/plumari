@@ -94,32 +94,6 @@ const edit = (file, ...changes) => {
   for (const [a, b] of changes) patch(a, b);
   writeFileSync(path, code);
 };
-edit("lib/catalog.ts",
-  ['"text" | "design" | "everyday";', '"text" | "science" | "design" | "everyday";'],
-  ['  {\n    id: "design",\n    name: "Design",', `  {
-    id: "science",
-    name: "Academic",
-    desc: { en: "Check, shorten and reference papers.", de: "Arbeiten prüfen, kürzen und belegen." },
-    long: {
-      en: "Style, your own rules, formatting, references and formulas for papers and reports.",
-      de: "Stil, eigene Regeln, Formatierung, Quellen und Formeln für Arbeiten und Protokolle.",
-    },
-  },
-  {
-    id: "design",
-    name: "Design",`],
-  ...["academic-style", "shorten-text", "citation", "format-check", "latex-formula"].map((t) => [`["${t}", "text",`, `["${t}", "science",`]),
-);
-edit("lib/slugs.ts", ['  design: { en: "design", de: "design" },', '  science: { en: "academic", de: "wissenschaft" },\n  design: { en: "design", de: "design" },']);
-edit("components/brand/emblem.tsx", ["  design: (\n", `  science: (
-    <>
-      <path d="M20 11.5 H28" />
-      <path d="M21.5 11.5 V20 L13.5 33.5 C12.6 35.1 13.6 36.5 15.2 36.5 H32.8 C34.4 36.5 35.4 35.1 34.5 33.5 L26.5 20 V11.5" />
-      <path d="M18 28.5 H30" />
-    </>
-  ),
-  design: (\n`]);
-edit("components/brand/bird-shape.ts", ["export const BIRD_COLORS = {", 'export const BIRD_COLORS = { science: "#475569",']);
 edit("apps/write/app.tsx",
   ['type Check = "general" | "academic" | "shorten" | "format";\n', ""],
   ['/** What "Prüfen" can check. All but "general" are modes, so that each can be a tool of its own; "format" works on a file. */\n', ""],
@@ -138,6 +112,11 @@ edit("apps/write/app.tsx",
 edit("platform/areas.ts",
   [/ {10}t\("formula", [^\n]*\n/.exec(readFileSync(join(to, "platform/areas.ts"), "utf8"))[0], ""],
   [/ {10}t\("format", [^\n]*\n {10}t\("sources", [^\n]*\n {10}t\("academic", [^\n]*\n/.exec(readFileSync(join(to, "platform/areas.ts"), "utf8"))[0], '          t("academic", "Eine Arbeit prüfen, kürzen und belegen", "Check, shorten and reference a paper", "academic-style", { words: "wissenschaft wissenschaftlich schreiben hausarbeit seminararbeit bachelorarbeit masterarbeit protokoll abgabe thesis academic writing paper" }),\n'],
+);
+
+edit("platform/areas-view.tsx",
+  ["export function AreaRow() {", "export function AreaRow({ children }: { children?: React.ReactNode }) {"],
+  ["        </Link>\n      ))}\n    </nav>", "        </Link>\n      ))}\n      {children}\n    </nav>"],
 );
 
 // The reader for PDFs has to be the same version as the package.

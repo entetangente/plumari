@@ -51,12 +51,7 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 .nest-row.is-on > svg:first-child { transform: rotate(-8deg) scale(1.08); }
 @keyframes nest-row { from { opacity: 0; transform: translateY(-6px); } }
 
-/* ---------- The seventh family: papers ---------- */
-:root { --c-science: #475569; --t-science: #e9edf3; --s-science: #475569; }
-[data-theme="dark"] { --c-science: #b4c2d6; --t-science: color-mix(in oklab, #64748b 20%, var(--surface)); --s-science: #64748b; }
-[data-cat="science"] { --cat: var(--c-science); --cat-tint: var(--t-science); --cat-solid: var(--s-science); }
-
-/* ---------- The wing: every app in its feather ---------- */
+/* ---------- The wing: every app in six feathers ---------- */
 .wing { display: flex; height: 124px; transition: height 0.45s var(--ease-out); }
 .wing[data-spread] { height: calc(76px + var(--rows) * 30px); }
 .wing-feather {
@@ -80,7 +75,6 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 .wing-feather:first-child .wing-tools { left: 12px; }
 .wing-feather[data-open] .wing-tools { opacity: 1; transition: opacity 0.3s 0.18s; }
 .wing-tool { display: block; overflow: hidden; padding: 4px 8px; border-radius: 9px 0 9px 9px; font-size: 13.5px; line-height: 22px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
-.wing-only { display: block; padding: 4px 8px; font-size: 14px; line-height: 21px; }
 .wing-tool:hover { background: rgb(255 255 255 / 0.2); }
 .wing[data-spread] .wing-feather:not([data-open]) .wing-name { padding: 16px 4px 18px 26px; align-items: center; }
 .wing[data-spread] .wing-feather:not([data-open]):first-child .wing-name { padding-left: 4px; }
@@ -88,10 +82,10 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 .wing[data-spread] .wing-feather:not([data-open]) .wing-name svg { width: 28px; height: 28px; }
 @media (max-width: 1060px) {
   .wing[data-spread] .wing-feather[data-open] { flex-grow: 5; }
-  .wing:not([data-spread]) .wing-name { padding: 16px 0 16px 33px; font-size: 12.5px; }
-  .wing:not([data-spread]) .wing-feather:first-child .wing-name { padding-left: 14px; }
-  .wing:not([data-spread]) .wing-feather[data-cat="science"] { flex-grow: 1.35; }
   .tool-work [role="radiogroup"] > label { padding-inline: 10px; }
+  [aria-labelledby="area-row"] { gap: 6px; }
+  [aria-labelledby="area-row"] a { padding-inline: 10px; font-size: 14px; }
+  #area-row { margin-right: 0; font-size: 14px; }
 }
 .wing :focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
 

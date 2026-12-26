@@ -246,5 +246,5 @@ const en: typeof de = {
 };
 export const S: Record<Locale, typeof de> = { de, en };
 
-const FAMILY_DE: Record<CatId, string> = { dev: "Entwickeln", calc: "Rechnen", files: "Dateien", text: "Text", science: "Wissenschaft", design: "Gestalten", everyday: "Alltag" };
+const FAMILY_DE: Record<CatId, string> = { dev: "Entwickeln", calc: "Rechnen", files: "Dateien", text: "Text", design: "Gestalten", everyday: "Alltag" };
 export const family = (c: CatId, lang: Locale) => (lang === "de" ? FAMILY_DE[c] : catById(c).name);

@@ -36,7 +36,7 @@ export function startTask(x: Task, lang: Locale): string {
 }
 
 /** One row for the start page. No more than this: the areas are a way in, not another block. */
-export function AreaRow() {
+export function AreaRow({ children }: { children?: React.ReactNode }) {
   const { lang } = useLang();
   return (
     <nav aria-labelledby="area-row" className="flex flex-wrap items-center gap-x-2 gap-y-2">
@@ -46,6 +46,7 @@ export function AreaRow() {
           {a.name[lang]}
         </Link>
       ))}
+      {children}
     </nav>
   );
 }

@@ -12,7 +12,6 @@ export const CATEGORY_SLUGS: Record<string, Slug> = {
   calc: { en: "calculate", de: "rechnen" },
   files: { en: "files", de: "dateien" },
   text: { en: "text", de: "text" },
-  science: { en: "academic", de: "wissenschaft" },
   design: { en: "design", de: "design" },
   everyday: { en: "everyday", de: "alltag" },
 };
