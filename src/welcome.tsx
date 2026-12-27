@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, FileText } from "lucide-react";
+import { useDeferredValue, useEffect, useRef, useState } from "react";
+import { Check, FileText, Search } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useLang } from "@/components/providers/lang";
 import { Emblem } from "@/components/brand/emblem";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/field";
+import { CATEGORIES, searchTools, toolHref, type CatId } from "@/lib/catalog";
 import { AREAS } from "@/platform/areas";
 import { areaHref } from "@/platform/areas-view";
 import { detect, resolve, type Match } from "@/platform/content";
@@ -12,9 +14,10 @@ import { cn } from "@/lib/utils";
 import { LiveBird } from "~/live-bird";
 import { DEFAULT_SHORTCUT, SHORTCUT } from "~/look";
 import { cheer } from "~/native";
+import { door, placeName, placesInCat, SCIENCE } from "~/places";
 import { push } from "~/router";
 import { keyNames } from "~/settings";
-import { S } from "~/strings";
+import { family, S } from "~/strings";
 
 /** "open" while the tour is to be seen. Nobody who already works with plumari gets it unasked. */
 const WELCOME = "app-welcome";
@@ -41,10 +44,13 @@ function Tour({ onEnd }: { onEnd: () => void }) {
   const [step, setStep] = useState(0);
   const [lit, setLit] = useState<Match | null>(null);
   const [called, setCalled] = useState(false);
-  const steps = [s.drop, s.quick, s.home];
+  const [cat, setCat] = useState<CatId>("files");
+  const steps = [s.drop, s.find, s.quick, s.home];
+  const last = step === steps.length - 1;
+  const leave = (to: string) => { onEnd(); push(to); };
 
   useEffect(() => {
-    if (step !== 1) return;
+    if (step !== 2) return;
     const bc = new BroadcastChannel(QUICK);
     bc.onmessage = () => {
       setCalled(true);
@@ -69,7 +75,7 @@ function Tour({ onEnd }: { onEnd: () => void }) {
           <div data-tauri-drag-region className="absolute inset-x-0 top-0 z-10 h-10" />
           <div className="relative w-full max-w-[600px] px-8 py-14">
             <div className="flex items-center gap-6">
-              <LiveBird size={84} lit={step === 0 ? lit?.type.cat : null} className="welcome-bird shrink-0" />
+              <LiveBird size={84} lit={step === 0 ? lit?.type.cat : step === 1 ? cat : null} className="welcome-bird shrink-0" />
               <div className="min-w-0">
                 <Dialog.Title className="text-[32px] leading-[1.1] font-bold tracking-[-0.04em]">{steps[step].title}</Dialog.Title>
                 <p id="tour-text" className="mt-2 text-[16px] leading-relaxed text-muted">{steps[step].text}</p>
@@ -77,25 +83,30 @@ function Tour({ onEnd }: { onEnd: () => void }) {
             </div>
             <div key={step} className="quick-in mt-9 h-[240px]">
               {step === 0 && <TryDrop found={lit} onFound={(m) => { setLit(m); cheer("happy"); }} />}
-              {step === 1 && <TryKeys called={called} />}
-              {step === 2 && (
+              {step === 1 && <TryFind cat={cat} onCat={setCat} />}
+              {step === 2 && <TryKeys called={called} />}
+              {last && (
                 <div>
                   <p className="text-[17px] font-bold">{s.first}</p>
                   <div className="mt-3 grid grid-cols-3 gap-3">
                     {AREAS.map((a) => (
-                      <button key={a.id} type="button" onClick={() => { onEnd(); push(areaHref(lang, a)); }} className="tile-shape h-16 border border-line bg-surface text-[16px] font-semibold hover:border-primary hover:text-primary">{a.name[lang]}</button>
+                      <button key={a.id} type="button" onClick={() => leave(areaHref(lang, a))} className="tile-shape h-16 border border-line bg-surface text-[16px] font-semibold hover:border-primary hover:text-primary">{a.name[lang]}</button>
                     ))}
                   </div>
-                  <p className="mt-6 text-[14px] leading-relaxed text-muted">{s.later}</p>
+                  <button type="button" onClick={() => leave(toolHref(lang, SCIENCE))} className="tile-shape mt-3 flex h-14 w-full items-center justify-center gap-3 border border-line bg-surface px-4 hover:border-primary hover:text-primary">
+                    <span className="text-[16px] font-semibold">{placeName(SCIENCE, lang)}</span>
+                    <span className="text-[14px] text-muted">{s.paper}</span>
+                  </button>
+                  <p className="mt-5 text-[14px] leading-relaxed text-muted">{s.later}</p>
                 </div>
               )}
             </div>
             <div className="mt-8 flex items-center gap-4">
-              <button type="button" onClick={onEnd} className={cn("text-[14px] font-medium text-muted underline-offset-4 hover:text-ink hover:underline", step === 2 && "invisible")}>{s.skip}</button>
+              <button type="button" onClick={onEnd} className={cn("text-[14px] font-medium text-muted underline-offset-4 hover:text-ink hover:underline", last && "invisible")}>{s.skip}</button>
               <span role="img" aria-label={s.at(step + 1, steps.length)} className="mx-auto flex gap-2">
                 {steps.map((x, i) => <span key={x.title} className={cn("h-2.5 rounded-[5px_0_5px_5px] transition-all duration-300", i === step ? "w-7 bg-primary" : "w-2.5 bg-line-strong")} />)}
               </span>
-              <Button variant="primary" onClick={() => (step === 2 ? onEnd() : setStep(step + 1))}>{step === 2 ? s.go : s.next}</Button>
+              <Button variant="primary" onClick={() => (last ? onEnd() : setStep(step + 1))}>{last ? s.go : s.next}</Button>
             </div>
           </div>
         </Dialog.Content>
@@ -182,6 +193,42 @@ function TryDrop({ found, onFound }: { found: Match | null; onFound: (m: Match |
         ) : (
           <p className="absolute inset-0 flex items-center justify-center text-[16px] font-semibold text-muted">{over ? s.drop : s.welcome.here}</p>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** The six areas as in the sidebar, and the search beside them. Both work, but nothing opens yet. */
+function TryFind({ cat, onCat }: { cat: CatId; onCat: (c: CatId) => void }) {
+  const { lang } = useLang();
+  const s = S[lang];
+  const [q, setQ] = useState("");
+  const find = useDeferredValue(q.trim());
+  const tools = (find ? [...new Set(searchTools(find, lang).map(door))] : placesInCat(cat)).slice(0, 4);
+  return (
+    <div className="flex h-full gap-6">
+      <ul className="flex w-[180px] shrink-0 flex-col justify-between">
+        {CATEGORIES.map((c) => (
+          <li key={c.id}>
+            <button type="button" aria-pressed={!find && c.id === cat} onClick={() => { setQ(""); onCat(c.id); }} className={cn("tile-shape flex h-9 w-full items-center gap-3 px-2 text-left text-[15px] font-semibold", !find && c.id === cat ? "bg-surface shadow-sm" : "hover:bg-surface")}>
+              <Emblem cat={c.id} size={24} />{family(c.id, lang)}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="min-w-0 flex-1">
+        <div className="relative">
+          <Search size={17} aria-hidden className="absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
+          <Input aria-label={s.help.find} className="pl-10" value={q} placeholder={s.welcome.findEg} onChange={(e) => {
+            setQ(e.target.value);
+            const first = searchTools(e.target.value.trim(), lang)[0];
+            if (e.target.value.trim() && first) onCat(first.cat);
+          }} />
+        </div>
+        <ul key={find || cat} aria-live="polite" className="mt-3">
+          {tools.map((t, i) => <li key={t.id} style={{ ["--i" as string]: i }} className="nest-row flex items-center gap-3 px-1 py-2 text-[15px] font-semibold"><Emblem cat={t.cat} size={26} /><span className="truncate">{placeName(t, lang)}</span></li>)}
+        </ul>
+        {!tools.length && <p role="status" className="px-1 text-[14px] text-muted">{s.nothing}</p>}
       </div>
     </div>
   );

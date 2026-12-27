@@ -112,6 +112,9 @@ const de = {
   tour: "Rundgang ansehen",
   welcome: {
     drop: { title: "Hallo! Wirf mir etwas hin.", text: "Zieh das Blatt auf das Feld, oder klick es an. Mit deinen eigenen Dateien geht es genauso." },
+    find: { title: "So findest du alles", text: "Links stehen sechs Bereiche mit allen Werkzeugen. Oder du suchst einfach nach dem, was du vorhast." },
+    findEg: "z. B. pdf kleiner oder Prozent",
+    paper: "Für Hausarbeiten und Protokolle",
     quick: { title: "Von überall erreichbar", text: "Diese Tasten holen plumari über jedes Programm. Auch dort kannst du Dateien hineinziehen." },
     home: { title: `Alles bleibt auf deinem ${PC}`, text: "Deine Dateien verlassen dieses Gerät nicht. Ergebnisse findest du in deinen Downloads." },
     sample: "Beispiel.pdf",
@@ -235,6 +238,9 @@ const en: typeof de = {
   tour: "Take the tour",
   welcome: {
     drop: { title: "Hello! Throw me something.", text: "Pull the sheet onto the field, or click it. Your own files work the same way." },
+    find: { title: "How to find everything", text: "On the left are six areas with all the tools. Or simply search for what you want to do." },
+    findEg: "e.g. smaller pdf or percent",
+    paper: "For essays, lab reports and theses",
     quick: { title: "There from anywhere", text: "These keys bring plumari up over any program. You can drop files there too." },
     home: { title: `Everything stays on your ${PC}`, text: "Your files never leave this device. Results are in your downloads." },
     sample: "Example.pdf",
