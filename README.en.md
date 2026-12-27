@@ -26,7 +26,7 @@ plumari starts with this question. Type something, paste it or drop a file, and 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/en/start-dunkel.png">
-  <img src="docs/en/start-hell.png" alt="The start page with the input field, the areas Study, Office and Home and the six groups of tools">
+  <img src="docs/en/start-hell.png" alt="The start page with the input field, the areas Study, Office and Home, the academic mode and the six groups of tools">
 </picture>
 
 ## Study, Office and Home
@@ -67,20 +67,38 @@ Paste text such as a bank statement, a list or a form. plumari divides it into c
 
 ![Pasted text and next to it the finished table with date, item and amount](docs/en/text-tabelle.png)
 
-## Check formatting
+## Academic mode
 
-Drop your paper as a Word file or a PDF and paste your university's rules, such as font, line spacing and margins. plumari reads the rules from it and shows you what does not match. For Word files it can also adjust what it found and save the result as a copy. Your original stays as it is. Please look through the copy yourself before you hand it in.
+For essays, lab reports and theses plumari has a mode of its own. Your paper is in the middle, and beside it you see what is still open before you hand it in. Write right there, or drop a Word file or a PDF.
 
-![A term paper being checked against the rules for font, line spacing and alignment](docs/en/formatierung.png)
+![A paper in academic mode, beside it the list with your own rules, style, shortening, formatting and sources](docs/en/wissenschaft.png)
 
-## For writing
-
+- **Your own rules:** decide what plumari looks out for in the text. Write the rule as a sentence, for example "k must be explained as equilibrium constant".
+- **Style:** plumari marks everyday language, vague words and places where a reference is missing. These are hints, not a grade.
+- **Shorten:** plumari shows what can be said in fewer words and where a specialist term fits. The suggestions come from word lists, so please read your text again afterwards.
+- **Sources:** collect your sources and have the list of references made from them.
 - **LaTeX formulas:** type a formula and see it set at once. Copy it as a picture, or save it for Word, where you can still edit it.
-- **Academic style:** plumari marks everyday language, vague words and places where a reference is missing. These are hints, not a grade.
-- **Your own rules:** decide what plumari looks out for in academic texts. Write the rule as a sentence, for example "k must be explained as equilibrium constant".
-- **Shorten text:** plumari shows what can be said in fewer words and where a specialist term fits. The suggestions come from word lists, so please read your text again afterwards.
 
 ![A formula in LaTeX and next to it the formula as it is set](docs/en/formel.png)
+
+## Check formatting
+
+Paste your university's rules, such as font, line spacing and margins. plumari reads the rules from it and shows you what does not match in your Word file or PDF. For Word files it can also adjust the font, spacing and similar things and save the result as a copy. Your original stays as it is. Please look through the copy yourself before you hand it in.
+
+For Word files you can also write rules in your own words, for example "Formulas must be centred". Below each rule you see what exactly plumari checks.
+
+![A lab report being checked against three self-written rules for formulas and figures](docs/en/formatierung.png)
+
+**With AI if you like:** plumari understands simple sentences without AI. For freely worded rules you can download a language model.
+
+- It is only downloaded when you click "Download": 4.2 GB once, from Hugging Face and GitHub.
+- After that it runs only on your device, without internet. Your computer needs 16 GB of memory.
+- The AI only reads the rule. plumari itself checks your file.
+- It can misread a rule, so have a quick look at what is checked.
+- We have not tried it on Windows yet.
+- You can delete it again in the settings.
+
+plumari uses [Gemma 4](https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF) by Google and [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
 ## The tools
 
@@ -114,7 +132,7 @@ Get the files from [Releases](../../releases/latest). plumari is not signed yet,
 
 ## Your data
 
-Everything is processed on your device, and a fixed rule in the app keeps the tools off the internet. Only the update check goes online: plumari asks GitHub for a new version, downloads it and installs it at the next start. GitHub sees your IP address, as with any page visit. You can switch this off in the settings. Results go to your **Downloads** folder and never replace existing files. You can export or delete everything in the settings.
+Everything is processed on your device, and a fixed rule in the app keeps the tools off the internet. The update check goes online: plumari asks GitHub for a new version, downloads it and installs it at the next start. GitHub sees your IP address, as with any page visit. You can switch this off in the settings. The language model for freely worded rules is only downloaded after your click, from Hugging Face and GitHub, who see your IP address too. Your texts and files are never sent along. Results go to your **Downloads** folder and never replace existing files. You can export or delete everything in the settings.
 
 ## Ideas and problems
 

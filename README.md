@@ -30,7 +30,7 @@ Mit dieser Frage beginnt plumari. Du tippst etwas ein, fügst es ein oder ziehst
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/start-dunkel.png">
-  <img src="docs/start-hell.png" alt="Startseite von plumari mit Eingabefeld, den Bereichen Studium, Büro und Zuhause und den sechs Werkzeuggruppen">
+  <img src="docs/start-hell.png" alt="Startseite von plumari mit Eingabefeld, den Bereichen Studium, Büro und Zuhause, dem Wissenschaftsmodus und den sechs Werkzeuggruppen">
 </picture>
 
 ## Studium, Büro und Zuhause
@@ -69,20 +69,38 @@ Füge Text ein, zum Beispiel einen Kontoauszug, eine Liste oder ein Formular. pl
 
 ![Links eingefügter Text, daneben die fertige Tabelle mit Datum, Bezeichnung und Betrag](docs/text-tabelle.png)
 
-## Formatierung prüfen
+## Wissenschaftsmodus
 
-Leg deine Arbeit als Word-Datei oder PDF ab und füg die Vorgaben deiner Hochschule ein, zum Beispiel Schrift, Zeilenabstand und Seitenränder. plumari liest daraus die Regeln und zeigt dir, was nicht passt. Bei Word-Dateien kann es das Gefundene auch anpassen und als Kopie speichern, dein Original bleibt unverändert. Sieh dir die Kopie vor dem Abgeben bitte noch einmal selbst an.
+Für Hausarbeiten, Protokolle und Abschlussarbeiten hat plumari einen eigenen Modus. Deine Arbeit steht in der Mitte, daneben siehst du auf einen Blick, was vor der Abgabe noch offen ist. Du schreibst direkt dort oder ziehst eine Word-Datei oder ein PDF hinein.
 
-![Eine Hausarbeit, die gegen die Vorgaben für Schrift, Zeilenabstand und Ausrichtung geprüft wird](docs/formatierung.png)
+![Eine Arbeit im Wissenschaftsmodus, daneben die Liste mit eigenen Regeln, Stil, Kürzen, Formatierung und Quellen](docs/wissenschaft.png)
 
-## Fürs Schreiben
-
+- **Eigene Regeln:** Leg selbst fest, worauf plumari im Text achten soll. Du schreibst die Regel als Satz, zum Beispiel „k muss als Gleichgewichtskonstante erklärt sein“.
+- **Stil:** plumari markiert Umgangssprache, ungenaue Wörter und Stellen, an denen ein Beleg fehlt. Das sind Hinweise, keine Bewertung.
+- **Kürzen:** plumari zeigt, was sich kürzer sagen lässt und wo ein Fachbegriff passt. Die Vorschläge kommen aus Wortlisten, lies den Text danach also noch einmal durch.
+- **Quellen:** Sammle deine Quellen und lass daraus das Literaturverzeichnis erstellen.
 - **LaTeX-Formeln:** Tipp eine Formel ein und sieh sie sofort gesetzt. Du kannst sie als Bild kopieren oder so für Word speichern, dass sie dort bearbeitbar bleibt.
-- **Wissenschaftlicher Stil:** plumari markiert Umgangssprache, ungenaue Wörter und Stellen, an denen ein Beleg fehlt. Das sind Hinweise, keine Bewertung.
-- **Eigene Regeln:** Leg selbst fest, worauf plumari in wissenschaftlichen Texten achten soll. Du schreibst die Regel als Satz, zum Beispiel „k muss als Gleichgewichtskonstante erklärt sein“.
-- **Text kürzen:** plumari zeigt, was sich kürzer sagen lässt und wo ein Fachbegriff passt. Die Vorschläge kommen aus Wortlisten, lies den Text danach also noch einmal durch.
 
 ![Eine Formel in LaTeX und daneben die gesetzte Formel](docs/formel.png)
+
+## Formatierung prüfen
+
+Füg die Vorgaben deiner Hochschule ein, zum Beispiel Schrift, Zeilenabstand und Seitenränder. plumari liest daraus die Regeln und zeigt dir, was in deiner Word-Datei oder deinem PDF nicht passt. Bei Word-Dateien kann es Schrift, Abstände und Ähnliches auch anpassen und als Kopie speichern, dein Original bleibt unverändert. Sieh dir die Kopie vor dem Abgeben bitte noch einmal selbst an.
+
+Du kannst Regeln für Word-Dateien auch in eigenen Worten schreiben, zum Beispiel „Formeln müssen zentriert sein“. Unter jeder Regel steht, was plumari genau prüft.
+
+![Ein Protokoll, das gegen drei selbst geschriebene Regeln für Formeln und Abbildungen geprüft wird](docs/formatierung.png)
+
+**Auf Wunsch mit KI:** Einfache Sätze versteht plumari ohne KI. Für frei formulierte Regeln kannst du ein Sprachmodell laden.
+
+- Es wird nur geladen, wenn du auf „Laden“ klickst: einmal 4,2 GB, von Hugging Face und GitHub.
+- Danach läuft es nur auf deinem Gerät, ohne Internet. Dein Computer braucht 16 GB Arbeitsspeicher.
+- Die KI liest nur die Regel. Deine Datei prüft plumari selbst.
+- Sie kann eine Regel falsch verstehen. Schau deshalb kurz, was geprüft wird.
+- Unter Windows haben wir sie noch nicht ausprobiert.
+- In den Einstellungen kannst du sie wieder löschen.
+
+Verwendet werden [Gemma 4](https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF) von Google und [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
 ## Die Werkzeuge
 
@@ -129,7 +147,8 @@ Lade plumari nur von dieser Seite herunter.
 ## Deine Daten
 
 - Alles wird auf deinem Gerät verarbeitet. Die Werkzeuge haben keinen Zugang zum Internet, das sperrt eine feste Regel in der App.
-- Ins Internet geht nur die Suche nach Updates: plumari fragt bei GitHub nach einer neuen Version und lädt sie herunter. GitHub sieht dabei wie bei jedem Seitenaufruf deine IP-Adresse. In den Einstellungen kannst du das ausschalten, dann bleibt die App ganz offline.
+- Ins Internet geht die Suche nach Updates: plumari fragt bei GitHub nach einer neuen Version und lädt sie herunter. GitHub sieht dabei wie bei jedem Seitenaufruf deine IP-Adresse. In den Einstellungen kannst du das ausschalten.
+- Das Sprachmodell für frei formulierte Regeln lädt plumari nur nach deinem Klick, von Hugging Face und GitHub. Auch sie sehen dabei deine IP-Adresse. Deine Texte und Dateien werden nie mitgeschickt.
 - Es gibt kein Konto, keine Werbung und keine Statistik.
 - Ergebnisse landen im Ordner **Downloads**. Vorhandene Dateien werden nie überschrieben.
 - Deine Dokumente bleiben in der App, bis du sie löschst. In den Einstellungen kannst du alles exportieren, wieder einlesen oder löschen.
