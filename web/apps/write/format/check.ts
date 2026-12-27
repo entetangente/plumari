@@ -51,7 +51,7 @@ export const sizeFits = (size: number, want: string) => {
   const r = range(want);
   return !r || (size >= r[0] - 0.01 && size <= r[1] + 0.01);
 };
-export const lineFits = (l: Line | null, want: number, pdf = false) => !!l && "times" in l && (pdf ? l.times >= want * 0.96 && l.times <= want * 1.27 : Math.abs(l.times - want) < 0.03);
+export const lineFits = (l: Line | null, want: number, pdf = false, most = want) => !!l && "times" in l && (pdf ? l.times >= want * 0.96 && l.times <= most * 1.27 : l.times > want - 0.03 && l.times < most + 0.03);
 
 /** Of several allowed fonts the one that is used counts, otherwise the first. */
 export function chosen(m: Model, fonts: FontRule[]): FontRule {
@@ -98,11 +98,11 @@ export function check(m: Model, rules: Rules, lang: "de" | "en"): Result[] {
       return paras.some((p) => p.runs.length) ? judge("fonts", bad, seen || want.name) : open("fonts", t.noText);
     },
     line: () => {
-      const want = num(rules.line);
+      const want = range(rules.line);
       if (!want) return open("line", t.empty);
       if (m.from === "text") return open("line");
       const ps = paras.filter((p) => is(p, ABOUT.line) && p.line);
-      return ps.length ? judge("line", ps.filter((p) => !lineFits(p.line, want, pdf)).map((p) => place(p, lineText(p.line))), lineText(ps[0].line)) : open("line", t.noText);
+      return ps.length ? judge("line", ps.filter((p) => !lineFits(p.line, want[0], pdf, want[1])).map((p) => place(p, lineText(p.line))), lineText(ps[0].line)) : open("line", t.noText);
     },
     align: () => {
       if (m.from === "text") return open("align");

@@ -161,7 +161,7 @@ export default function ScienceApp({ mode = "academic" }: { mode?: string }) {
     >
       {page && <h1 className="mb-3 text-[20px] font-bold">{page === "format" ? s.names.format : cite ? s.names.sources : formula ? s.formulas : s.preview}</h1>}
       {page === "format" ? (
-        <FormatView file={st.file} text={st.text} rules={rules} origin={st.origin} lang={lang} onFile={(f) => patch({ file: f })} onText={(v) => patch({ text: v })} onRules={setRules} />
+        <FormatView file={st.file} text={st.text} rules={rules} origin={st.origin} lang={lang} onFile={(f) => patch(!f && file.model && st.text === proseOf(file.model) ? { file: f, text: "" } : { file: f })} onText={(v) => patch({ text: v })} onRules={setRules} />
       ) : cite ? (
         <CitePanel sources={st.sources} style={st.style} citeLang={citeLang} lang={lang} onChange={patch} onInsert={insertList} />
       ) : formula ? (
@@ -171,7 +171,7 @@ export default function ScienceApp({ mode = "academic" }: { mode?: string }) {
           {st.text.trim() ? <article tabIndex={0} aria-label={s.preview} className="md-preview desk-tall overflow-auto p-6" dangerouslySetInnerHTML={{ __html: html }} /> : <p className="p-6 text-muted">{s.empty}</p>}
         </Panel>
       ) : (
-        <Desk key={active.id} st={st} text={text} lang={lang} own={own} rules={rules} file={file} start={st.mode === "shorten" ? "shorten" : null} onText={(v, key) => patch({ text: v }, key)} onOwn={setOwn} onPage={go} />
+        <Desk key={active.id} st={st} text={text} lang={lang} own={own} rules={rules} file={file} start={st.mode === "shorten" ? "shorten" : null} onText={(v, key) => patch({ text: v }, key)} onPaper={patch} onOwn={setOwn} onPage={go} />
       )}
     </AppFrame>
   );

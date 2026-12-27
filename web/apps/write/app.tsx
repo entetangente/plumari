@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useRef } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "@/components/providers/lang";
 import { Panel, Stat } from "@/components/tool/panel";
 import { Input } from "@/components/ui/field";
@@ -20,6 +20,7 @@ import { sanitize, type Rules } from "./format/rules";
 import { sanitizeOwn, type OwnRule } from "./own-rules";
 import { ShortenView } from "./shorten-view";
 import { MarkedText, type Mark } from "./marked";
+import { FixAll, type Done } from "./fix-all-view";
 import { FormulaPanel } from "./formula-panel";
 import { looksLikeTex } from "./looks-like-tex";
 import { mathKey, setMath, useMath, type Shown } from "./use-tex";
@@ -130,6 +131,7 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
     const secs = Math.round((a.words / wpm) * 60);
     return secs < 60 ? `${secs} ${s.sec}` : `${Math.floor(secs / 60)} ${s.min}${secs % 60 ? ` ${secs % 60} ${s.sec}` : ""}`;
   };
+  const [done, setDone] = useState<Done | null>(null);
   const goal = parseInt(st.goal, 10);
   const progress = goal > 0 ? Math.min(1, a.words / goal) : 0;
 
@@ -245,6 +247,7 @@ export default function WriteApp({ mode: entry }: { mode?: string }) {
           <Segmented label={s.view} value={st.view} onChange={(v) => patch({ view: v as View })} options={Object.entries(s.views).map(([value, label]) => ({ value, label }))} />
           {st.view === "analyse" && <Segmented size="sm" label={s.focus} value={st.check ?? "general"} onChange={(v) => patch({ check: v as Check })} options={CHECKS.map((value) => ({ value, label: s.focuses[value] }))} />}
         </div>
+        {(academic || shortening) && <div className="lg:max-w-[340px] empty:hidden"><FixAll key={docs.active.id} value={st.text} text={text} lang={lang} own={own} rules={st.rules ?? NO_RULES} done={done} onDone={setDone} onPaper={(p) => setText(p.text)} /></div>}
         {st.mode === "cite" ? <CitePanel sources={st.sources} style={st.style} citeLang={citeLang} lang={lang} onChange={patch} onInsert={insertList} /> : formula ? <FormulaPanel tex={st.tex} lang={lang} onChange={(tex, key) => patch({ tex }, key)} onInsert={insertFormula} /> : formatting ? <FormatView file={st.file} text={st.text} rules={st.rules ?? last} origin={st.origin} lang={lang} onFile={(file) => patch({ file })} onText={(v) => patch({ text: v })} onRules={setRules} /> : academic ? <AcademicView only={st.check === "rules" ? "rules" : "style"} value={st.text} text={text} lang={lang} rules={own} onText={setText} onRules={setOwn} /> : shortening ? <ShortenView text={st.text} lang={lang} rules={own} onText={setText} /> : <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           {st.view === "write" && editor}
           {st.view === "preview" && (

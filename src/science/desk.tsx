@@ -9,6 +9,7 @@ import { gaps } from "@/apps/write/cite";
 import { check as checkFormat } from "@/apps/write/format/check";
 import { judge } from "@/apps/write/format-view";
 import type { Rules } from "@/apps/write/format/rules";
+import { doneMarks, FixAll, type Done, type Paper } from "@/apps/write/fix-all-view";
 import { MarkedText, useJump, type Mark } from "@/apps/write/marked";
 import { runOwn, type OwnRule } from "@/apps/write/own-rules";
 import { OwnRules } from "@/apps/write/own-rules-view";
@@ -46,9 +47,10 @@ function layer(sets: Mark[][]): Mark[] {
   return out;
 }
 
-export function Desk({ st, text, lang, own, rules, file, start, onText, onOwn, onPage }: { st: St; /** a moment behind st.text while typing */ text: string; lang: Locale; own: OwnRule[]; rules: Rules; file: FileModel; start: Id | null; onText: (t: string, key?: string) => void; onOwn: (r: OwnRule[]) => void; onPage: (p: "format" | "cite" | "formula" | "preview") => void }) {
+export function Desk({ st, text, lang, own, rules, file, start, onText, onPaper, onOwn, onPage }: { st: St; /** a moment behind st.text while typing */ text: string; lang: Locale; own: OwnRule[]; rules: Rules; file: FileModel; start: Id | null; onText: (t: string, key?: string) => void; onPaper: (p: Paper) => void; onOwn: (r: OwnRule[]) => void; onPage: (p: "format" | "cite" | "formula" | "preview") => void }) {
   const s = S[lang];
   const [open, setOpen] = useState<Id | null>(start);
+  const [done, setDone] = useState<Done | null>(null);
   const { box, jump } = useJump();
   const empty = !text.trim();
   const style = useMemo(() => checkStyle(text, lang), [text, lang]);
@@ -130,7 +132,7 @@ export function Desk({ st, text, lang, own, rules, file, start, onText, onOwn, o
   const now = points.find((p) => p.id === open);
   // Without a check in front, only what is worth a look is marked.
   const calm = [points[0].marks!, style.marks.filter((m) => TO_FIX.includes(m.kind)).map((m) => ({ from: m.from, to: m.to, look: STYLE_LOOK[m.kind] })), short.ideas.filter((h) => h.part === "short").map((h) => ({ from: h.from, to: h.to, look: SHORT_LOOK.short }))];
-  const marks = layer(now?.marks ? [now.marks] : calm);
+  const marks = layer(now?.marks ? [now.marks] : done?.after === text ? [doneMarks(done), ...calm] : calm);
   const left = points.filter((p) => p.state === "bad").length;
   const words = text.match(/[\p{L}\p{N}]+(?:['’.,-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
 
@@ -145,6 +147,7 @@ export function Desk({ st, text, lang, own, rules, file, start, onText, onOwn, o
           <h2 id="desk-list" className="text-[17px] font-bold">{s.before}</h2>
           <p role="status" className="text-sm text-muted">{left ? s.open(left) : points.some((p) => p.state === "ok") ? s.none : ""}</p>
         </div>
+        <FixAll value={st.text} text={text} lang={lang} own={own} rules={rules} file={st.file} model={file.model} done={done} onDone={(d) => { setDone(d); if (d) setOpen(null); }} onPaper={onPaper} onJump={(key, at) => { setOpen(null); requestAnimationFrame(() => jump(key, at)); }} />
         <ul className="flex flex-col gap-2">
           {points.map((p) => {
             const on = open === p.id;

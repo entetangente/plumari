@@ -19,18 +19,19 @@ export const roles = (title: string): Role[] => TITLES.filter(([, re]) => re.tes
 
 const SPELLED = ["null", "eins?|eine[mnrs]?", "zwei|two", "drei|three", "vier|four", "fünf|five", "sechs|six", "sieben|seven", "acht|eight", "neun|nine", "zehn|ten", "elf|eleven", "zwölf|twelve"];
 /** Numbers that count something: no measured values, no "Abb. 3", no dates, no sources. */
-export function numeralFacts(s: string, where: string): Fact[] {
-  const out: Fact[] = [];
-  const label = (at: number, n: number) => s.slice(at, at + n + 25).replace(/\s+\S*$/, "") || s.slice(at, at + n);
+export function numerals(s: string) {
+  const out: { at: number; length: number; value: number; digits: boolean }[] = [];
   for (const m of s.matchAll(/(?<![\p{L}\d.,:/–=±·×*+(\[^_-])(?<![=±·×*+–/:<>≈~-]\s)(\d{1,4})(?=\s+\p{L}{3,})/gu)) {
     const after = s.slice(m.index + m[0].length).trimStart();
-    if (/(?:Abb(?:ildung(?:en)?|\.)|Tab(?:ellen?|\.)|Gl(?:eichung(?:en)?|\.)|Formeln?|Kapitel|Abschnitt|Seite|S\.|Nr\.|Nummer|Versuch|Ansatz|Gruppe|Teil|Schritt|Probe|Jahre?|Band|Anhang|Fig(?:ures?|\.)|Tables?|Eq\.|Chapter|Section|Page|p\.|No\.|Step|Group|Sample|bis|und|to|and|\d)\s*$/iu.test(s.slice(0, m.index)) && !/(?:\p{Ll}{2}\s+(?:und|and))\s*$/u.test(s.slice(0, m.index))) continue;
+    if (/(?:Abb(?:ildung(?:en)?|\.)|Tab(?:ellen?|\.)|Gl(?:eichung(?:en)?|\.)|Formeln?|Kapitel|Abschnitt|Seite|S\.|Nr\.|Nummer|Versuch|Ansatz|Gruppe|Teil|Schritt|Probe|Jahre?|Band|Anhang|Fig(?:ures?|\.)|Tables?|Eq\.|Chapter|Section|Page|p\.|No\.|Step|Group|Sample|Experiment|Messung|Messreihe|Aufgabe|Stufe|Phase|Typ|Variante|Lösung|Kolben|Type|Task|Solution|bis|und|to|and|\d)\s*$/iu.test(s.slice(0, m.index)) && !/(?:\p{Ll}{2}\s+(?:und|and))\s*$/u.test(s.slice(0, m.index))) continue;
     if (/^(?:prozent|grad|percent|degrees?|minuten?|min|sekunden?|stunden?|tagen?|hours?|minutes?|seconds?|mol|bar|gramm|kilo|milli|liter|meter|zenti|volt|watt|joule|kelvin|uhr|januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember|january|february|march|may|june|july|october|december)/i.test(after)) continue;
-    out.push({ kind: "numeral", where, label: label(m.index, m[0].length), props: { value: Number(m[1]), digits: true } });
+    out.push({ at: m.index, length: m[0].length, value: Number(m[1]), digits: true });
   }
-  SPELLED.forEach((w, n) => { if (n > 1) for (const m of s.matchAll(new RegExp(`(?<!\\p{L})(?:${w})(?!\\p{L})`, "giu"))) out.push({ kind: "numeral", where, label: label(m.index, m[0].length), props: { value: n, digits: false } }); });
+  SPELLED.forEach((w, n) => { if (n > 1) for (const m of s.matchAll(new RegExp(`(?<!\\p{L})(?:${w})(?!\\p{L})`, "giu"))) out.push({ at: m.index, length: m[0].length, value: n, digits: false }); });
   return out;
 }
+export const numeralFacts = (s: string, where: string): Fact[] =>
+  numerals(s).map((x) => ({ kind: "numeral", where, label: s.slice(x.at, x.at + x.length + 25).replace(/\s+\S*$/, "") || s.slice(x.at, x.at + x.length), props: { value: x.value, digits: x.digits } }));
 const perWord = new WeakMap<Fact[], Fact[]>();
 /** Every word as a thing of its own, made only when a rule asks for it. Units are no words. */
 export function wordFacts(facts: Fact[]): Fact[] {

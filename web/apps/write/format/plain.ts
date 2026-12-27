@@ -22,6 +22,7 @@ const PHRASES: [RegExp, (kind: Kind, m: RegExpExecArray) => Condition | null][] 
   [/^(?:kursiv(?: geschrieben| gesetzt| gedruckt)?|(?:in )?italics?)/, () => c("italic", "is", true)],
   [/^(?:fett(?:gedruckt| gedruckt| geschrieben| gesetzt)?|(?:in )?bold)/, () => c("bold", "is", true)],
   [/^(?:fortlaufend (?:nummeriert|numbered)|durchnummeriert|(?:numbered consecutively|consecutively numbered))/, () => c("consecutive", "is", true)],
+  [/^mit (?:einer )?(?:fortlaufende[nr]|durchgehende[nr]) nummer(?:n|ierung)?/, () => c("consecutive", "is", true)],
   [/^(?:nummeriert|numbered)/, () => c("numbered", "is", true)],
   [/^(?:unterstrichen|underlined)/, () => c("underlined", "is", true)],
   [/^(?:in )?(schwarz|blau|rot|grün|grau|black|blue|red|green|gr[ae]y)(?:er farbe| gedruckt| geschrieben)?/, (_, m) => c("color", "is", { schwarz: "black", blau: "blue", rot: "red", grün: "green", grau: "gray", grey: "gray" }[m[1]] ?? m[1])],
@@ -42,7 +43,7 @@ const PHRASES: [RegExp, (kind: Kind, m: RegExpExecArray) => Condition | null][] 
   [/^(?:in |nur (?:in )?)(?:großbuchstaben|versalien|capitals|capital letters|upper ?case)(?: geschrieben)?/, () => c("letters", "is", "capitals")],
   [/^auf (?:einer )?neuen seite (?:beginnen|anfangen|starten|stehen)|^auf (?:einer )?neuen seiten?|^on a new page/, () => c("new_page", "is", true)],
   [/^(?:die |ihre )?(?:beschriftung|bildunterschrift|überschrift|caption) (darüber|darunter|oben|unten|above|below)/, (_, m) => c("caption_position", "is", /^(?:darüber|oben|above)/.test(m[1]) ? "above" : "below")],
-  [/^(?:(?:eine )?(?:beschriftung|bildunterschrift|tabellenüberschrift)|a caption)/, () => c("caption", "not_empty", "")],
+  [/^(?:(?:mit )?(?:eine[rn]? )?(?:beschriftung|benennung|bildunterschrift|tabellenüberschrift)|a caption)/, () => c("caption", "not_empty", "")],
   [/^(höchstens|maximal|mindestens|länger als|kürzer als|mehr als|weniger als|at most|at least|longer than|shorter than|more than|fewer than) (\d+|\p{L}+) (wörter|worte|words|zeichen|buchstaben|characters|sätze|sentences)(?: lang| long)?/u, (k, m) => {
     const n = count(m[2]), prop = /^w/.test(m[3]) ? "words" : /^s/.test(m[3]) ? "sentences" : "chars";
     return n ? c(prop, /mind|least/.test(m[1]) ? ">=" : /länger|mehr|longer|more/.test(m[1]) ? ">" : /kürzer|weniger|shorter|fewer/.test(m[1]) ? "<" : "<=", n) : null;
@@ -116,6 +117,9 @@ function special(s: string): Plan | null {
   if (m) return plan(/^tab/.test(m[1]) ? "table" : "figure", [c("caption_position", "is", /^unter/.test(m[2]) ? "below" : "above")]);
   m = /^(?:der )?(?:seiten)?rand (links|rechts|oben|unten)(?: (?:muss|soll))?(?: (mindestens|höchstens|genau))? (\d+(?:[.,]\d+)?) ?cm(?: (?:betragen|sein|breit sein))?$/.exec(s) ?? /^(links|rechts|oben|unten)(?: (?:muss|soll))?(?: (mindestens|höchstens|genau))? (\d+(?:[.,]\d+)?) ?cm (?:seiten)?rand(?: lassen)?$/.exec(s);
   if (m) return plan("document", [c(SIDE[m[1] as "links"], m[2] === "mindestens" ? ">=" : m[2] === "höchstens" ? "<=" : "=", Number(m[3].replace(",", ".")))]);
+  // A lone 5.1 without a 5.2. What follows "d. h." may only be that example.
+  m = /^(?:einzelne|alleinstehende) (?:unternummern|unterpunkte|unterkapitel|unterabschnitte) (?:dürfen|sollen|sollten) (?:dabei )?nicht (?:vorkommen|auftreten|stehen)(?:, (?:d\. ?h\.|das heißt) wenn es (?:z\. ?b\. |zum beispiel )?(?:ein |einen )?(?:kapitel |abschnitt |punkt )?\d+(?:\.\d+)+ gibt, (?:muss|soll) (?:es )?auch (?:ein |einen )?(?:kapitel |abschnitt |punkt )?\d+(?:\.\d+)+ (?:existieren|geben|vorkommen))?$/.exec(s);
+  if (m) return plan("heading", [c("sibling", "is", true)], { only: [c("level", ">", 1)] });
   m = /^(?:nach|between|zwischen) (?:jeder überschrift|zwei überschriften|überschriften) (?:muss|soll) (?:immer )?(?:ein )?text (?:stehen|kommen|folgen)$/.exec(s);
   if (m) return plan("heading", [c("text_follows", "is", true)]);
   return null;
@@ -124,6 +128,7 @@ function special(s: string): Plan | null {
 export function plainPlan(rule: string): Plan | null {
   let s = bare(rule).toLowerCase().replace(/[.!]+\s*$/, "").replace(/\s+/g, " ").trim();
   let part = "";
+  s = s.replace(/(?<!(?:nicht|kein\p{L}*|nie)) (?:zu )?versehen(?: sein| werden)?$/u, "");
   const own = special(s);
   if (own) return own;
   // "Kein Satz länger als 30 Wörter" is "Jeder Satz nicht länger als 30 Wörter".

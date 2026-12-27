@@ -2,9 +2,10 @@
  * Reads the rules out of a guide's own words, by fixed patterns: "Zeilenabstand 1,5-zeilig, Fußnoten
  * 10 pt". Nothing is guessed: what is not understood is handed back, so people see what is left to them.
  */
+import type { Model } from "./model";
 import { plainPlan } from "./plain";
-import { unmet } from "./plan";
-import { bare } from "./why";
+import { isPlan, unmet } from "./plan";
+import { bare, whyNot } from "./why";
 import { count, PARTS, type FontRule, type RuleId, type Rules } from "./rules";
 
 export type Reading = { rules: Rules; /** the words a rule was read from */ from: Partial<Record<RuleId, string>>; /** sentences that ask for something plumari cannot check */ rest: string[] };
@@ -50,7 +51,7 @@ type Scope = keyof typeof SCOPES;
 const TOPIC: [RegExp, "line" | "size" | "margin"][] = [
   [/zeilenabst|zeilig|line[- ]?spacing|spac(?:ed|ing)\b/i, "line"],
   [/schrift(?:gr|grad)|font[- ]?size|point size|\bpt\b|punkt\b/i, "size"],
-  [/r(?:a|ä)nd(?:er|ern|es)?\b|seitenabst|korrekturrand|margins?\b/i, "margin"],
+  [/r(?:a|ä)nd(?:er|ern|es)?\b|rand(?:abst|breite)|seitenabst|korrekturrand|margins?\b/i, "margin"],
 ];
 const SIDE: [RegExp, ("top" | "bottom" | "left" | "right")[]][] = [
   [/\b(?:oben|top|oberer)\b/giu, ["top"]],
@@ -71,6 +72,25 @@ function split(text: string): string[] {
     .map((l) => l.replace(/^\s*(?:[-–*○]|\d{1,2}[.)])\s+(?=\S)/, "").replace(/\s+/g, " ").trim())
     .filter(Boolean);
 }
+/**
+ * A page copied from a PDF breaks every sentence at the edge of the paper, and its table of contents would
+ * name rules that are only headings. A list of short notes stays as it is.
+ */
+export function unwrap(text: string): string {
+  const out: string[] = [];
+  let open = false;
+  for (const l of text.split(/\r?\n/)) {
+    if (/\.{4,}\s*\d*\s*$/.test(l)) { open = false; continue; }
+    // Two rules without a full stop stay two: the sentence has to be visibly unfinished.
+    const last = out.at(-1) ?? "";
+    const goes = /^\s*[\p{Ll}\d(]/u.test(l) || last.lastIndexOf("(") > last.lastIndexOf(")") || /(?<!\p{L})(?:der|die|das|den|dem|des|ein|eine[nmrs]?|und|oder|mit|von|vom|zu|zum|zur|in|im|an|am|auf|bei|für|aus|nach|als|bis|sind|ist|werden|muss|müssen|the|an?|and|or|of|to|with|for|by|at|is|are|must)\s*$/iu.test(last);
+    if (open && goes && /^\s*\S/.test(l) && !/^\s*(?:[-–*•○▪·●]|\d{1,2}(?:\.\d+)*[.)]?|\p{L}\))\s|^\s*\p{Lu}[\p{L} -]{2,30}:/u.test(l)) out.push(`${out.pop()!.trimEnd()} ${l.trim()}`);
+    else out.push(l);
+    // Only a line as long as the page goes on in the next one. A number at its start may still belong to it.
+    open = l.trim().length >= 70 && !/[.:;!?]["“”)]?\s*$/.test(l.replace(/(?:z\. ?B|bzw|ca|ggf|d\. ?h)\.\s*$/, "x"));
+  }
+  return out.join("\n");
+}
 const scopesOf = (t: string): Scope[] => {
   const got = (Object.keys(SCOPES) as Scope[]).filter((k) => SCOPES[k].test(t));
   // "Unterkapitel" also holds "Kapitel", a level is more exact than "headings".
@@ -88,12 +108,27 @@ const COVERS: Record<RuleId, string[]> = {
 /** Parts of a sentence that the rules read from it leave out: "16 pt fett" is more than a size. */
 export const gaps = (s: string, rules: Rules) => unmet(s, new Set((Object.keys(rules) as RuleId[]).flatMap((k) => COVERS[k] ?? [])));
 
-export function readGuide(text: string, lang: string): Reading {
+export function readGuide(pasted: string, lang: string): Reading {
+  const text = unwrap(pasted);
   const r = scan(text, lang), used = r.used.filter((s) => { const own = scan(s, lang).rules; return Object.keys(own).length > 0 && gaps(s, own).length > 0; });
   // Examples behind a rule are no rules, but they say what is meant, so the sentence keeps them.
   const whole = new Map(text.split("\n").flatMap((l) => { const [one, more] = split(bare(l)); return one && !more ? [[one, l.replace(/^\s*(?:[-–*•○]|\d{1,2}[.)])\s+/, "").replace(/\s+/g, " ").trim()] as const] : []; }));
   return { rules: r.rules, from: r.from, rest: [...new Set([...r.rest, ...used].map((s) => whole.get(s) ?? s))] };
 }
+/** The words of a guide that is a file. */
+export const guideText = (m: Model) => m.paras.filter((p) => p.kind !== "toc" && p.text.trim()).map((p) => p.text.replace(/\ufffc/g, "").replace(/(\p{Ll})[-\u00ad‐] (?!(?:und|oder|bzw|and|or)\b)(\p{Ll})/gu, "$1$2").replace(/\s+/g, " ").trim()).join("\n");
+/** What asks for something. Everything else in a long guide explains. */
+export const demands = (s: string) => /(?<!\p{L})(?:muss|müssen|soll|sollen|sollte|sollten|darf|dürfen|bitte|vermeiden|vermeide|empfohlen|empfiehlt|erforderlich|mindestens|höchstens|maximal|must|shall|should|may not|required?|please|avoid|recommended|at (?:least|most))(?!\p{L})|(?<!\p{L})(?:ist|sind|is|are)(?!\p{L}).*(?<!\p{L})(?:zu|to)(?!\p{L})/iu.test(s);
+const THING = /(?<!\p{L})(?:tabellen?|abbildung(?:en)?|bild(?:er)?|gra(?:f|ph)iken?|diagramme?|formeln?|gleichung(?:en)?|fußnoten?|überschrift(?:en)?|(?:unter)?kapitel|abschnitte?|abs(?:a|ä)tze?|gliederung\p{L}*|abkürzung(?:en)?|einheiten|zitate?n?|quellen?|literaturangaben?|tables?|figures?|formulas?|equations?|footnotes?|headings?|chapters?|sections?|paragraphs?|abbreviations?|units|quotations?|sources?|references?)(?!\p{L})/iu;
+const SHOWS = /unternummer|unterpunkt|beschrift|mit (?:einer|der|ihrer) quelle|verzeichnis\p{L}* .*(?:verwend|zitier)|beim ersten|(?:erste|neue)[nr]? (?:mal|seite)|ausgeschrieben|leerzeichen|caption|first (?:use|time)|spelled out/iu;
+const LOOSE = /nicht (?:erforderlich|notwendig|nötig)|ratsam|(?<!\p{L})(?:kann|können|falls|may|can|if)(?!\p{L})|not (?:required|necessary)/iu;
+/** A limit in words or levels, a year, a word in quotes, one spelling and not the other: that shows without naming a thing. */
+const MEASURED = /(?:höchstens|maximal|mindestens|(?:mehr|länger|weniger|kürzer) als|at most|at least|(?:more|longer|fewer|less) than) (?:\d+|\p{L}+) (?:w(?:ö|o)rte?r?|ebenen|words|levels)(?!\p{L})|(?:vor|nach|before|after) (?:dem jahr )?(?:19|20)\d\d|(?:wort|wörter|begriffe?|words?|terms?) ["„“].+["“”].*(?:nicht|kein|vermeid|vorkommen|not|avoid|appear)|(?<!\p{L})in \p{L}{1,4} .{0,20}(?:nie|nicht|never|not) in \p{L}{1,4}(?!\p{L})/iu;
+/**
+ * A guide of many pages asks for a lot that no file shows. Only a sentence that names a thing plumari finds
+ * in a file, and something about it that shows there, becomes a row. All others stay in one list to unfold.
+ */
+export const checkable = (s: string) => isPlan(plainPlan(s) ?? undefined) || (s.length <= 180 && !whyNot(s) && !LOOSE.test(s) && (MEASURED.test(s) || (THING.test(s) && (SHOWS.test(s) || unmet(s, new Set()).length > 0))));
 /** How many sentences or notes somebody wrote. */
 export const pieces = (text: string) => split(text).length;
 
@@ -206,8 +241,10 @@ function scan(text: string, lang: string): Reading & { used: string[] } {
       if (line && !/zwischen|between|leerzeile|abs(?:a|ä)tz(?:e|en)?\b/i.test(piece)) {
         const clean = piece.replace(SIZE, " ").replace(LEN, " ").replace(/\d+\s*(?:seiten|wörter|zeilen lang)/gi, " ");
         const hit = SPACED.find(([re]) => re.test(clean))?.[1] ?? dot(/(?:zeilenabst\p{L}*|line[- ]?spacing|fu(?:ß|ss)noten|haupttext|fließtext)\D{0,30}?(\d[.,]\d{1,2})(?!\d)/iu.exec(clean)?.[1] ?? "");
+        // "1,2 bis 1,5-zeilig"
+        const two = /(?<![\d.,])([12](?:[.,]\d{1,2})?)\s*(?:-|–|bis|to)\s*([12](?:[.,]\d{1,2})?)\s*-?\s*(?:zeilig|fach|lines?\b|spac)|zeilenabst\p{L}*\D{0,20}([12][.,]\d{1,2})\s*(?:-|–|bis)\s*([12](?:[.,]\d{1,2})?)/iu.exec(clean);
         if (hit) for (const k of scope) if (k !== "other" && !lines[k]) {
-          lines[k] = show(Number(hit), lang);
+          lines[k] = two && k === "body" ? span([two[1] ?? two[3], two[2] ?? two[4]].map((x) => Number(dot(x))), lang) : show(Number(hit), lang);
           where[k] ??= s;
           if (k === "body") note("line", s);
         }

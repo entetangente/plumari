@@ -18,7 +18,7 @@ const LONGEST = 14;
 type Rule = { re: RegExp; to: string; tip: boolean };
 const EDGE = "[\\p{L}\\p{N}\\p{M}_-]";
 const cache = new Map<string, Rule[]>();
-function rules(key: string, list: string): Rule[] {
+export function rules(key: string, list: string): Rule[] {
   const old = cache.get(key);
   if (old) return old;
   const made = list.trim().split("\n").map((line) => {
@@ -35,26 +35,36 @@ const count = (s: string) => s.match(WORD)?.length ?? 0;
 const upper = (s: string) => s.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 const VOWEL = /^[aeiou]/i;
 
+/** Puts a word in place of another one, or leaves it out, so that the sentence around it stays right. */
+export function writer(text: string, prose: string, lang: Lang) {
+  /** Is this the first word of a sentence? */
+  const first = (at: number) => /(?:^|[.!?:…]["”“»)\]]*\s+|\n\s*(?:[-*+#]+\s+|\d+[.)]\s+)?)$/.test(prose.slice(Math.max(0, at - 12), at)) || !prose.slice(Math.max(0, at - 12), at).trim();
+  const write = (from: number, to: number, word: string): Pick<Idea, "put" | "cut" | "tip" | "name"> & { to: number } | null => {
+    const old = text.slice(from, to);
+    if (word === "-") {
+      // The space goes with it, and a new first word gets a capital.
+      const next = /^,?\s+(\S)?/.exec(text.slice(to));
+      if (!next) return null;
+      const cap = first(from) && /\p{Ll}/u.test(next[1] ?? "") ? next[1].toUpperCase() : "";
+      return { to: to + next[0].length - (cap || !next[1] ? 0 : 1), put: cap, cut: true, name: old };
+    }
+    const now = /^\p{Lu}/u.test(old) && first(from) ? upper(word) : word;
+    // "an average value" and "a mean"
+    const article = lang === "en" && /(?<!\p{L})an?\s+$/iu.test(text.slice(Math.max(0, from - 4), from)) && VOWEL.test(old) !== VOWEL.test(word);
+    return { to, ...(article ? { tip: word } : { put: now }) };
+  };
+  return { first, write };
+}
+
 export function shorten(input: string, ui: Lang, own: OwnRule[] = []) {
   const text = input.normalize("NFC");
   const lang = textLanguage(text, ui);
   const prose = ownWords(text);
   const ideas: Idea[] = [];
-  /** Is this the first word of a sentence? */
-  const first = (at: number) => /(?:^|[.!?:…]["”“»)\]]*\s+|\n\s*(?:[-*+#]+\s+|\d+[.)]\s+)?)$/.test(prose.slice(Math.max(0, at - 12), at)) || !prose.slice(Math.max(0, at - 12), at).trim();
+  const { write } = writer(text, prose, lang);
   const put = (from: number, to: number, part: Part, word: string) => {
-    const old = text.slice(from, to);
-    if (word === "-") {
-      // The space goes with it, and a new first word gets a capital.
-      const next = /^,?\s+(\S)?/.exec(text.slice(to));
-      if (!next) return;
-      const cap = first(from) && /\p{Ll}/u.test(next[1] ?? "") ? next[1].toUpperCase() : "";
-      return ideas.push({ from, to: to + next[0].length - (cap || !next[1] ? 0 : 1), part, put: cap, cut: true, name: old, saves: count(old) });
-    }
-    const now = /^\p{Lu}/u.test(old) && first(from) ? upper(word) : word;
-    // "an average value" and "a mean"
-    const article = lang === "en" && /(?<!\p{L})an?\s+$/iu.test(text.slice(Math.max(0, from - 4), from)) && VOWEL.test(old) !== VOWEL.test(word);
-    ideas.push({ from, to, part, ...(article ? { tip: word } : { put: now }), saves: count(old) - count(word) });
+    const x = write(from, to, word);
+    if (x) ideas.push({ from, part, ...x, saves: count(text.slice(from, to)) - (word === "-" ? 0 : count(word)) });
   };
   for (const part of ["short", "term"] as const) for (const r of rules(`${part}-${lang}`, (part === "short" ? SHORTER : TERMS)[lang])) for (const m of prose.matchAll(r.re)) {
     const from = m.index, to = from + m[0].length;

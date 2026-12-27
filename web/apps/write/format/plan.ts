@@ -161,6 +161,11 @@ ${[
   example("Das Deckblatt muss auf dickem Papier gedruckt sein", "Papier sieht man der Datei nicht an", "impossible"),
 ].join("\n\n")}`;
 
+/** Other words for a caption. "Bezeichnung der Achsen" is about something else. */
+const NAMED = "(?<!\\p{L})(?:benennung|bezeichnung)(?:en)?(?!\\p{L})(?! (?:der|des|aller|jeder|von)(?!\\p{L}))";
+const GAPLESS = /fortlaufend|lückenlos|durchnummeriert|consecutive/iu;
+/** "Kein Unterpunkt steht allein, z. B. Abschnitt 3.1 ohne Abschnitt 3.2": chapter numbers of an example are no limits. */
+const examples = (rule: string) => (/(?<!\p{L})(?:z\. ?b\.|zum beispiel|beispielsweise|e\. ?g\.|for example)/iu.test(rule) ? rule.replace(/(?<!\p{L})((?:unter)?(?:kapitel|abschnitt|punkt)|(?:sub)?(?:chapter|section)) \d+(?:\.\d+)+(?!\d)/giu, "$1") : rule);
 /** Words without which a rule cannot be about this property. */
 const EVIDENCE: Record<string, RegExp> = {
   underlined: /unterstr|underlin/i, color: /farb|schwarz|blau|rot|grün|grau|bunt|colou?r|black|blue|red|green|gr[ae]y/i, space_before: /abstand|abständ|space|spacing|pt/i, space_after: /abstand|abständ|space|spacing|pt/i,
@@ -170,7 +175,7 @@ const EVIDENCE: Record<string, RegExp> = {
   chars: /zeichen|buchstab|lang|läng|kurz|character|letter|long|short/i, pages: /seite|page/i, margin_top: /r(?:a|ä)nd|margin/i, margin_bottom: /r(?:a|ä)nd|margin/i, margin_left: /r(?:a|ä)nd|margin/i, margin_right: /r(?:a|ä)nd|margin/i, a4: /a4/i, landscape: /quer|hoch|landscape|portrait/i,
   page_numbers: /seitenzahl|seitennumm|nummeri|page/i, toc: /inhalt|content/i, hyphenation: /trenn|hyphen/i, position: /erst|anfang|begin|start|first|zweit|second|dritt|third/i, position_from_end: /letzt|ende|schluss|abschl|last|end/i,
   align: /zentr|mitt|bündig|block|links|rechts|cent|left|right|justif/i, italic: /kursiv|schräg|ital/i, bold: /fett|bold/i, numbered: /num|nr\.|zahl/i, listed: /verzeichnis|liste?\b|bibliogra|reference/i,
-  mentioned: /text|verw(?:ie|ei)s|erwähn|bezug|bezieh|hinweis|hingewiesen|genannt|refer|mention/i, caption: /schrift|titel|legende|caption|title|legend/i, caption_position: /schrift|beschreib|bezeichn|titel|legende|caption|title|legend/i,
+  mentioned: /text|verw(?:ie|ei)s|erwähn|bezug|bezieh|hinweis|hingewiesen|genannt|refer|mention/i, caption: new RegExp(`schrift|titel|legende|caption|title|legend|${NAMED}`, "iu"), caption_position: /schrift|beschreib|bezeichn|titel|legende|caption|title|legend/i,
   level: /ebene|kapitel|punkt|titel|gliederung|ordnung|überschrift|abschnitt|level|heading|chapter|section/i, new_page: /seite|page/i, line_spacing: /zeile|line|spac/i, words: /w(?:o|ö)rt|word|lang|läng|kurz|long|short/i, sentences: /s(?:a|ä)tz|sentence/i, paragraphs: /abs(?:a|ä)tz|paragraph/i,
   digits: /ausgeschr|ausschreib|schreib\p{L}* .*aus|ziffer|wort|spell|written|digits?/iu,
   letters: /groß|klein|versal|buchstab|capital|upper|lower|caps|title case/i, has_citation: /quell|beleg|zit|litera|cit|source|refer/i, cited: /zit|text|verwend|cit|used/i, has_number: /zahl|ziffer|wert|number|digit|value/i, space_before_unit: /leer|abstand|space/i, decimal_sign: /komma|punkt|dezimal|comma|point|decimal/i,
@@ -225,7 +230,8 @@ const DEMANDS: [RegExp, string[]][] = [
   [/(?:formel|gleichungs|abbildungs|tabellen|abkürzungs)verzeichnis|list of/iu, ["listed", "title", "toc", "comes_before", "comes_after"]],
   [/im (?:fließ)?text (?:erwähn|genannt|verwiesen|aufgegriffen)|verw(?:ie|ei)s/iu, ["mentioned", "mentioned_before", "cited", "has_page", "style", "has_citation", "listed"]],
   [/seitenzahl|page number/iu, ["has_page", "page_numbers"]],
-  [/nummeriert|numbered/iu, ["numbered", "consecutive", "page_numbers"]], [/fortlaufend|durchgehend|lückenlos|consecutive/iu, ["consecutive", "numbered"]],
+  [/nummeriert|numbered/iu, ["numbered", "consecutive", "page_numbers"]], [GAPLESS, ["consecutive"]], [/durchgehend/iu, ["consecutive", "numbered"]],
+  [new RegExp(`(?<!\\p{L})(?:und|mit|eine[rn]?) ${NAMED}`, "iu"), ["caption", "caption_position", "title"]],
   [/alphabetisch|alphabetical/iu, ["sorted"]], [/zeilenabstand|einzeilig|line spacing/iu, ["line_spacing"]], [/einzug|eingerückt|indent/iu, ["indent_first", "indent_hanging", "indent_left"]],
   [/(?<!\p{L})(?:schwarz|blau|rot|grün|grau)(?:e[rsnm]?)?(?!\p{L})/iu, ["color"]], [/neue[nr]? seite|new page/iu, ["new_page"]], [/zugriffsdatum|abrufdatum|access date/iu, ["has_access_date"]], [/(?<!\p{L})doi(?!\p{L})/iu, ["has_doi"]],
   [/(?:mit|einen|einem) punkt|(?:period|full stop)/iu, ["text", "caption", "title", "decimal_sign"]], [/quellenangabe|(?<!\p{L})beleg/iu, ["has_citation", "listed", "has_page", "style", "count_citation", "text"]],
@@ -238,7 +244,7 @@ const THINGS: [RegExp, string[]][] = [
 export const unmet = (rule: string, props: ReadonlySet<string>) => DEMANDS.flatMap(([re, by]) => { const m = re.exec(rule); return m && !by.some((x) => props.has(x)) ? [m[0].trim()] : []; });
 /** Parts of a rule that its plan leaves out, in the words of the rule. Nothing may get lost in silence. */
 export function leftOut(p: Plan, written: string): string[] {
-  const rule = bare(written);
+  const rule = examples(bare(written));
   const conditions = [...p.only, ...p.must], props = new Set(conditions.map((k) => k.prop));
   const counted = [...props].filter((x) => x.startsWith("count_")).map((x) => x.slice(6));
   const things = THINGS.flatMap(([re, by]) => { const m = re.exec(rule); return m && !by.includes(p.kind) && !counted.some((x) => by.includes(x)) ? [m[0]] : []; });
@@ -258,7 +264,7 @@ function makesSense(p: Plan, rule: string): boolean {
   // every sentence says "sentence", and a number in the rule has to turn up in what is checked.
   const holder = { sentence: /s(?:a|ä)tz|sentence/i, paragraph: /abs(?:a|ä)tz|paragraph/i, section: /kapitel|abschnitt|chapter|section/i }[p.kind as string];
   if (holder && !p.some && !p.amount && !holder.test(rule) && !(p.kind === "section" && p.sections.length) && p.must.some((k) => (/^has_|^explained$/.test(k.prop) && k.value === true) || (k.prop === "text" && !/^not/.test(k.op)))) return false;
-  const all = [...p.only, ...p.must], loose = rule.replace(/[„“”"»«][^„“”"»«]*[„“”"»«]/g, "").toLowerCase();
+  const all = [...p.only, ...p.must], loose = examples(rule).replace(/[„“”"»«][^„“”"»«]*[„“”"»«]/g, "").toLowerCase();
   const numbers = [...[...loose.matchAll(/(?<![\p{L}\d.])\d+(?:[.,]\d+)?(?![\p{L}\d])/gu)].map((m) => Number(m[0].replace(",", "."))), ...[...loose.matchAll(/\p{L}+/gu)].map((m) => NUMBERS[m[0]] ?? 0).filter((n) => n > 1)];
   const used = all.flatMap((k) => (typeof k.value === "number" ? [k.value] : (String(k.value).match(/\d+(?:[.,]\d+)?/g) ?? []).map((x) => Number(x.replace(",", ".")))));
   if (numbers.length && !p.amount && !numbers.some((n) => used.some((u) => Math.abs(u - n) <= 1))) return false;
@@ -300,6 +306,8 @@ export function readAnswer(raw: string, written: string): Answer | null {
     if (names.length > 1 && names.length === must.length && /oder|\bor\b|\//i.test(rule)) must.splice(0, must.length, { ...names[0], value: names.map((k) => k.value).join("|") });
     // "before it appears" is more than being mentioned somewhere
     if (/(?<!\p{L})(?:vor (?:ihre[mrn]?|seine[mrn]?|de[mr]) |vorher|bevor|zuvor|before)/iu.test(rule)) for (const [i, k] of must.entries()) if (k.prop === "mentioned") must[i] = { ...k, prop: "mentioned_before" };
+    // "Numbered consecutively" is more than having a number: a gap or a wrong order counts too.
+    if (GAPLESS.test(rule) && Object.hasOwn(KINDS[kind as Kind] ?? {}, "consecutive") && !must.some((k) => k.prop === "consecutive")) for (const [i, k] of must.entries()) if (k.prop === "numbered" && k.value === true) must[i] = { ...k, prop: "consecutive" };
     const only = cs(p.only_if).map((k) => (k.prop === "title" && k.op === "equals" ? { ...k, op: "contains" as const } : k));
     // "Temperatures in °C" says nothing about masses.
     let units = "";
@@ -459,7 +467,7 @@ export function say(p: Plan, lang: Lang): string {
 const looksLike = (s: string, how: string) =>
   how === "capitals" ? !/\p{Ll}/u.test(s.replaceAll("ß", "")) : how === "lower" ? !/\p{Lu}/u.test(s) : how === "initial" ? !/^[^\p{L}\d]*\p{Ll}/u.test(s) : (s.match(/\p{L}[\p{L}'’]*/gu) ?? []).every((x, i) => (i > 0 && x.length < 4) || /^\p{Lu}/u.test(x));
 /** True, false, or undefined when the file does not say. */
-function holds(f: Fact, k: Condition): boolean | undefined {
+export function holds(f: Fact, k: Condition): boolean | undefined {
   const v = f.props[k.prop];
   if (k.prop === "decimal_sign" && v === undefined) return true; // a whole number has no decimal sign to get wrong
   if (v === undefined || (typeof v === "number" && Number.isNaN(v))) return undefined;

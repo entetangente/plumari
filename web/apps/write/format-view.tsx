@@ -11,7 +11,7 @@ import { ai } from "@/platform/ai";
 import { usePresets } from "@/platform/presets";
 import { check, type Result } from "./format/check";
 import { correct, fromText, isDocx, isPdf, problem, read, type Problem } from "./format";
-import { pieces, readGuide, type Reading } from "./format/guide";
+import { checkable, demands, guideText, pieces, readGuide, type Reading } from "./format/guide";
 import type { Model } from "./format/model";
 import { fixQuotes, fixSpaces } from "./format/typing";
 import { asFree, useReading, warmUp } from "./format/free";
@@ -30,12 +30,12 @@ export type Origin = Pick<Reading, "from" | "rest">;
 const S = {
   en: {
     file: "What should be checked?", drop: "Drop a Word file or a PDF here", choose: "Choose a file", other: "Another file", remove: "Remove file", own: "or write or paste a text. It is then checked here.", ownText: "Your text", reading: "Reading the file …",
-    guide: "What is required?", guideHint: "Paste what your guide says, for example from your university or your company.", example: "Times New Roman 12 pt, line spacing 1.5, justified. Formulas must be centred …", take: "Take over rules", usual: "Start with common rules", nothing: "No rule recognised in this text. Add the rules by hand or start with the common ones.",
+    guide: "What is required?", guideHint: "Paste what your guide says, for example from your university or your company.", example: "Times New Roman 12 pt, line spacing 1.5, justified. Formulas must be centred …", take: "Take over rules", pick: "Read guide from a file", isGuide: (n: string) => `Is “${n}” the guide itself, not your paper?`, fromIt: "Read the rules from it", noRules: "No rules were found in this file.", usual: "Start with common rules", nothing: "No rule recognised in this text. Add the rules by hand or start with the common ones.",
     rules: "Rules", add: "Add a rule …", again: "Paste a guide", keep: "Remember rules", name: "Name, e.g. History seminar", save: "Save", saved: "Remembered rules", drop1: "Delete", clear: "Remove all", cancel: "Cancel",
     names: { fonts: "Font", line: "Line spacing", align: "Alignment", hyphen: "Hyphenation", margins: "Margins", paper: "Paper size", pageNumbers: "Page numbers", headings: "Headings", foot: "Footnotes", quote: "Indented quotations", length: "Length", toc: "Table of contents", parts: "Required parts", quotes: "Quotation marks", spaces: "No double spaces" } as Record<RuleId, string>,
     ok: "met", bad: "not met", open: "not checked", size: "Size in pt", fontName: "Font", or: "or", orMore: "Add another allowed font", lineLabel: "Line spacing",
     align: { justify: "Justified", left: "Aligned left" }, paper: { a4: "A4", letter: "US Letter" }, numbers: { any: "anywhere", center: "centred", right: "right" }, marks: { de: "„German“", en: "“English”" }, side: { top: "Top", bottom: "Bottom", left: "Left", right: "Right" }, least: "at least", units: { pages: "Pages", words: "Words", chars: "Characters" }, from: "from", to: "to", level: "Level",
-    removeRule: (n: string) => `Remove rule: ${n}`, places: (n: number) => `Show ${n === 1 ? "the place" : `${n} places`}`, more: (n: number) => `and ${n} more`, source: "In the guide", rest: (n: number) => `${n === 1 ? "One sentence" : `${n} sentences`} plumari cannot check`, restHint: "Please look at these yourself.",
+    removeRule: (n: string) => `Remove rule: ${n}`, places: (n: number) => `Show ${n === 1 ? "the place" : `${n} places`}`, more: (n: number) => `and ${n} more`, source: "In the guide", rest: (n: number) => `${n === 1 ? "One sentence" : `${n} sentences`} plumari cannot check`, restHint: "Please look at these yourself. What can be checked and applies to you, for example the length, you can add as a rule above.",
     sum: (a: number, b: number) => `${a} of ${b} rules met`, waiting: "Choose a file, then you see what fits.", openSum: (n: number) => `${n} could not be checked`, all: "Everything fits.",
     fix: "Save corrected copy", fixText: "Correct in the text", fixHint: "Your file stays as it is. The copy goes to your downloads.", include: "Correct this", doneFile: (n: string) => `Saved as ${n}`, left: "Still to do by hand:", none: "The copy meets every rule that was checked.", pdf: "A PDF can only be checked. With the Word file plumari can also correct it.", look: "Look through the copy in Word before you hand it in. Page breaks may have moved.",
     err: { old: "This is an old .doc file. Save it in Word as .docx, then it works.", locked: "This file has a password. Remove it first, then it can be checked.", broken: "This file cannot be read. Open it in Word and save it again as an ordinary Word document (.docx).", scan: "This PDF only holds pictures of pages, so no fonts can be read from it." } as Record<Problem, string>,
@@ -43,12 +43,12 @@ const S = {
   },
   de: {
     file: "Was soll geprüft werden?", drop: "Zieh eine Word-Datei oder ein PDF hierher", choose: "Datei auswählen", other: "Andere Datei", remove: "Datei entfernen", own: "oder schreib oder füg einen Text ein, dann wird er hier geprüft.", ownText: "Dein Text", reading: "Datei wird gelesen …",
-    guide: "Was ist vorgegeben?", guideHint: "Füg ein, was in deinem Leitfaden steht, zum Beispiel von deiner Hochschule oder deiner Firma.", example: "Schriftart Times New Roman 12 pt, Zeilenabstand 1,5, Blocksatz. Formeln müssen zentriert sein …", take: "Regeln übernehmen", usual: "Mit üblichen Vorgaben anfangen", nothing: "In diesem Text wurde keine Regel erkannt. Füg die Regeln von Hand hinzu oder fang mit den üblichen an.",
+    guide: "Was ist vorgegeben?", guideHint: "Füg ein, was in deinem Leitfaden steht, zum Beispiel von deiner Hochschule oder deiner Firma.", example: "Schriftart Times New Roman 12 pt, Zeilenabstand 1,5, Blocksatz. Formeln müssen zentriert sein …", take: "Regeln übernehmen", pick: "Leitfaden als Datei öffnen", isGuide: (n: string) => `Ist „${n}“ der Leitfaden selbst und nicht deine Arbeit?`, fromIt: "Vorgaben daraus übernehmen", noRules: "In dieser Datei wurden keine Vorgaben gefunden.", usual: "Mit üblichen Vorgaben anfangen", nothing: "In diesem Text wurde keine Regel erkannt. Füg die Regeln von Hand hinzu oder fang mit den üblichen an.",
     rules: "Regeln", add: "Regel hinzufügen …", again: "Leitfaden einfügen", keep: "Regeln merken", name: "Name, z. B. Seminar Geschichte", save: "Speichern", saved: "Gemerkte Regeln", drop1: "Löschen", clear: "Alle entfernen", cancel: "Abbrechen",
     names: { fonts: "Schrift", line: "Zeilenabstand", align: "Ausrichtung", hyphen: "Silbentrennung", margins: "Seitenränder", paper: "Papierformat", pageNumbers: "Seitenzahlen", headings: "Überschriften", foot: "Fußnoten", quote: "Eingerückte Zitate", length: "Umfang", toc: "Inhaltsverzeichnis", parts: "Pflichtteile", quotes: "Anführungszeichen", spaces: "Keine doppelten Leerzeichen" } as Record<RuleId, string>,
     ok: "erfüllt", bad: "nicht erfüllt", open: "nicht geprüft", size: "Größe in pt", fontName: "Schriftart", or: "oder", orMore: "Weitere erlaubte Schrift", lineLabel: "Zeilenabstand",
     align: { justify: "Blocksatz", left: "Linksbündig" }, paper: { a4: "A4", letter: "US Letter" }, numbers: { any: "egal wo", center: "mittig", right: "rechts" }, marks: { de: "„deutsch“", en: "“englisch”" }, side: { top: "Oben", bottom: "Unten", left: "Links", right: "Rechts" }, least: "mindestens", units: { pages: "Seiten", words: "Wörter", chars: "Zeichen" }, from: "von", to: "bis", level: "Ebene",
-    removeRule: (n: string) => `Regel entfernen: ${n}`, places: (n: number) => (n === 1 ? "Stelle zeigen" : `${n} Stellen zeigen`), more: (n: number) => `und ${n} weitere`, source: "Im Leitfaden", rest: (n: number) => `${n === 1 ? "Einen Satz" : `${n} Sätze`} kann plumari nicht prüfen`, restHint: "Schau hier bitte selbst nach.",
+    removeRule: (n: string) => `Regel entfernen: ${n}`, places: (n: number) => (n === 1 ? "Stelle zeigen" : `${n} Stellen zeigen`), more: (n: number) => `und ${n} weitere`, source: "Im Leitfaden", rest: (n: number) => `${n === 1 ? "Einen Satz" : `${n} weitere Sätze`} prüft plumari nicht`, restHint: "Schau hier bitte selbst nach. Was sich prüfen lässt und für dich gilt, zum Beispiel der Umfang, kannst du oben als Regel hinzufügen.",
     sum: (a: number, b: number) => `${a} von ${b} Regeln erfüllt`, waiting: "Wähle eine Datei, dann siehst du, was passt.", openSum: (n: number) => `${n} nicht prüfbar`, all: "Alles passt.",
     fix: "Korrigierte Kopie speichern", fixText: "Im Text korrigieren", fixHint: "Deine Datei bleibt, wie sie ist. Die Kopie landet bei deinen Downloads.", include: "Mit korrigieren", doneFile: (n: string) => `Gespeichert als ${n}`, left: "Das bleibt für dich zu tun:", none: "Die Kopie erfüllt jede geprüfte Regel.", pdf: "Ein PDF lässt sich nur prüfen. Mit der Word-Datei kann plumari es auch korrigieren.", look: "Sieh die Kopie vor der Abgabe in Word durch. Seitenumbrüche können sich verschoben haben.",
     err: { old: "Das ist eine alte .doc-Datei. Speichere sie in Word als .docx, dann klappt es.", locked: "Diese Datei hat ein Passwort. Entferne es zuerst, dann lässt sie sich prüfen.", broken: "Diese Datei lässt sich nicht lesen. Öffne sie in Word und speichere sie noch einmal als normales Word-Dokument (.docx).", scan: "Dieses PDF besteht nur aus Bildern von Seiten, daraus lassen sich keine Schriften lesen." } as Record<Problem, string>,
@@ -180,7 +180,7 @@ export function FormatView({ file, text, rules, origin, lang, onFile, onText, on
         <Source file={file} own={!!own} s={s} onFile={onFile} />
         {now?.err && <ErrorNote>{s.err[now.err]}</ErrorNote>}
         {!(set.length || free.length) || guide ? (
-          <Guide s={s} lang={lang} onCancel={set.length || free.length ? () => setGuide(false) : undefined} onRules={(r, o) => { onRules(r, o); setGuide(false); }} />
+          <Guide s={s} lang={lang} file={file} onPaper={() => onFile(undefined)} onCancel={set.length || free.length ? () => setGuide(false) : undefined} onRules={(r, o) => { onRules(r, o); setGuide(false); }} />
         ) : (
           <Panel title={s.rules} actions={<Button size="sm" variant="ghost" onClick={() => setGuide(true)}>{s.again}</Button>}>
             <ul className="divide-y divide-line">
@@ -284,28 +284,68 @@ function Source({ file, own, s, onFile }: { file?: FormatFile; own: boolean; s: 
 }
 
 const APP = "write-format";
-function Guide({ s, lang, onRules, onCancel }: { s: Strings; lang: Locale; onRules: (r: Rules, o?: Origin) => void; onCancel?: () => void }) {
+function Guide({ s, lang, file, onPaper, onRules, onCancel }: { s: Strings; lang: Locale; /** what is to be checked; people also drop the guide there */ file?: FormatFile; /** that file was the guide, so there is no paper yet */ onPaper: () => void; onRules: (r: Rules, o?: Origin) => void; onCancel?: () => void }) {
   const [draft, setDraft] = useState("");
   const [none, setNone] = useState(false);
   const { list, remove } = usePresets<Rules>(APP);
+  const [busy, setBusy] = useState(false);
+  const [bad, setBad] = useState("");
+  const pick = useRef<HTMLInputElement>(null);
+  /** A whole guide explains more than it asks for. Only what asks for something that shows in a file is a rule. */
+  /** Of a whole guide, only what shows in a file becomes a row. The rest stays readable in one list. */
+  const rows = (rest: string[]) => {
+    // "Tabellen: Tabellen sind …" is said twice.
+    const asks = rest.flatMap(oneEach).filter(demands).map((x) => x.replace(/^(\p{L}+): (?=\1)/u, ""));
+    const some = asks.filter((x) => checkable(x) || !!aboutWords(asFree(x, true), lang)).slice(0, FREE_MAX);
+    return { free: some.map((x) => asFree(x, true)), left: asks.filter((x) => !some.includes(x)) };
+  };
+  const takeFile = async (f: FormatFile, wasPaper = false) => {
+    setBusy(true);
+    setBad("");
+    setNone(false);
+    try {
+      const { rules, from, rest } = readGuide(guideText(await read(f.blob, f.name, lang)), lang);
+      const { free, left } = rows(rest);
+      if (!Object.keys(rules).length && !free.some((x) => isPlan(x.plan))) return setBad(s.noRules);
+      if (wasPaper) onPaper();
+      onRules({ ...rules, ...(free.length && { free }) }, { from, rest: left });
+    } catch (e) {
+      setBad(s.err[problem(e)]);
+    } finally {
+      setBusy(false);
+    }
+  };
   const take = () => {
     const { rules, from, rest } = readGuide(draft, lang);
     // A few notes are rules of one's own: each keeps its row, also the ones that cannot be checked.
-    const free = rest.flatMap(oneEach).slice(0, FREE_MAX).map((x) => asFree(x, pieces(draft) > 8));
+    const { free, left } = pieces(draft) > 20 ? rows(rest) : { free: rest.flatMap(oneEach).slice(0, FREE_MAX).map((x) => asFree(x, pieces(draft) > 8)), left: rest.slice(FREE_MAX) };
     // Without a model on this computer, sentences no pattern can read stay a list for people.
     const some = Object.keys(rules).length > 0 || free.some((f) => f.plan || aboutWords(f, lang)) || (free.length > 0 && !!ai());
-    if (some) onRules({ ...rules, ...(free.length && { free }) }, { from, rest: rest.slice(FREE_MAX) });
+    if (some) onRules({ ...rules, ...(free.length && { free }) }, { from, rest: left });
     else setNone(true);
   };
   return (
     <Panel title={s.guide} titleFor="w-guide">
       <div className="flex flex-col gap-3 p-4">
+        {file && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-cat/30 bg-cat-tint px-3 py-2.5">
+            <p className="min-w-0 text-sm [overflow-wrap:anywhere]">{s.isGuide(file.name)}</p>
+            <Button size="sm" disabled={busy} onClick={() => takeFile(file, true)}>{busy ? s.reading : s.fromIt}</Button>
+          </div>
+        )}
         <p id="w-guide-hint" className="text-sm text-muted">{s.guideHint}</p>
         <textarea id="w-guide" onFocus={warmUp} aria-describedby="w-guide-hint" value={draft} onChange={(e) => { setDraft(e.target.value); setNone(false); }} placeholder={s.example} className="block min-h-32 w-full resize-y rounded-sm border border-control bg-surface p-3 text-[15px] leading-relaxed placeholder:text-subtle" />
         {none && <ErrorNote>{s.nothing}</ErrorNote>}
+        {bad && <ErrorNote>{bad}</ErrorNote>}
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="primary" disabled={!draft.trim()} onClick={take}>{s.take}</Button>
+          <Button disabled={busy} onClick={() => pick.current?.click()}>{busy && !file ? s.reading : s.pick}</Button>
           <Button onClick={() => onRules(usual(lang))}>{s.usual}</Button>
+          <input ref={pick} type="file" data-guide accept=".docx,.docm,.dotx,.pdf" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void takeFile({ name: f.name, blob: f });
+            e.target.value = "";
+          }} />
           {onCancel && <Button variant="ghost" onClick={onCancel}>{s.cancel}</Button>}
         </div>
         {list.length > 0 && (

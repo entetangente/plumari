@@ -116,7 +116,7 @@ edit("apps/write/app.tsx",
     if (at && !docs.store.get().fromShare) docs.store.setQuiet((o) => ({ ...o, ...at }));
   }, [docs, entry]);`],
   // A plain text stays one, whatever is looked at: only the view and the check change, never the mode.
-  ['import { useDeferredValue, useMemo } from "react";', 'import { useDeferredValue, useEffect, useMemo, useRef } from "react";'],
+  ['import { useDeferredValue, useMemo, useState } from "react";', 'import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";'],
   ['type View = "write" | "analyse" | "preview";', 'type View = "write" | "analyse" | "preview" | "cite" | "formula";'],
   ['type Check = "general" | "academic" | "shorten" | "format";', `type Check = "general" | "style" | "rules" | "shorten" | "format";
 const CHECKS: Check[] = ["general", "style", "rules", "shorten", "format"];

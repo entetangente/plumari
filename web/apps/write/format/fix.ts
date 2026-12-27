@@ -42,8 +42,8 @@ export function fix(d: Docx, rules: Rules, ids: RuleId[]) {
       clear: (x) => { kid(x, "sz")?.remove(); kid(x, "szCs")?.remove(); },
     };
   };
-  const line = (n: number): Prop => ({
-    where: "pPr", fits: (p) => lineFits(d.line(p), n), now: (p) => JSON.stringify(d.line(p)),
+  const line = (n: number, least = n): Prop => ({
+    where: "pPr", fits: (p) => lineFits(d.line(p), least, false, n), now: (p) => JSON.stringify(d.line(p)),
     set: (x) => { const s = ensure(x, "spacing"); put(s, "line", String(Math.round(n * 240))); put(s, "lineRule", "auto"); },
     clear: (x) => { const s = kid(x, "spacing"); if (s) { drop(s, "line"); drop(s, "lineRule"); if (!s.attributes.length) s.remove(); } },
   });
@@ -98,8 +98,9 @@ export function fix(d: Docx, rules: Rules, ids: RuleId[]) {
       const s = rules.headings[`h${l}`];
       if (range(s)) apply(of(["heading"], (p) => p.info.level === l), size(s));
     }
-  const n = num(rules.line);
-  if (want.has("line") && n) apply(of(ABOUT.line), line(n));
+  // Between 1.2 and 1.5 everything is fine, so a paragraph within that stays as it is.
+  const n = range(rules.line);
+  if (want.has("line") && n) apply(of(ABOUT.line), line(n[1] === Infinity ? n[0] : n[1], n[0]));
   if (want.has("align") && rules.align) {
     // Empty paragraphs may hold a picture or a formula, their place stays.
     apply(of(ABOUT.align, (p) => !!p.info.text.trim() && !centred(p.info)), align(rules.align));
@@ -180,6 +181,39 @@ function retype(d: Docx, p: P, change: (s: string) => string) {
   p.info.text = out;
   for (const r of p.runs) r.text = d.textOf(r.el);
   d.touch(p.part);
+}
+
+/**
+ * Puts other words into a paragraph. A new word takes the look of the first letter it replaces. Whatever
+ * would run over something that is no text (a picture, a note, a tab) stays as it is; says what was done.
+ */
+export function rewrite(d: Docx, p: P, edits: { from: number; to: number; put: string }[]): boolean[] {
+  // Every character of the paragraph with the piece of text it is stored in.
+  const at: ({ t: Element; i: number } | null)[] = [];
+  for (const r of p.runs) for (const t of r.el.localName === "r" ? kids(r.el) : [null]) {
+    if (!t) at.push(null);
+    else if (t.localName === "t") [...Array((t.textContent ?? "").length).keys()].forEach((i) => at.push({ t, i }));
+    else if (/^(?:tab|br|noBreakHyphen|drawing|pict|object|sym|footnoteReference|endnoteReference)$/.test(t.localName)) at.push(null);
+  }
+  if (at.length !== p.runs.reduce((n, r) => n + r.text.length, 0)) return edits.map(() => false);
+  const parts = new Map<Element, string[]>();
+  const of = (t: Element) => parts.get(t) ?? parts.set(t, (t.textContent ?? "").split("")).get(t)!;
+  const done = edits.map((e) => {
+    // Between two characters the new one joins the first.
+    const spots = e.from === e.to ? [at[e.from - 1]] : at.slice(e.from, e.to);
+    if (!spots.length || spots.some((x) => !x)) return false;
+    spots.forEach((x, k) => { of(x!.t)[x!.i] = e.from === e.to ? of(x!.t)[x!.i] + e.put : k ? "" : e.put; });
+    return true;
+  });
+  if (!done.includes(true)) return done;
+  for (const [t, s] of parts) {
+    t.textContent = s.join("");
+    t.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
+  }
+  for (const r of p.runs) r.text = d.textOf(r.el);
+  p.info.text = p.runs.map((r) => r.text).join("");
+  d.touch(p.part);
+  return done;
 }
 
 function settings(d: Docx): Element {

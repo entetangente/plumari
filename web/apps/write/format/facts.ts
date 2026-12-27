@@ -96,8 +96,11 @@ function together(out: Fact[]) {
 }
 const sentenceFacts = (list: string[], where: string, noted = false): Fact[] =>
   list.map((x) => ({ kind: "sentence", where, label: x, props: { words: words(x), chars: x.length, has_citation: noted || cites(x), has_number: /\d/.test(x), first_person: person(x), letters: x, text: x } }));
-const quantityFacts = (s: string, where: string): Fact[] =>
-  [...s.matchAll(QUANTITY)].map((m) => ({ kind: "quantity", where, label: m[0].trim(), props: { unit: m[4], decimals: /[.,](\d+)/.exec(/^[\d.,]+/.exec(m[1])![0])?.[1].length ?? 0, space_before_unit: !!m[3], decimal_sign: /\d([.,])\d/.exec(m[1])?.[1], uncertainty: !!m[2] } }));
+/** `at`: where the number starts, `gap`: the place between number and unit. */
+export const quantities = (s: string, where: string) =>
+  [...s.matchAll(QUANTITY)].map((m) => ({ at: m.index + m[0].indexOf(m[1]), number: m[1], gap: { from: m.index + m[0].length - m[4].length - m[3].length, to: m.index + m[0].length - m[4].length }, fact: quantityFact(m, where) }));
+const quantityFact = (m: RegExpMatchArray, where: string): Fact => ({ kind: "quantity", where, label: m[0].trim(), props: { unit: m[4], decimals: /[.,](\d+)/.exec(/^[\d.,]+/.exec(m[1])![0])?.[1].length ?? 0, space_before_unit: !!m[3], decimal_sign: /\d([.,])\d/.exec(m[1])?.[1], uncertainty: !!m[2] } });
+const quantityFacts = (s: string, where: string) => quantities(s, where).map((x) => x.fact);
 /** `before`: the text that would have to cite it. */
 function referenceFact(s: string, where: string, before: string): Fact[] {
   if (!/\p{L}{3}/u.test(s) || s.length <= 15) return [];
@@ -226,7 +229,8 @@ export function facts(d: Docx): Fact[] {
   const last: Record<string, string> = {};
   /** 1, 2, 3 or 2.1, 2.2, 3.1 */
   const follows = (k: string, number: string) => {
-    if (!number) return undefined;
+    // What has no number at all is not numbered consecutively either.
+    if (!number) return false;
     const now = number.split(/[.\-–]/).map((x) => parseInt(x, 10)), old = last[k]?.split(/[.\-–]/).map((x) => parseInt(x, 10));
     last[k] = number;
     if (!old) return now.at(-1) === 1;
