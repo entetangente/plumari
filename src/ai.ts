@@ -8,8 +8,15 @@ export function startAi() {
   if (!native) return;
   let now: AiState = { is: "none" };
   const listeners = new Set<() => void>();
+  let tries = 0;
   const look = async () => {
-    const next = await invoke<AiState>("ai_state").catch((): AiState => ({ is: "none" }));
+    const next = await invoke<AiState>("ai_state").catch(() => null);
+    if (!next) {
+      // Too early: on Windows the page can be there before the other half of the app is.
+      if (tries++ < 20) setTimeout(look, Math.min(250 * tries, 2000));
+      return;
+    }
+    tries = 0;
     if (JSON.stringify(next) === JSON.stringify(now)) return;
     now = next;
     listeners.forEach((l) => l());

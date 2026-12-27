@@ -1,8 +1,8 @@
 //! Lets the page ask the language model of model.rs. Together with update.rs this is all of plumari that
 //! talks to the network, and it does so only after a click on "Laden".
 
-use crate::model::{Model, Part, State as Now};
-use std::sync::Arc;
+use crate::model::{Model, Part, Places, State as Now};
+use std::sync::{Arc, OnceLock};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 /// Gemma 4 E4B by Google (Apache 2.0), made smaller by Unsloth.
@@ -20,20 +20,35 @@ const ENGINE: Option<&Part> = Some(&Part { url: "https://github.com/ggml-org/lla
 #[cfg(not(any(all(target_os = "macos", target_arch = "aarch64"), all(windows, target_arch = "x86_64"))))]
 const ENGINE: Option<&Part> = None;
 
-pub struct Ai(Arc<Model>);
+/// Known to Tauri from the first moment, filled by start(). On Windows the page already runs and asks
+/// while the second window is still being made, that is before setup.
+#[derive(Default)]
+pub struct Ai(OnceLock<Arc<Model>>);
+impl Ai {
+    fn model(&self) -> Result<Arc<Model>, String> {
+        self.0.get().cloned().ok_or("not ready yet".into())
+    }
+}
 
 pub fn start(app: &AppHandle) -> tauri::Result<()> {
     let handle = app.clone();
-    let model = Model::new(app.path().app_local_data_dir()?.join("model"), &WEIGHTS, ENGINE, Box::new(move || {
+    // Both apps use the folder of plumari itself: an update never moves it, and uninstalling clears it.
+    let mine = app.path().app_local_data_dir()?;
+    let of = |id: &str| mine.with_file_name(id).join("model");
+    let places = Places { dir: of("io.plumari.desktop"), own: mine.join("model"), old: of("io.plumari.desktop.test") };
+    let model = Model::new(places, &WEIGHTS, ENGINE, Box::new(move || {
         let _ = handle.emit("ai", ());
     }));
     model.end_old();
-    app.manage(Ai(model));
+    model.adopt();
+    let _ = app.state::<Ai>().0.set(model);
+    // Whoever asked too early asks again now.
+    let _ = app.emit("ai", ());
     Ok(())
 }
 pub fn end(app: &AppHandle) {
-    if let Some(ai) = app.try_state::<Ai>() {
-        ai.0.end();
+    if let Ok(model) = app.state::<Ai>().model() {
+        model.end();
     }
 }
 
@@ -43,24 +58,26 @@ async fn aside<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Res
 
 #[tauri::command]
 pub async fn ai_state(ai: State<'_, Ai>) -> Result<Now, String> {
-    let m = ai.0.clone();
+    let m = ai.model()?;
     aside(move || m.state()).await
 }
 #[tauri::command]
-pub fn ai_load(ai: State<'_, Ai>) {
-    ai.0.load();
+pub fn ai_load(ai: State<'_, Ai>) -> Result<(), String> {
+    ai.model()?.load();
+    Ok(())
 }
 #[tauri::command]
-pub fn ai_stop(ai: State<'_, Ai>) {
-    ai.0.halt();
+pub fn ai_stop(ai: State<'_, Ai>) -> Result<(), String> {
+    ai.model()?.halt();
+    Ok(())
 }
 #[tauri::command]
 pub async fn ai_remove(ai: State<'_, Ai>) -> Result<(), String> {
-    let m = ai.0.clone();
+    let m = ai.model()?;
     aside(move || m.remove()).await?
 }
 #[tauri::command]
 pub async fn ai_ask(ai: State<'_, Ai>, system: String, user: String, grammar: String) -> Result<String, String> {
-    let m = ai.0.clone();
+    let m = ai.model()?;
     aside(move || m.ask(&system, &user, &grammar)).await?
 }

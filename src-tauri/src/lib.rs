@@ -111,6 +111,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(files::Saves::default())
         .manage(update::Busy::default())
+        .manage(ai::Ai::default())
         .invoke_handler(tauri::generate_handler![
             files::save_begin,
             files::save_chunk,
@@ -201,6 +202,10 @@ pub fn run() {
             WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
                 let _ = window.hide();
+            }
+            // plumari Test may have fetched or deleted the language model in the meantime.
+            WindowEvent::Focused(true) if window.label() == "main" => {
+                let _ = window.emit("ai", ());
             }
             WindowEvent::Focused(false) if window.label() == "quick" => windows::left_quick(window.app_handle()),
             _ => {}

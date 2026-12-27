@@ -63,7 +63,7 @@ function LanguageModel() {
   const state = useAi();
   if (state.is !== "ready") return null;
   return (
-    <Row title={s.model} hint={s.modelHint(new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(state.bytes / 1e9))}>
+    <Row title={s.model} hint={s.modelHint(new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(state.bytes / 1e9)) + ("shared" in state && state.shared ? ` ${s.modelShared}` : "")}>
       <Button size="sm" onClick={() => ai()?.remove()}>{s.modelRemove}</Button>
     </Row>
   );

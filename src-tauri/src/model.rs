@@ -59,6 +59,8 @@ pub enum State {
     },
     Ready {
         bytes: u64,
+        /// plumari and plumari Test are both on this computer and use the same files.
+        shared: bool,
     },
     Failed {
         why: Why,
@@ -73,14 +75,26 @@ struct Server {
     used: Instant,
 }
 
+/// Where things are. `dir` is the same for plumari and plumari Test, so nothing is fetched twice.
+pub struct Places {
+    pub dir: PathBuf,
+    /// Of this app alone: which program it started, and what that said.
+    pub own: PathBuf,
+    /// Where plumari Test kept a copy of its own until 0.7.0.
+    pub old: PathBuf,
+}
+
 pub struct Model {
     dir: PathBuf,
+    own: PathBuf,
+    old: PathBuf,
     model: &'static Part,
     engine: Option<&'static Part>,
     changed: Box<dyn Fn() + Send + Sync>,
     status: Mutex<Status>,
     done: AtomicU64,
     stop: AtomicBool,
+    following: AtomicBool,
     server: Mutex<Option<Server>>,
 }
 
@@ -95,8 +109,8 @@ fn own<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Model {
-    pub fn new(dir: PathBuf, model: &'static Part, engine: Option<&'static Part>, changed: Box<dyn Fn() + Send + Sync>) -> Arc<Self> {
-        Arc::new(Self { dir, model, engine, changed, status: Mutex::new(Status::Rest), done: AtomicU64::new(0), stop: AtomicBool::new(false), server: Mutex::new(None) })
+    pub fn new(at: Places, model: &'static Part, engine: Option<&'static Part>, changed: Box<dyn Fn() + Send + Sync>) -> Arc<Self> {
+        Arc::new(Self { dir: at.dir, own: at.own, old: at.old, model, engine, changed, status: Mutex::new(Status::Rest), done: AtomicU64::new(0), stop: AtomicBool::new(false), following: AtomicBool::new(false), server: Mutex::new(None) })
     }
 
     fn weights(&self) -> PathBuf {
@@ -123,13 +137,77 @@ impl Model {
         self.program().is_some() && fs::metadata(self.weights()).is_ok_and(|m| m.len() == self.model.bytes)
     }
 
-    pub fn state(&self) -> State {
+    /// Takes over what plumari Test fetched into its own folder, and drops what is there twice. A file only
+    /// ever got its name after its checksum was right, so name and size say enough.
+    pub fn adopt(&self) {
+        let whole = |p: &Path| fs::metadata(p).is_ok_and(|m| m.len() == self.model.bytes);
+        let name = self.weights();
+        let Some(name) = name.file_name() else { return };
+        let (from, to) = (self.old.join(name), self.weights());
+        let _ = fs::create_dir_all(&self.dir);
+        let Some(_lock) = self.lock() else { return };
+        if whole(&from) && !whole(&to) {
+            let _ = fs::rename(&from, &to);
+        }
+        if let (None, Some(to)) = (self.program(), self.program_dir()) {
+            let _ = to.file_name().map(|n| fs::rename(self.old.join(n), &to));
+        }
+        if self.there() {
+            let _ = fs::remove_file(to.with_extension("part"));
+            let _ = fs::remove_file(from.with_extension("part"));
+            let _ = fs::remove_file(from);
+            let _ = self.program_dir().and_then(|p| Some(fs::remove_dir_all(self.old.join(p.file_name()?))));
+        }
+    }
+
+    /// Only one app fetches at a time. The system lets go of this when the app ends, however that happens.
+    fn lock(&self) -> Option<File> {
+        let file = OpenOptions::new().create(true).truncate(false).write(true).open(self.dir.join("lock")).ok()?;
+        // Another app that only looks holds it for a moment.
+        for _ in 0..10 {
+            if file.try_lock().is_ok() {
+                return Some(file);
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+        None
+    }
+    /// The other app is fetching right now.
+    fn busy(&self) -> bool {
+        OpenOptions::new().write(true).open(self.dir.join("lock")).is_ok_and(|f| matches!(f.try_lock_shared(), Err(fs::TryLockError::WouldBlock)))
+    }
+    /// Tells the page how far the other app is.
+    fn follow(self: &Arc<Self>) {
+        if self.following.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        let me = self.clone();
+        thread::spawn(move || {
+            while me.busy() {
+                thread::sleep(Duration::from_secs(1));
+                (me.changed)();
+            }
+            me.following.store(false, Ordering::Relaxed);
+            (me.changed)();
+        });
+    }
+    fn stopped(&self) -> bool {
+        self.stop.load(Ordering::Relaxed) || self.dir.join("halt").exists()
+    }
+
+    pub fn state(self: &Arc<Self>) -> State {
         let Some(engine) = self.engine else { return State::None };
         let bytes = self.model.bytes + engine.bytes;
-        match *own(&self.status) {
+        let status = *own(&self.status);
+        match status {
             Status::Loading => State::Loading { done: self.done.load(Ordering::Relaxed), bytes },
+            // Even after a failure here: the other app may have fetched it since.
+            Status::Rest | Status::Failed(Why::Network | Why::Disk) if self.there() => State::Ready { bytes, shared: self.old.parent().is_some_and(Path::exists) },
+            Status::Rest | Status::Failed(_) if self.busy() => {
+                self.follow();
+                State::Loading { done: self.partly(), bytes }
+            }
             Status::Failed(why) => State::Failed { why, bytes },
-            Status::Rest if self.there() => State::Ready { bytes },
             Status::Rest => State::Off {
                 bytes,
                 need: if memory().is_some_and(|m| m < MEMORY) {
@@ -167,21 +245,25 @@ impl Model {
             let end = me.fetch_all();
             me.set(match end {
                 Ok(()) => Status::Rest,
-                Err(_) if me.stop.load(Ordering::Relaxed) => Status::Rest,
+                Err(_) if me.stopped() || me.busy() => Status::Rest,
                 Err(why) => Status::Failed(why),
             });
         });
     }
     pub fn halt(&self) {
         self.stop.store(true, Ordering::Relaxed);
+        // The other app sees this file and stops too.
+        if *own(&self.status) != Status::Loading && self.busy() {
+            let _ = File::create(self.dir.join("halt"));
+        }
     }
-    /// Ends everything and gives the space back.
+    /// Ends everything and gives the space back, for both apps.
     pub fn remove(&self) -> Result<(), String> {
         self.halt();
         self.end();
         // A download that is still running notices the stop after its next piece.
         for _ in 0..100 {
-            if *own(&self.status) != Status::Loading {
+            if *own(&self.status) != Status::Loading && !self.busy() {
                 break;
             }
             thread::sleep(Duration::from_millis(100));
@@ -194,6 +276,8 @@ impl Model {
     fn fetch_all(&self) -> Result<(), Why> {
         fs::create_dir_all(&self.dir).map_err(|_| Why::Disk)?;
         let engine = self.engine.ok_or(Why::Start)?;
+        let _lock = self.lock().ok_or(Why::Disk)?;
+        let _ = fs::remove_file(self.dir.join("halt"));
         // The small one first: if this computer cannot use it, nobody waits for the large one.
         if self.program().is_none() {
             let pack = self.dir.join("engine.pack");
@@ -236,7 +320,7 @@ impl Model {
             }
             let start = at;
             let got = self.piece(&net, part, &tmp, &mut at, before);
-            if self.stop.load(Ordering::Relaxed) || got == Err(Why::Disk) {
+            if self.stopped() || got == Err(Why::Disk) {
                 return Err(Why::Disk);
             }
             if at < part.bytes {
@@ -246,7 +330,7 @@ impl Model {
                     return Err(Why::Network);
                 }
                 for _ in 0..(10 << tries) {
-                    if self.stop.load(Ordering::Relaxed) {
+                    if self.stopped() {
                         return Err(Why::Network);
                     }
                     thread::sleep(Duration::from_millis(100));
@@ -283,7 +367,7 @@ impl Model {
             file.write_all(&buf[..n]).map_err(|_| Why::Disk)?;
             *at += n as u64;
             self.done.store(before + *at, Ordering::Relaxed);
-            if self.stop.load(Ordering::Relaxed) {
+            if self.stopped() {
                 return Err(Why::Network);
             }
             if told.elapsed() > Duration::from_millis(700) {
@@ -334,12 +418,13 @@ impl Model {
         let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
         // Web pages can reach local ports too. Without this key they get no answer.
         let key = (0..2).map(|_| format!("{:016x}", RandomState::new().build_hasher().finish())).collect::<String>();
-        let log = File::create(self.dir.join("engine.log")).map_err(|e| e.to_string())?;
+        fs::create_dir_all(&self.own).map_err(|e| e.to_string())?;
+        let log = File::create(self.own.join("engine.log")).map_err(|e| e.to_string())?;
         let mut cmd = Command::new(&program);
         cmd.arg("-m").arg(self.weights()).args(["--host", "127.0.0.1", "--port", &port.to_string(), "-c", CONTEXT, "-np", "1", "--reasoning-budget", "0"]);
         cmd.env("LLAMA_API_KEY", &key).current_dir(program.parent().unwrap_or(&self.dir)).stdin(Stdio::null()).stdout(Stdio::null()).stderr(log);
         let mut child = quiet(&mut cmd).spawn().map_err(|e| e.to_string())?;
-        let _ = fs::write(self.dir.join("engine.pid"), child.id().to_string());
+        let _ = fs::write(self.own.join("engine.pid"), child.id().to_string());
         #[cfg(windows)]
         tie(&child);
         let from = Instant::now();
@@ -383,13 +468,14 @@ impl Model {
     }
     /// If plumari was ended by force, the program of that time may still be there.
     pub fn end_old(&self) {
-        let file = self.dir.join("engine.pid");
+        let file = self.own.join("engine.pid");
         let Some(pid) = fs::read_to_string(&file).ok().and_then(|s| s.trim().parse::<u32>().ok()) else { return };
         #[cfg(unix)]
         {
             // The number may belong to another program by now.
             let who = Command::new("/bin/ps").args(["-p", &pid.to_string(), "-o", "command="]).output();
-            if who.is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains(&*self.dir.to_string_lossy())) {
+            let ours = |o: &str| [&self.dir, &self.own].iter().any(|d| o.contains(&*d.to_string_lossy()));
+            if who.is_ok_and(|o| ours(&String::from_utf8_lossy(&o.stdout))) {
                 let _ = Command::new("/bin/kill").arg(pid.to_string()).status();
             }
         }
@@ -476,5 +562,73 @@ fn room(dir: &Path) -> Option<u64> {
         let path: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
         let mut free = 0u64;
         (windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(path.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) != 0).then_some(free)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    static MODEL: Part = Part { url: "", bytes: 5, sha256: "0123456789abcdef0" };
+    static ENGINE: Part = Part { url: "", bytes: 3, sha256: "fedcba98765432100" };
+
+    fn two(name: &str) -> (PathBuf, Arc<Model>, Arc<Model>) {
+        let base = std::env::temp_dir().join(format!("plumari-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let (real, test) = (base.join("real/model"), base.join("test/model"));
+        let app = |own: &PathBuf| Model::new(Places { dir: real.clone(), own: own.clone(), old: test.clone() }, &MODEL, Some(&ENGINE), Box::new(|| {}));
+        (base.clone(), app(&real), app(&test))
+    }
+    fn put(dir: &Path) {
+        let bin = dir.join("engine-fedcba9876543210/b");
+        fs::create_dir_all(&bin).unwrap();
+        fs::write(bin.join(if cfg!(windows) { "llama-server.exe" } else { "llama-server" }), "x").unwrap();
+        fs::write(dir.join("0123456789abcdef.gguf"), "12345").unwrap();
+    }
+
+    #[test]
+    fn takes_over_the_old_copy() {
+        let (base, real, test) = two("move");
+        put(&base.join("test/model"));
+        assert!(matches!(real.state(), State::Off { .. }));
+        test.adopt();
+        assert!(matches!(real.state(), State::Ready { shared: true, .. }));
+        assert!(!base.join("test/model/0123456789abcdef.gguf").exists());
+        fs::remove_dir_all(base).unwrap();
+    }
+    #[test]
+    fn keeps_one_of_two() {
+        let (base, real, test) = two("twice");
+        put(&base.join("test/model"));
+        put(&base.join("real/model"));
+        test.adopt();
+        assert!(matches!(real.state(), State::Ready { .. }));
+        assert_eq!(fs::read_dir(base.join("test/model")).unwrap().count(), 0);
+        test.remove().unwrap();
+        assert!(matches!(real.state(), State::Off { .. }));
+        fs::remove_dir_all(base).unwrap();
+    }
+    #[test]
+    fn ignores_an_incomplete_copy() {
+        let (base, real, test) = two("part");
+        put(&base.join("test/model"));
+        fs::write(base.join("test/model/0123456789abcdef.gguf"), "123").unwrap();
+        test.adopt();
+        assert!(!matches!(real.state(), State::Ready { .. }));
+        fs::remove_dir_all(base).unwrap();
+    }
+    #[test]
+    fn one_fetches_and_the_other_can_stop_it() {
+        let (base, real, test) = two("lock");
+        fs::create_dir_all(base.join("real/model")).unwrap();
+        fs::write(base.join("real/model/0123456789abcdef.part"), "12").unwrap();
+        let lock = real.lock().unwrap();
+        assert!(matches!(test.state(), State::Loading { done: 2, .. }));
+        assert!(test.lock().is_none());
+        assert!(!real.stopped());
+        test.halt();
+        assert!(real.stopped());
+        drop(lock);
+        assert!(matches!(test.state(), State::Off { .. }));
+        fs::remove_dir_all(base).unwrap();
     }
 }
