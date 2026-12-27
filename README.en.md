@@ -73,6 +73,7 @@ For essays, lab reports and theses plumari has a mode of its own. Your paper is 
 
 ![A paper in academic mode, beside it the list with your own rules, style, shortening, formatting and sources](docs/en/wissenschaft.png)
 
+- **Correct everything:** One click puts right whatever is clear. You see every change and can undo it all. For Word files you can save a corrected copy, your original stays unchanged.
 - **Your own rules:** decide what plumari looks out for in the text. Write the rule as a sentence, for example "k must be explained as equilibrium constant".
 - **Style:** plumari marks everyday language, vague words and places where a reference is missing. These are hints, not a grade.
 - **Shorten:** plumari shows what can be said in fewer words and where a specialist term fits. The suggestions come from word lists, so please read your text again afterwards.
@@ -89,7 +90,7 @@ All of this works without the academic mode too, with any text: in "Write text",
 
 ## Check formatting
 
-Paste your university's rules, such as font, line spacing and margins. plumari reads the rules from it and shows you what does not match in your Word file or PDF. For Word files it can also adjust the font, spacing and similar things and save the result as a copy. Your original stays as it is. Please look through the copy yourself before you hand it in.
+Paste your university's rules, such as font, line spacing and margins, or load the guide as a PDF. plumari reads the rules from it and shows you what does not match in your Word file or PDF. For Word files it can also adjust the font, spacing and similar things and save the result as a copy. Your original stays as it is. Please look through the copy yourself before you hand it in.
 
 For Word files you can also write rules in your own words, for example "Formulas must be centred". Below each rule you see what exactly plumari checks.
 

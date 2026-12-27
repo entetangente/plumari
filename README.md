@@ -75,6 +75,7 @@ Für Hausarbeiten, Protokolle und Abschlussarbeiten hat plumari einen eigenen Mo
 
 ![Eine Arbeit im Wissenschaftsmodus, daneben die Liste mit eigenen Regeln, Stil, Kürzen, Formatierung und Quellen](docs/wissenschaft.png)
 
+- **Alles korrigieren:** Ein Klick behebt auf einmal, was eindeutig ist. Du siehst jede Änderung und kannst alles rückgängig machen. Bei Word-Dateien kannst du eine korrigierte Kopie speichern, dein Original bleibt, wie es ist.
 - **Eigene Regeln:** Leg selbst fest, worauf plumari im Text achten soll. Du schreibst die Regel als Satz, zum Beispiel „k muss als Gleichgewichtskonstante erklärt sein“.
 - **Stil:** plumari markiert Umgangssprache, ungenaue Wörter und Stellen, an denen ein Beleg fehlt. Das sind Hinweise, keine Bewertung.
 - **Kürzen:** plumari zeigt, was sich kürzer sagen lässt und wo ein Fachbegriff passt. Die Vorschläge kommen aus Wortlisten, lies den Text danach also noch einmal durch.
@@ -91,7 +92,7 @@ Das alles geht auch ohne Wissenschaftsmodus, mit jedem Text: In „Text schreibe
 
 ## Formatierung prüfen
 
-Füg die Vorgaben deiner Hochschule ein, zum Beispiel Schrift, Zeilenabstand und Seitenränder. plumari liest daraus die Regeln und zeigt dir, was in deiner Word-Datei oder deinem PDF nicht passt. Bei Word-Dateien kann es Schrift, Abstände und Ähnliches auch anpassen und als Kopie speichern, dein Original bleibt unverändert. Sieh dir die Kopie vor dem Abgeben bitte noch einmal selbst an.
+Füg die Vorgaben deiner Hochschule ein, zum Beispiel Schrift, Zeilenabstand und Seitenränder, oder lade den Leitfaden als PDF. plumari liest daraus die Regeln und zeigt dir, was in deiner Word-Datei oder deinem PDF nicht passt. Bei Word-Dateien kann es Schrift, Abstände und Ähnliches auch anpassen und als Kopie speichern, dein Original bleibt unverändert. Sieh dir die Kopie vor dem Abgeben bitte noch einmal selbst an.
 
 Du kannst Regeln für Word-Dateien auch in eigenen Worten schreiben, zum Beispiel „Formeln müssen zentriert sein“. Unter jeder Regel steht, was plumari genau prüft.
 
