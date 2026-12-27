@@ -81,6 +81,12 @@ For essays, lab reports and theses plumari has a mode of its own. Your paper is 
 
 ![A formula in LaTeX and next to it the formula as it is set](docs/en/formel.png)
 
+## Write text
+
+All of this works without the academic mode too, with any text: in "Write text", sources and formulas have tabs of their own. Under "Check" you find readability, style, your own rules, shortening and formatting.
+
+![A message to the neighbours, beside it suggestions for shorter wording](docs/en/schreiben.png)
+
 ## Check formatting
 
 Paste your university's rules, such as font, line spacing and margins. plumari reads the rules from it and shows you what does not match in your Word file or PDF. For Word files it can also adjust the font, spacing and similar things and save the result as a copy. Your original stays as it is. Please look through the copy yourself before you hand it in.
@@ -89,14 +95,15 @@ For Word files you can also write rules in your own words, for example "Formulas
 
 ![A lab report being checked against three self-written rules for formulas and figures](docs/en/formatierung.png)
 
-**With AI if you like:** plumari understands simple sentences without AI. For freely worded rules you can download a language model.
+**With AI if you like, only on your device:** plumari understands simple rules without AI. If you word them freely, for example "Tables have to be referred to in the text", an AI can read them.
 
-- It is only downloaded when you click "Download": 4.2 GB once, from Hugging Face and GitHub.
-- After that it runs only on your device, without internet. Your computer needs 16 GB of memory.
-- The AI only reads the rule. plumari itself checks your file.
-- It can misread a rule, so have a quick look at what is checked.
-- We have not tried it on Windows yet.
-- You can delete it again in the settings.
+- **Your text stays with you.** The AI runs on your computer, even without internet. Rules, texts and files are not sent anywhere.
+- **Only the download needs internet.** It starts when you click "Download": about 4.2 GB once, from Hugging Face and GitHub. As with any download, they see your IP address.
+- **The AI only reads the rule.** plumari itself checks your file, with fixed rules. The AI does not write anything for you and does not grade anything.
+- **You see what is checked.** Below each rule you can read whether the AI read it and what plumari makes of it. If that is not what you mean, change the sentence.
+- **What does not work is stated.** plumari cannot check whether a text is objective or a reason is convincing. It then says why, so that you can look yourself.
+
+Your computer needs 16 GB of memory. The AI uses about 4 GB of it while it reads and then ends by itself. You can delete it again in the settings. Without it, everything else works as usual. We have not tried the AI on Windows yet.
 
 plumari uses [Gemma 4](https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF) by Google and [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
@@ -132,7 +139,7 @@ Get the files from [Releases](../../releases/latest). plumari is not signed yet,
 
 ## Your data
 
-Everything is processed on your device, and a fixed rule in the app keeps the tools off the internet. The update check goes online: plumari asks GitHub for a new version, downloads it and installs it at the next start. GitHub sees your IP address, as with any page visit. You can switch this off in the settings. The language model for freely worded rules is only downloaded after your click, from Hugging Face and GitHub, who see your IP address too. Your texts and files are never sent along. Results go to your **Downloads** folder and never replace existing files. You can export or delete everything in the settings.
+Everything is processed on your device, and a fixed rule in the app keeps the tools off the internet. The update check goes online: plumari asks GitHub for a new version, downloads it and installs it at the next start. GitHub sees your IP address, as with any page visit. You can switch this off in the settings. The AI for freely worded rules is only downloaded after your click, from Hugging Face and GitHub, who see your IP address too. Your texts and files are never sent along. Results go to your **Downloads** folder and never replace existing files. You can export or delete everything in the settings.
 
 ## Ideas and problems
 

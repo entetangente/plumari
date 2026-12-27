@@ -83,6 +83,12 @@ Für Hausarbeiten, Protokolle und Abschlussarbeiten hat plumari einen eigenen Mo
 
 ![Eine Formel in LaTeX und daneben die gesetzte Formel](docs/formel.png)
 
+## Text schreiben
+
+Das alles geht auch ohne Wissenschaftsmodus, mit jedem Text: In „Text schreiben“ haben Quellen und Formeln eigene Reiter. Unter „Prüfen“ findest du Lesbarkeit, Stil, eigene Regeln, Kürzen und Formatierung.
+
+![Eine Nachricht an die Nachbarn, daneben Vorschläge, was sich kürzer sagen lässt](docs/schreiben.png)
+
 ## Formatierung prüfen
 
 Füg die Vorgaben deiner Hochschule ein, zum Beispiel Schrift, Zeilenabstand und Seitenränder. plumari liest daraus die Regeln und zeigt dir, was in deiner Word-Datei oder deinem PDF nicht passt. Bei Word-Dateien kann es Schrift, Abstände und Ähnliches auch anpassen und als Kopie speichern, dein Original bleibt unverändert. Sieh dir die Kopie vor dem Abgeben bitte noch einmal selbst an.
@@ -91,14 +97,15 @@ Du kannst Regeln für Word-Dateien auch in eigenen Worten schreiben, zum Beispie
 
 ![Ein Protokoll, das gegen drei selbst geschriebene Regeln für Formeln und Abbildungen geprüft wird](docs/formatierung.png)
 
-**Auf Wunsch mit KI:** Einfache Sätze versteht plumari ohne KI. Für frei formulierte Regeln kannst du ein Sprachmodell laden.
+**Auf Wunsch mit KI, nur auf deinem Gerät:** Einfache Regeln versteht plumari ohne KI. Formulierst du sie frei, zum Beispiel „Auf Tabellen muss im Text hingewiesen werden“, kann eine KI sie lesen.
 
-- Es wird nur geladen, wenn du auf „Laden“ klickst: einmal 4,2 GB, von Hugging Face und GitHub.
-- Danach läuft es nur auf deinem Gerät, ohne Internet. Dein Computer braucht 16 GB Arbeitsspeicher.
-- Die KI liest nur die Regel. Deine Datei prüft plumari selbst.
-- Sie kann eine Regel falsch verstehen. Schau deshalb kurz, was geprüft wird.
-- Unter Windows haben wir sie noch nicht ausprobiert.
-- In den Einstellungen kannst du sie wieder löschen.
+- **Dein Text bleibt bei dir.** Die KI läuft auf deinem Computer, auch ohne Internet. Regeln, Texte und Dateien werden nirgendwohin geschickt.
+- **Internet braucht nur der Download.** Er beginnt erst, wenn du auf „Laden“ klickst: einmal etwa 4,2 GB von Hugging Face und GitHub. Wie bei jedem Download sehen sie dabei deine IP-Adresse.
+- **Die KI liest nur die Regel.** Deine Datei prüft plumari selbst, mit festen Regeln. Die KI schreibt nichts für dich und bewertet nichts.
+- **Du siehst, was geprüft wird.** Unter jeder Regel steht, ob die KI sie gelesen hat und was plumari daraus macht. Ist es nicht das, was du meinst, ändere den Satz.
+- **Was nicht geht, steht dabei.** Ob ein Text sachlich ist oder eine Begründung überzeugt, kann plumari nicht prüfen. Dann nennt es den Grund, damit du selbst nachsiehst.
+
+Dein Computer braucht 16 GB Arbeitsspeicher. Etwa 4 GB davon nutzt die KI, während sie liest, danach beendet sie sich von selbst. In den Einstellungen kannst du sie wieder löschen. Ohne sie funktioniert alles andere wie gewohnt. Unter Windows haben wir die KI noch nicht ausprobiert.
 
 Verwendet werden [Gemma 4](https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF) von Google und [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
@@ -148,7 +155,7 @@ Lade plumari nur von dieser Seite herunter.
 
 - Alles wird auf deinem Gerät verarbeitet. Die Werkzeuge haben keinen Zugang zum Internet, das sperrt eine feste Regel in der App.
 - Ins Internet geht die Suche nach Updates: plumari fragt bei GitHub nach einer neuen Version und lädt sie herunter. GitHub sieht dabei wie bei jedem Seitenaufruf deine IP-Adresse. In den Einstellungen kannst du das ausschalten.
-- Das Sprachmodell für frei formulierte Regeln lädt plumari nur nach deinem Klick, von Hugging Face und GitHub. Auch sie sehen dabei deine IP-Adresse. Deine Texte und Dateien werden nie mitgeschickt.
+- Die KI für frei formulierte Regeln lädt plumari nur nach deinem Klick, von Hugging Face und GitHub. Auch sie sehen dabei deine IP-Adresse. Deine Texte und Dateien werden nie mitgeschickt.
 - Es gibt kein Konto, keine Werbung und keine Statistik.
 - Ergebnisse landen im Ordner **Downloads**. Vorhandene Dateien werden nie überschrieben.
 - Deine Dokumente bleiben in der App, bis du sie löschst. In den Einstellungen kannst du alles exportieren, wieder einlesen oder löschen.
