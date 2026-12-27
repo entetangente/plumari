@@ -7,7 +7,8 @@ import { useSyncExternalStore } from "react";
  * asked for the download. Without it nothing here shows up anywhere.
  */
 export type AiState =
-  | { is: "none" }
+  /** `sure`: the app has asked and this computer cannot run it; without it the answer is still out */
+  | { is: "none"; sure?: boolean }
   /** can be fetched; `need` when this computer is too small for it */
   | { is: "off"; bytes: number; need?: "memory" | "disk" }
   | { is: "loading"; done: number; bytes: number }

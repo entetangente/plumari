@@ -3,7 +3,7 @@ import { check, type Result } from "./check";
 import { Docx, DocxProblem } from "./docx";
 import { facts } from "./facts";
 import { fix } from "./fix";
-import type { Model, Para } from "./model";
+import type { Model } from "./model";
 import type { RuleId, Rules } from "./rules";
 
 export type Problem = "old" | "locked" | "broken" | "scan";
@@ -17,17 +17,7 @@ export async function read(file: Blob, name: string, lang: "de" | "en"): Promise
 }
 export const problem = (e: unknown): Problem => ((e as { why?: Problem })?.why ?? (e instanceof DocxProblem ? e.why : "broken"));
 
-/** Text from the editor: Markdown headings count as headings. */
-export function fromText(text: string): Model {
-  let where = "";
-  const paras = text.split(/\n/).filter((l) => l.trim()).map((l): Para => {
-    const h = /^(#{1,6})\s+(.*)$/.exec(l);
-    if (h) where = h[2].trim();
-    return { kind: h ? "heading" : "body", level: h?.[1].length, text: h ? h[2] : l, where, runs: [], line: null, align: null };
-  });
-  if (paras.some((p) => /^(?:inhaltsverzeichnis|table of contents|contents)$/i.test(p.text.trim()))) paras.push({ kind: "toc", text: "", where: "", runs: [], line: null, align: null });
-  return { from: "text", paras, pages: [], numbers: null, hyphen: null, count: null };
-}
+export { fromText } from "./text-model";
 
 /** The corrected copy, and what the same check says about it. The original is never written. */
 export async function correct(file: Blob, rules: Rules, ids: RuleId[], lang: "de" | "en"): Promise<{ blob: Blob; after: Result[] }> {

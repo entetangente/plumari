@@ -49,6 +49,19 @@ export const S = {
   },
 };
 type Strings = (typeof S)["de"];
+/** What counts in every text, not only in papers. */
+const EVERY: Kind[] = ["casual", "vague", "short"];
+const NO_RULES: OwnRule[] = [];
+const ALONE = {
+  en: {
+    style: { title: "Style", empty: "Paste your text here to see what sounds too casual or vague.", note: "These are hints from word lists on this device, not a grade. Quotes are left out." },
+    rules: { title: "Your own rules", empty: "Paste your text here. plumari then checks it against your rules.", note: "Decide what plumari looks out for in your text." },
+  },
+  de: {
+    style: { title: "Stil", empty: "Füge hier deinen Text ein, dann siehst du, was umgangssprachlich oder ungenau klingt.", note: "Das sind Hinweise aus Wortlisten auf deinem Gerät, keine Bewertung. Zitate bleiben außen vor." },
+    rules: { title: "Eigene Regeln", empty: "Füge hier deinen Text ein, dann prüft plumari ihn nach deinen Regeln.", note: "Leg fest, worauf plumari in deinem Text achten soll." },
+  },
+};
 const PROBLEMS: Kind[] = ["casual", "vague", "claim", "short", "person"];
 
 export const LOOK: Record<Kind, string> = {
@@ -62,10 +75,15 @@ export const LOOK: Record<Kind, string> = {
 
 const OWN = "bg-err-soft decoration-err decoration-2";
 
-export function AcademicView({ value, text, lang, rules, onText, onRules }: { /** what is in the field, and the slightly older text the marks belong to */ value: string; text: string; lang: Locale; rules: OwnRule[]; onText: (text: string, key?: string) => void; onRules: (r: OwnRule[]) => void }) {
+export function AcademicView({ only, value, text, lang, rules: given, onText, onRules }: { only?: "style" | "rules"; /** what is in the field, and the slightly older text the marks belong to */ value: string; text: string; lang: Locale; rules: OwnRule[]; onText: (text: string, key?: string) => void; onRules: (r: OwnRule[]) => void }) {
   const s = S[lang];
-  const r = useMemo(() => check(text, lang), [text, lang]);
-  const own = useMemo(() => runOwn(r.text, rules), [r, rules]);
+  const alone = only && ALONE[lang][only];
+  const rules = only === "style" ? NO_RULES : given;
+  const r = useMemo(() => {
+    const all = check(text, lang);
+    return only ? { ...all, marks: only === "rules" ? [] : all.marks.filter((h) => EVERY.includes(h.kind)) } : all;
+  }, [text, lang, only]);
+  const own = useMemo(() => runOwn(r.text, rules, lang), [r, rules, lang]);
   const marks = useMemo(() => {
     // The own rules come first: they are what this paper is measured by.
     const out: Mark[] = [];
@@ -85,17 +103,18 @@ export function AcademicView({ value, text, lang, rules, onText, onRules }: { /*
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <MarkedText id="w-academic" box={box} title={s.title} lang={r.lang} value={value} text={r.text} marks={marks} placeholder={s.empty} onText={onText} />
+      <MarkedText id="w-academic" box={box} title={alone?.title ?? s.title} lang={r.lang} value={value} text={r.text} marks={marks} placeholder={alone?.empty ?? s.empty} onText={onText} />
       <div className="flex min-w-0 flex-col gap-3">
-        {!empty && <div role="status" className="flex flex-col gap-1 rounded-md border-2 border-cat bg-cat-tint p-4">
+        {!empty && !only && <div role="status" className="flex flex-col gap-1 rounded-md border-2 border-cat bg-cat-tint p-4">
           <p className="text-xl font-bold">{head}</p>
           <p className="text-sm">{sub}</p>
           {r.verdict !== "short" && <p className="text-[13px] text-muted">{s.rate(new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(r.terms))}</p>}
         </div>}
-        {mine}
-        {!empty && !groups.some((g) => g.kind !== "term" && g.kind !== "person") && r.verdict !== "short" && !own.some((x) => x.state === "bad") && <p className="text-sm text-muted">{s.clean}</p>}
+        {only === "rules" && !rules.length && <p className="text-sm text-muted">{alone?.note}</p>}
+        {only !== "style" && mine}
+        {!empty && only !== "rules" && !groups.some((g) => g.kind !== "term" && g.kind !== "person") && (only || r.verdict !== "short") && !own.some((x) => x.state === "bad") && <p className="text-sm text-muted">{s.clean}</p>}
         {groups.map((g) => <Group key={g.kind} {...g} s={s} lang={r.lang} onJump={jump} />)}
-        {!empty && <p className="text-[13px] text-muted">{s.note}</p>}
+        {!empty && only !== "rules" && <p className="text-[13px] text-muted">{alone?.note ?? s.note}</p>}
       </div>
     </div>
   );

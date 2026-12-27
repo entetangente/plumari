@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLang } from "@/components/providers/lang";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
+import { LocalAi } from "@/components/tool/local-ai";
 import { ai, useAi } from "@/platform/ai";
 import { DataManager } from "@/platform/data-manager";
 import { usePref } from "@/platform/prefs";
@@ -65,6 +66,7 @@ function LanguageModel() {
   return (
     <Row title={s.model} hint={s.modelHint(new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(state.bytes / 1e9)) + ("shared" in state && state.shared ? ` ${s.modelShared}` : "")}>
       <Button size="sm" onClick={() => ai()?.remove()}>{s.modelRemove}</Button>
+      <LocalAi lang={lang} bytes={state.bytes} className="w-full" />
     </Row>
   );
 }

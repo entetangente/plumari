@@ -3,10 +3,12 @@ import { ChevronRight, FileInput, FolderDown, Keyboard, Lightbulb, Power, Search
 import Link from "next/link";
 import { useLang } from "@/components/providers/lang";
 import { Emblem } from "@/components/brand/emblem";
+import { LocalAi } from "@/components/tool/local-ai";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { TOOL_HOW } from "@/content/how";
 import { searchTools, toolHref } from "@/lib/catalog";
+import { useAi } from "@/platform/ai";
 import { usePref } from "@/platform/prefs";
 import { LiveBird } from "~/live-bird";
 import { DEFAULT_SHORTCUT, SHORTCUT } from "~/look";
@@ -31,6 +33,7 @@ export function Help() {
   });
   const [open, setOpen] = useState<string | null>(null);
   const [keys] = usePref(SHORTCUT, DEFAULT_SHORTCUT);
+  const state = useAi();
   const find = useDeferredValue(q.trim());
   const tools = find ? searchTools(find, lang).slice(0, 6) : [];
   const shown = open ?? (tools.length === 1 ? tools[0].id : null);
@@ -61,6 +64,12 @@ export function Help() {
           </li>
         ))}
       </ul>
+      {state.is !== "none" && (
+        <section className="mt-8 border-t border-line pt-5">
+          <h2 className="text-[15px] font-semibold tracking-normal">{s.help.ai}</h2>
+          <LocalAi lang={lang} bytes={state.bytes} className="mt-1" />
+        </section>
+      )}
       <label htmlFor="help-find" className="mt-10 block text-[17px] font-bold">{s.help.find}</label>
       <div className="relative mt-3">
         <Search size={17} aria-hidden className="absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />

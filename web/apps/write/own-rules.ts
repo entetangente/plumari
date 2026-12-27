@@ -1,5 +1,14 @@
 import { sentences } from "./text";
 import { ownWords, CITED } from "./academic";
+import { check } from "./format/check";
+import { named, textFacts } from "./format/facts";
+import { readGuide } from "./format/guide";
+import type { Model } from "./format/model";
+import { kept, plainPlan } from "./format/plain";
+import { isPlan, run, type Answer, type Kind, type Plan } from "./format/plan";
+import { bare, whyNot } from "./format/why";
+import { sanitize, type Rules } from "./format/rules";
+import { fromText } from "./format/text-model";
 
 /**
  * Rules people add themselves, written as a plain sentence ("k muss als Gleichgewichtskonstante erklärt
@@ -14,9 +23,16 @@ export type OwnRule =
   | { t: "avoid"; word: string; use: string }
   | { t: "need"; word: string }
   /** where the first is, the second has to be: in the same sentence or anywhere */
-  | { t: "with"; word: string; mate: string; near: boolean };
+  | { t: "with"; word: string; mate: string; near: boolean }
+  /** big or small letters in the whole text: every word, every letter, the start of each sentence */
+  | { t: "case"; how: Case }
+  /** about formulas, figures, headings, sentences …; no plan yet: only a language model can read it */
+  | { t: "plan"; text: string; plan?: Answer; ai?: true }
+  /** about the look of the whole file: margins, font, line spacing … */
+  | { t: "file"; text: string; rules: Rules };
+type Case = "initial" | "capitals" | "lower" | "starts";
 type L = "de" | "en";
-export type OwnResult = { rule: OwnRule; state: "ok" | "bad" | "unused"; /** what is missing */ missing: string[]; at: { from: number; to: number }[] };
+export type OwnResult = { rule: OwnRule; state: "ok" | "bad" | "unused"; /** what is missing */ missing: string[]; at: { from: number; to: number }[]; /** for rules about the file */ note?: string; places?: { text: string; where: string; value: string }[] };
 
 /* ---------- sentence <-> rule ---------- */
 const Q = "[„“”\"'»«‚‘’`]";
@@ -80,11 +96,57 @@ function mate(a: string, b: string, near: boolean): OwnRule | null {
   return word && other ? { t: "with", word, mate: other, near } : null;
 }
 
+/** The whole text in big or small letters. Rules about nouns only are left to others. */
+function letters(line: string): OwnRule | null {
+  const s = line.trim().toLowerCase().replace(/[.!]+$/, "").replace(/\s+/g, " ");
+  const all = "(?:alles|(?:der )?(?:ganze |gesamte |komplette )?text|(?:die )?(?:ganze |gesamte )?arbeit|(?:alle|jedes) w(?:o|ö)rt(?:er)?|everything|(?:the )?(?:whole |entire )?text|(?:all|every) words?)";
+  const verb = "(?: (?:muss|müssen|soll|sollen|sollte|sollten|ist|sind|wird|werden|must|should|has to|have to)(?: be)?)?", end = "(?: (?:sein|werden|stehen))?";
+  const is = (how: string, who = all) => new RegExp(`^${who}${verb} (?:immer )?${how}${end}$`, "u").test(s);
+  if (is("(?:(?:komplett |nur )?(?:in )?(?:großbuchstaben|versalien)(?: geschrieben)?|(?:in )?(?:all )?(?:caps|capitals|capital letters|upper ?case))")) return { t: "case", how: "capitals" };
+  if (is("(?:groß ?(?:zu ?)?(?:geschrieben|schreiben)|groß|(?:groß|mit (?:einem )?großbuchstaben) (?:beginnen|anfangen)|capitali[sz]ed|(?:start|begin) with a capital(?: letter)?)")) return { t: "case", how: "initial" };
+  if (is("(?:klein ?(?:zu ?)?(?:geschrieben|schreiben)|klein|(?:in )?kleinbuchstaben(?: geschrieben)?|(?:in )?lower ?case)")) return { t: "case", how: "lower" };
+  if (is("(?:groß ?geschrieben|(?:groß|mit (?:einem )?großbuchstaben) (?:beginnen|anfangen)|(?:start|begin) with a capital(?: letter)?)", "(?:satzanfänge|(?:alle |jeder |every |all )?(?:sätze|satz|sentences?))")) return { t: "case", how: "starts" };
+  return null;
+}
+/** Words that hint at the look or the parts of a paper: such a sentence is not about using a word. */
+const FORMAL = /gliederung|ebene|contraction|kurzform|quellen|serif|formeln?(?!zeichen)|gleichung(?!s?konst|sgew)|abbildung|(?<!\p{L})bild|grafik|diagramm|tabelle|überschrift|kapitel|abs(?:a|ä)tz|(?<!\p{L})s(?:a|ä)tz|wörter|fußnote|seite|ränder|schrift|kursiv|fett|unterstr|zentr|bündig|verzeichnis|quelle|literatur|einheiten|komma|großbuch|kleinbuch|(?:groß|klein) ?(?:ge)?schr|format|farb|equations?|formulas?|abkürzung|fremdw|füllw|anglizism|umgangsspr|passiv|konjunktiv|zitat|aufzählung|person|-form|zeichen(?!\p{L})|klammer|zahlen|abbreviat|quotation|figure|table|heading|chapter|paragraph|sentence|footnote|margin|font|italic|bold|page|capital|citation|references/iu;
+/** A rule about words that is surely meant like that. Sentences of a guide have to pass this. */
+export const surely = (r: OwnRule, text: string) => r.t === "define" || r.t === "formulas" || r.t === "case" || QUOTED.test(text);
+const QUOTED = /[„“”"»«‚‘]/;
+
+/**
+ * Any sentence as a rule, wherever people write it: about words, about letters, about the file. Null when no
+ * fixed pattern reads it, then a language model may.
+ */
+export function readRule(line: string, lang: L, /** a language model is there for what patterns read only in part */ readable = false): OwnRule | null {
+  const whole = line.normalize("NFC").replace(/^\s*(?:[-*•–]|\d+[.)])\s+/, "").replace(/\s+/g, " ").trim().slice(0, 300), text = bare(whole);
+  if (!text) return null;
+  const big = letters(text);
+  if (big) return big;
+  const plan = plainPlan(text);
+  if (plan) return { t: "plan", text: whole, plan };
+  const word = parse(text);
+  // Four words in a row without quotation marks are half a sentence, not a word to look for.
+  const long = word && (word.t === "avoid" || word.t === "need") && (word.word.split(" ").length > 3 || /(?<!\p{L})(?:sind|ist|zu|werden|muss|are|is|be)(?!\p{L})/iu.test(word.word));
+  if (word && (word.t === "define" || word.t === "formulas" || QUOTED.test(text) || (!long && !FORMAL.test(text)))) return word;
+  // "No page numbers" must not become "page numbers".
+  if (!/(?<!\p{L})(?:nicht|kein(?:e[nmrs]?)?|ohne|nie|no|not|without|never)(?!\p{L})/iu.test(text)) {
+    const g = readGuide(text, lang);
+    if (Object.keys(g.rules).length && (!g.rest.length || !readable)) return { t: "file", text: whole, rules: g.rules };
+  }
+  const why = whyNot(text);
+  return why ? { t: "plan", text: whole, plan: why } : null;
+}
+
 const list = (a: string[], and: string) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} ${and} ${a.at(-1)}`);
 export function phrase(r: OwnRule, l: L): string {
   const de = l === "de";
   const q = (s: string) => (de ? `„${s}“` : `“${s}”`);
   switch (r.t) {
+    case "case":
+      return de ? { initial: "Alle Wörter müssen mit einem Großbuchstaben beginnen", capitals: "Der ganze Text muss in Großbuchstaben stehen", lower: "Der ganze Text muss klein geschrieben sein", starts: "Sätze müssen mit einem Großbuchstaben beginnen" }[r.how] : { initial: "All words must start with a capital letter", capitals: "The whole text must be in capital letters", lower: "The whole text must be in lower case", starts: "Sentences must start with a capital letter" }[r.how];
+    case "plan": case "file":
+      return r.text;
     case "define": {
       const many = r.signs.length > 1;
       return de ? `${list(r.signs, "und")} ${many ? "müssen" : "muss"} ${r.as ? `als ${r.as} ` : ""}erklärt sein` : `${list(r.signs, "and")} must be explained${r.as ? ` as ${r.as}` : ""}`;
@@ -113,6 +175,13 @@ export function sanitizeOwn(x: unknown): OwnRule[] {
     if (r.t === "avoid" && word) return [{ t: "avoid", word, use: str(r.use) }];
     if (r.t === "need" && word) return [{ t: "need", word }];
     if (r.t === "with" && word && str(r.mate)) return [{ t: "with", word, mate: str(r.mate), near: r.near === true }];
+    if (r.t === "case" && ["initial", "capitals", "lower", "starts"].includes(r.how)) return [{ t: "case", how: r.how }];
+    const text = typeof r.text === "string" ? r.text.trim().slice(0, 300) : "";
+    if (r.t === "plan" && text) {
+      return [{ t: "plan", text, ...kept(text, r.plan, r.ai === true) }];
+    }
+    const rules = r.t === "file" && text ? sanitize(r.rules) : {};
+    if (Object.keys(rules).length) return [{ t: "file", text, rules }];
     return [];
   });
 }
@@ -225,7 +294,26 @@ export function formulaSigns(text: string): Map<string, { from: number; to: numb
   return out;
 }
 
-export function runOwn(input: string, rules: OwnRule[]): OwnResult[] {
+/** Words with the wrong letters. Units, signs and single letters of formulas are no words. */
+function wrongCase(text: string, how: Case): { from: number; to: number }[] {
+  if (how === "starts") {
+    const out: { from: number; to: number }[] = [];
+    let at = 0;
+    for (const s of sentences(text)) {
+      const from = text.indexOf(s, at), first = /^[^\p{L}\d]*(\p{Ll}\p{L}*)/u.exec(s);
+      at = from + s.length;
+      if (first && !/^[-*+]\s/.test(s)) out.push({ from: from + first[0].length - first[1].length, to: from + first[0].length });
+    }
+    return out;
+  }
+  const bad = { initial: /^\p{Ll}/u, capitals: /\p{Ll}/u, lower: /\p{Lu}/u }[how];
+  return [...text.matchAll(/\p{L}[\p{L}'’]+/gu)].filter((m) => bad.test(m[0].replaceAll("ß", how === "capitals" ? "" : "ß")) && !/\d\s?$|\$[^$\n]*$/.test(text.slice(Math.max(0, text.lastIndexOf("\n", m.index) + 1), m.index))).map((m) => ({ from: m.index, to: m.index + m[0].length }));
+}
+
+/** What a plain text shows as well as a file: when there is none, there really is none. */
+const IN_TEXT = new Set<Kind>(["sentence", "quantity", "abbreviation", "citation", "quotation", "word", "numeral"]);
+/** `model`: the Word file or PDF the text comes from. Without it, only what is written can be checked. */
+export function runOwn(input: string, rules: OwnRule[], lang: L = "de", model?: Model): OwnResult[] {
   if (!rules.length) return [];
   const own = ownWords(input), math = ownWords(input, true);
   const parts = (t: string) => {
@@ -243,7 +331,35 @@ export function runOwn(input: string, rules: OwnRule[]): OwnResult[] {
   const all = [...parts(math), ...math.split("\n").filter((x) => !/[.!?]\s+\p{Lu}\p{Ll}/u.test(x)).map((text) => ({ from: 0, text }))];
   const prose = parts(own);
   const places = (re: RegExp) => [...own.matchAll(re)].map((m) => ({ from: m.index, to: m.index + m[0].length }));
+  let facts: ReturnType<typeof textFacts> | null = null;
+  const onlyFile = lang === "de" ? (model ? "In dieser Datei nicht zu erkennen." : "Das zeigt nur die Word-Datei. Zieh sie hierher, dann wird es geprüft.") : model ? "This file does not show it." : "Only the Word file shows this. Drop it here to have it checked.";
+  const find = (places: { text: string }[]) => {
+    let from = 0;
+    return places.flatMap(({ text }) => {
+      const at = text ? input.indexOf(text, from) : -1;
+      if (at < 0) return [];
+      from = at + 1;
+      return [{ from: at, to: at + text.length }];
+    });
+  };
   return rules.map((rule): OwnResult => {
+    if (rule.t === "case") {
+      const at = wrongCase(own, rule.how);
+      return { rule, state: at.length ? "bad" : /\p{L}/u.test(own) ? "ok" : "unused", missing: [], at };
+    }
+    if (rule.t === "plan") {
+      if (!isPlan(rule.plan)) return { rule, state: "unused", missing: [], at: [] };
+      const known = model?.facts;
+      const r = run(rule.plan, named(rule.text, known ?? (facts ??= textFacts(input))), lang);
+      if (r.state === "open") return { rule, state: "unused", missing: [], at: [], note: known || (IN_TEXT.has(rule.plan.kind) && !facts?.some((f) => f.kind === (rule.plan as Plan).kind)) ? r.found : onlyFile };
+      return { rule, state: r.state, missing: [], at: find(r.places), note: [r.found, r.note].filter(Boolean).join(". "), places: r.places };
+    }
+    if (rule.t === "file") {
+      const all = check(model ?? fromText(input), rule.rules, lang);
+      const bad = all.filter((r) => r.state === "bad"), places = bad.flatMap((r) => r.places).filter((p) => p.text || p.where);
+      if (!bad.length && all.some((r) => r.state === "open")) return { rule, state: "unused", missing: [], at: [], note: onlyFile };
+      return { rule, state: bad.length ? "bad" : "ok", missing: [], at: find(places), note: (bad.length ? bad : all).map((r) => r.found).filter(Boolean).join(". "), places };
+    }
     const missing: string[] = [];
     let at: OwnResult["at"] = [], used = false;
     if (rule.t === "define") {
@@ -270,7 +386,7 @@ export function runOwn(input: string, rules: OwnRule[]): OwnResult[] {
         const hits = [...p.text.matchAll(word)];
         used ||= hits.length > 0;
         // The original sentence: quotes and formulas may hold the number or the source.
-        if (hits.length && !re.test(input.slice(p.from, p.from + p.text.length + 6))) at.push(...hits.map((m) => ({ from: p.from + m.index, to: p.from + m.index + m[0].length })));
+        if (hits.length && !re.test(p.text + input.slice(p.from + p.text.length, p.from + p.text.length + 6).replace(/\n[^]*/, ""))) at.push(...hits.map((m) => ({ from: p.from + m.index, to: p.from + m.index + m[0].length })));
       } else {
         const hits = places(word);
         used = hits.length > 0;

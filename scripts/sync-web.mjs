@@ -103,20 +103,83 @@ edit("apps/write/app.tsx",
   ["type St = {", "export type St = {"],
   ["const initial = (", "export const initial = ("],
   ["const migrate = (", "export const migrate = ("],
-  ['import { analyse, markdown, scoreLabel } from "./text";\n', 'import { analyse, markdown, scoreLabel } from "./text";\nimport { moveToPapers, useKind } from "~/science/papers";\nimport { Button } from "@/components/ui/button";\n'],
+  ['import { analyse, markdown, scoreLabel } from "./text";\n', 'import { analyse, markdown, scoreLabel } from "./text";\nimport { useKind } from "~/science/papers";\n'],
   ['import { useDocuments, useEntryMode } from "@/platform/documents";', 'import { useDocuments } from "@/platform/documents";'],
   ["  const docs = useDocuments<St>(", "  const every = useDocuments<St>("],
-  ["  useEntryMode(docs, entry);", '  const docs = useKind(every, "count");'],
-  [line("apps/write/app.tsx", / {2}const analysing = [^\n]*\n/), "  const { cite: _cite, formula: _formula, ...views } = s.views;\n"],
-  [line("apps/write/app.tsx", /<Segmented label=\{s\.view\}[^\n]*\n[^\n]*analysing && <Segmented[^\n]*/), `<Segmented label={s.view} value={st.view} onChange={(v) => patch({ view: v as View })} options={Object.entries(views).map(([value, label]) => ({ value, label }))} />
-          {st.text.trim() && <Button size="sm" variant="ghost" className="ml-auto" onClick={() => moveToPapers(docs, lang, "academic")}>{lang === "de" ? "Als Arbeit prüfen" : "Check as a paper"}</Button>}`],
-  ["      onOpen={onOpen}\n", "      onOpen={(f) => {\n        onOpen(f);\n        moveToPapers(docs, lang);\n      }}\n"],
+  ["  useEntryMode(docs, entry);", `  const docs = useKind(every, "count");
+  // Whoever came for one of the checks finds it open, once.
+  const came = useRef(false);
+  useEffect(() => {
+    if (!docs.ready || came.current || docs.active.state.mode !== "count") return;
+    came.current = true;
+    const at = WAY[entry ?? ""];
+    if (at && !docs.store.get().fromShare) docs.store.setQuiet((o) => ({ ...o, ...at }));
+  }, [docs, entry]);`],
+  // A plain text stays one, whatever is looked at: only the view and the check change, never the mode.
+  ['import { useDeferredValue, useMemo } from "react";', 'import { useDeferredValue, useEffect, useMemo, useRef } from "react";'],
+  ['type View = "write" | "analyse" | "preview";', 'type View = "write" | "analyse" | "preview" | "cite" | "formula";'],
+  ['type Check = "general" | "academic" | "shorten" | "format";', `type Check = "general" | "style" | "rules" | "shorten" | "format";
+const CHECKS: Check[] = ["general", "style", "rules", "shorten", "format"];
+const WAY: Record<string, Partial<St>> = { cite: { view: "cite" }, formula: { view: "formula" }, shorten: { view: "analyse", check: "shorten" }, format: { view: "analyse", check: "format" } };
+/** What is on the screen, in the words of the modes. */
+const shownMode = (x: St): Mode => {
+  if (x.mode !== "count") return x.mode;
+  if (x.view === "cite" || x.view === "formula") return x.view;
+  if (x.view !== "analyse" || !x.check || x.check === "general") return "count";
+  return x.check === "style" || x.check === "rules" ? "academic" : x.check;
+};`],
+  ["mode: Mode; tex: string; view: View;", "mode: Mode; tex: string; view: View; check?: Check;"],
+  ['view: oneOf(o.view, ["write", "analyse", "preview"], "write")', 'view: oneOf<View>(o.view, ["write", "analyse", "preview", "cite", "formula"], "write"), check: oneOf(o.check, CHECKS, "general")'],
+  ['initial(oneOf<Mode>(entry, MODES, "count"))', "initial()"],
+  ["  const st = docs.active.state;\n", "  const kept = docs.active.state;\n  const st = { ...kept, mode: shownMode(kept) };\n"],
+  ['focuses: { general: "Readability", academic: "Academic style", shorten: "Shorten", format: "Formatting" }', 'focuses: { general: "Readability", style: "Style", rules: "Your own rules", shorten: "Shorten", format: "Formatting" }'],
+  ['focuses: { general: "Lesbarkeit", academic: "Wissenschaftlicher Stil", shorten: "Kürzen", format: "Formatierung" }', 'focuses: { general: "Lesbarkeit", style: "Stil", rules: "Eigene Regeln", shorten: "Kürzen", format: "Formatierung" }'],
+  [line("apps/write/app.tsx", / {2}const analysing = [^\n]*\n/), ""],
+  [line("apps/write/app.tsx", /<Segmented label=\{s\.view\}[^\n]*\n[^\n]*analysing && <Segmented[^\n]*/), `<Segmented label={s.view} value={st.view} onChange={(v) => patch({ view: v as View })} options={Object.entries(s.views).map(([value, label]) => ({ value, label }))} />
+          {st.view === "analyse" && <Segmented size="sm" label={s.focus} value={st.check ?? "general"} onChange={(v) => patch({ check: v as Check })} options={CHECKS.map((value) => ({ value, label: s.focuses[value] }))} />}`],
+  ["<AcademicView value={st.text}", '<AcademicView only={st.check === "rules" ? "rules" : "style"} value={st.text}'],
+  ['docs.store.newDoc({ ...initial("format"), file: own }', 'docs.store.newDoc({ ...initial(), ...WAY.format, file: own }'],
+  ['docs.store.newDoc({ ...initial("formula"), tex:', 'docs.store.newDoc({ ...initial(), ...WAY.formula, tex:'],
+  ['docs.store.set((o) => ({ ...o, mode: "cite", sources:', 'docs.store.set((o) => ({ ...o, ...WAY.cite, sources:'],
+  ['docs.store.newDoc({ ...initial("cite"), sources: got }', 'docs.store.newDoc({ ...initial(), ...WAY.cite, sources: got }'],
+  ["share={() => ({ ...st, file: undefined })}", "share={() => ({ ...kept, file: undefined })}"],
+  ["shareSettings={() => ({ mode: st.mode, view: st.view,", "shareSettings={() => ({ mode: kept.mode, view: st.view, check: st.check,"],
+  ['x.mode === "format" ? x.file?', 'shownMode(x) === "format" ? x.file?'],
+  ['x.mode === "cite" ? s.views.cite : x.mode === "formula" ?', 'shownMode(x) === "cite" ? s.views.cite : shownMode(x) === "formula" ?'],
 );
 // The parts of the checks that the desk puts together in its own way.
 edit("apps/write/academic-view.tsx",
   ["const S = {", "export const S = {"],
   ["const LOOK: Record<Kind, string> = {", "export const LOOK: Record<Kind, string> = {"],
   ["function Group({", "export function Group({"],
+  // One of its parts alone, for texts of any kind.
+  ["const PROBLEMS: Kind[]", `/** What counts in every text, not only in papers. */
+const EVERY: Kind[] = ["casual", "vague", "short"];
+const NO_RULES: OwnRule[] = [];
+const ALONE = {
+  en: {
+    style: { title: "Style", empty: "Paste your text here to see what sounds too casual or vague.", note: "These are hints from word lists on this device, not a grade. Quotes are left out." },
+    rules: { title: "Your own rules", empty: "Paste your text here. plumari then checks it against your rules.", note: "Decide what plumari looks out for in your text." },
+  },
+  de: {
+    style: { title: "Stil", empty: "Füge hier deinen Text ein, dann siehst du, was umgangssprachlich oder ungenau klingt.", note: "Das sind Hinweise aus Wortlisten auf deinem Gerät, keine Bewertung. Zitate bleiben außen vor." },
+    rules: { title: "Eigene Regeln", empty: "Füge hier deinen Text ein, dann prüft plumari ihn nach deinen Regeln.", note: "Leg fest, worauf plumari in deinem Text achten soll." },
+  },
+};
+const PROBLEMS: Kind[]`],
+  ["export function AcademicView({ value, text, lang, rules, onText, onRules }: {", 'export function AcademicView({ only, value, text, lang, rules: given, onText, onRules }: { only?: "style" | "rules";'],
+  ["  const r = useMemo(() => check(text, lang), [text, lang]);\n", `  const alone = only && ALONE[lang][only];
+  const rules = only === "style" ? NO_RULES : given;
+  const r = useMemo(() => {
+    const all = check(text, lang);
+    return only ? { ...all, marks: only === "rules" ? [] : all.marks.filter((h) => EVERY.includes(h.kind)) } : all;
+  }, [text, lang, only]);\n`],
+  ['id="w-academic" box={box} title={s.title}', 'id="w-academic" box={box} title={alone?.title ?? s.title}'],
+  ["placeholder={s.empty}", "placeholder={alone?.empty ?? s.empty}"],
+  ['{!empty && <div role="status"', '{!empty && !only && <div role="status"'],
+  ["        {mine}\n", '        {only === "rules" && !rules.length && <p className="text-sm text-muted">{alone?.note}</p>}\n        {only !== "style" && mine}\n'],
+  ['{!empty && !groups.some((g) => g.kind !== "term" && g.kind !== "person") && r.verdict !== "short" &&', '{!empty && only !== "rules" && !groups.some((g) => g.kind !== "term" && g.kind !== "person") && (only || r.verdict !== "short") &&'],
+  ['{!empty && <p className="text-[13px] text-muted">{s.note}</p>}', '{!empty && only !== "rules" && <p className="text-[13px] text-muted">{alone?.note ?? s.note}</p>}'],
 );
 const lines = line("apps/write/shorten-view.tsx", / {2}const lines = \(part: Part\) => \{[\s\S]*?\n {2}\};\n/);
 edit("apps/write/shorten-view.tsx",
@@ -128,6 +191,8 @@ edit("apps/write/shorten-view.tsx",
   ["export function ShortenView({", `export function linesOf(r: ReturnType<typeof shorten>, part: Part) {\n${lines.split("\n").slice(1, -2).map((l) => l.replace(/^ {2}/, "")).join("\n")}\n}\n\nexport function ShortenView({`],
 );
 edit("apps/write/format-view.tsx",
+  ["zum Beispiel von der Seite deiner Hochschule.", "zum Beispiel von deiner Hochschule oder deiner Firma."],
+  ["for example from the website of your university.", "for example from your university or your company."],
   ["or write or paste a text under Write. It is then checked here.", "or write or paste a text. It is then checked here."],
   ['ownText: "Your text from Write"', 'ownText: "Your text"'],
   ["oder schreib oder füg einen Text unter „Schreiben“ ein, dann wird er hier geprüft.", "oder schreib oder füg einen Text ein, dann wird er hier geprüft."],
@@ -146,7 +211,7 @@ edit("platform/app-frame.tsx",
 // "Weitermachen" leads a paper back to its desk instead of the plain texts.
 edit("platform/continue-section.tsx",
   ['import { writePref } from "./prefs";', 'import { writePref } from "./prefs";\nimport { isPaper, paperHref } from "~/science/papers";'],
-  ["href={appHref(lang, a)}", 'href={d.app === "write" && isPaper(d.state as { mode: string }) ? paperHref("academic", lang) : appHref(lang, a)}'],
+  ["href={appHref(lang, a)}", 'href={d.app === "write" && isPaper(d.state as { mode: string }) ? paperHref(lang) : appHref(lang, a)}'],
 );
 // What the new place holds is one way in, not four.
 edit("platform/areas.ts",

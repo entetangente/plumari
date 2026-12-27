@@ -10,13 +10,12 @@ export function startAi() {
   const listeners = new Set<() => void>();
   let tries = 0;
   const look = async () => {
-    const next = await invoke<AiState>("ai_state").catch(() => null);
-    if (!next) {
-      // Too early: on Windows the page can be there before the other half of the app is.
-      if (tries++ < 20) setTimeout(look, Math.min(250 * tries, 2000));
-      return;
-    }
-    tries = 0;
+    const got = await invoke<AiState>("ai_state").catch(() => null);
+    // Too early: on Windows the page can be there before the other half of the app is.
+    if (!got && tries++ < 20) return void setTimeout(look, Math.min(250 * tries, 2000));
+    if (got) tries = 0;
+    // No model for this computer, or no answer to the very end: then the tools say so.
+    const next: AiState = !got || got.is === "none" ? { is: "none", sure: true } : got;
     if (JSON.stringify(next) === JSON.stringify(now)) return;
     now = next;
     listeners.forEach((l) => l());

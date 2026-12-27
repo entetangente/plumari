@@ -389,7 +389,10 @@ impl Model {
                 return Err("not loaded".into());
             }
             match self.start() {
-                Ok(s) => *slot = Some(s),
+                Ok(s) => {
+                    self.instruct(&s, system);
+                    *slot = Some(s);
+                }
                 Err(e) => {
                     self.set(Status::Failed(Why::Start));
                     return Err(e);
@@ -413,6 +416,39 @@ impl Model {
         Ok(v["choices"][0]["message"]["content"].as_str().ok_or("no answer")?.to_owned())
     }
 
+    /// Working through the instructions takes most of the time of the first question, up to a minute without
+    /// a graphics chip. The state after that is kept in a file, so it happens once and not at every start.
+    /// Only the instructions are in it, nothing people wrote. If any of this fails, questions are just slower.
+    fn instruct(&self, s: &Server, system: &str) {
+        let mark: String = Sha256::digest(system.as_bytes()).iter().take(8).map(|b| format!("{b:02x}")).collect();
+        let name = format!("read-{mark}.bin");
+        let post = |path: &str, body: serde_json::Value| {
+            local(Duration::from_secs(300)).and_then(|c| c.post(format!("http://127.0.0.1:{}{path}", s.port)).bearer_auth(&s.key).header("Content-Type", "application/json").body(body.to_string()).send()).is_ok_and(|r| r.status().is_success())
+        };
+        let file = self.dir.join(&name);
+        if file.is_file() {
+            if post("/slots/0?action=restore", serde_json::json!({ "filename": name })) {
+                return;
+            }
+            let _ = fs::remove_file(&file);
+        }
+        // Those of an earlier version are of no use any more.
+        for old in fs::read_dir(&self.dir).into_iter().flatten().flatten() {
+            let n = old.file_name();
+            let n = n.to_string_lossy();
+            if n.starts_with("read-") && n.ends_with(".bin") {
+                let _ = fs::remove_file(old.path());
+            }
+        }
+        let read = post("/v1/chat/completions", serde_json::json!({
+            "messages": [{ "role": "system", "content": system }, { "role": "user", "content": "" }],
+            "temperature": 0, "max_tokens": 1, "cache_prompt": true, "chat_template_kwargs": { "enable_thinking": false },
+        }));
+        if read && room(&self.dir).is_some_and(|r| r > 1 << 30) {
+            post("/slots/0?action=save", serde_json::json!({ "filename": name }));
+        }
+    }
+
     fn start(&self) -> Result<Server, String> {
         let program = self.program().ok_or("no program")?;
         let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
@@ -421,7 +457,7 @@ impl Model {
         fs::create_dir_all(&self.own).map_err(|e| e.to_string())?;
         let log = File::create(self.own.join("engine.log")).map_err(|e| e.to_string())?;
         let mut cmd = Command::new(&program);
-        cmd.arg("-m").arg(self.weights()).args(["--host", "127.0.0.1", "--port", &port.to_string(), "-c", CONTEXT, "-np", "1", "--reasoning-budget", "0"]);
+        cmd.arg("-m").arg(self.weights()).args(["--host", "127.0.0.1", "--port", &port.to_string(), "-c", CONTEXT, "-np", "1", "--reasoning-budget", "0", "--slot-save-path"]).arg(&self.dir);
         cmd.env("LLAMA_API_KEY", &key).current_dir(program.parent().unwrap_or(&self.dir)).stdin(Stdio::null()).stdout(Stdio::null()).stderr(log);
         let mut child = quiet(&mut cmd).spawn().map_err(|e| e.to_string())?;
         let _ = fs::write(self.own.join("engine.pid"), child.id().to_string());

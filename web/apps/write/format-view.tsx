@@ -11,12 +11,16 @@ import { ai } from "@/platform/ai";
 import { usePresets } from "@/platform/presets";
 import { check, type Result } from "./format/check";
 import { correct, fromText, isDocx, isPdf, problem, read, type Problem } from "./format";
-import { readGuide, type Reading } from "./format/guide";
+import { pieces, readGuide, type Reading } from "./format/guide";
 import type { Model } from "./format/model";
 import { fixQuotes, fixSpaces } from "./format/typing";
-import { asFree, useReading } from "./format/free";
-import { plainPlan, run } from "./format/plan";
+import { asFree, useReading, warmUp } from "./format/free";
+import { named, textFacts, type Fact } from "./format/facts";
+import { isPlan, run, type Outcome } from "./format/plan";
+import { oneEach } from "./format/plain";
+import { sayWhy, whyNot } from "./format/why";
 import { FREE_MAX, RULE_IDS, START, usual, type Free, type RuleId, type Rules } from "./format/rules";
+import { phrase, readRule, runOwn, surely, type OwnRule } from "./own-rules";
 import { AiHint, AiOffer, FreeAdd, FreeRow } from "./free-view";
 
 export type FormatFile = { name: string; blob: Blob };
@@ -26,7 +30,7 @@ export type Origin = Pick<Reading, "from" | "rest">;
 const S = {
   en: {
     file: "What should be checked?", drop: "Drop a Word file or a PDF here", choose: "Choose a file", other: "Another file", remove: "Remove file", own: "or write or paste a text. It is then checked here.", ownText: "Your text", reading: "Reading the file …",
-    guide: "What is required?", guideHint: "Paste what your guide says, for example from the website of your university.", example: "Times New Roman 12 pt, line spacing 1.5, justified. Formulas must be centred …", take: "Take over rules", usual: "Start with common rules", nothing: "No rule recognised in this text. Add the rules by hand or start with the common ones.",
+    guide: "What is required?", guideHint: "Paste what your guide says, for example from your university or your company.", example: "Times New Roman 12 pt, line spacing 1.5, justified. Formulas must be centred …", take: "Take over rules", usual: "Start with common rules", nothing: "No rule recognised in this text. Add the rules by hand or start with the common ones.",
     rules: "Rules", add: "Add a rule …", again: "Paste a guide", keep: "Remember rules", name: "Name, e.g. History seminar", save: "Save", saved: "Remembered rules", drop1: "Delete", clear: "Remove all", cancel: "Cancel",
     names: { fonts: "Font", line: "Line spacing", align: "Alignment", hyphen: "Hyphenation", margins: "Margins", paper: "Paper size", pageNumbers: "Page numbers", headings: "Headings", foot: "Footnotes", quote: "Indented quotations", length: "Length", toc: "Table of contents", parts: "Required parts", quotes: "Quotation marks", spaces: "No double spaces" } as Record<RuleId, string>,
     ok: "met", bad: "not met", open: "not checked", size: "Size in pt", fontName: "Font", or: "or", orMore: "Add another allowed font", lineLabel: "Line spacing",
@@ -39,7 +43,7 @@ const S = {
   },
   de: {
     file: "Was soll geprüft werden?", drop: "Zieh eine Word-Datei oder ein PDF hierher", choose: "Datei auswählen", other: "Andere Datei", remove: "Datei entfernen", own: "oder schreib oder füg einen Text ein, dann wird er hier geprüft.", ownText: "Dein Text", reading: "Datei wird gelesen …",
-    guide: "Was ist vorgegeben?", guideHint: "Füg ein, was in deinem Leitfaden steht, zum Beispiel von der Seite deiner Hochschule.", example: "Schriftart Times New Roman 12 pt, Zeilenabstand 1,5, Blocksatz. Formeln müssen zentriert sein …", take: "Regeln übernehmen", usual: "Mit üblichen Vorgaben anfangen", nothing: "In diesem Text wurde keine Regel erkannt. Füg die Regeln von Hand hinzu oder fang mit den üblichen an.",
+    guide: "Was ist vorgegeben?", guideHint: "Füg ein, was in deinem Leitfaden steht, zum Beispiel von deiner Hochschule oder deiner Firma.", example: "Schriftart Times New Roman 12 pt, Zeilenabstand 1,5, Blocksatz. Formeln müssen zentriert sein …", take: "Regeln übernehmen", usual: "Mit üblichen Vorgaben anfangen", nothing: "In diesem Text wurde keine Regel erkannt. Füg die Regeln von Hand hinzu oder fang mit den üblichen an.",
     rules: "Regeln", add: "Regel hinzufügen …", again: "Leitfaden einfügen", keep: "Regeln merken", name: "Name, z. B. Seminar Geschichte", save: "Speichern", saved: "Gemerkte Regeln", drop1: "Löschen", clear: "Alle entfernen", cancel: "Abbrechen",
     names: { fonts: "Schrift", line: "Zeilenabstand", align: "Ausrichtung", hyphen: "Silbentrennung", margins: "Seitenränder", paper: "Papierformat", pageNumbers: "Seitenzahlen", headings: "Überschriften", foot: "Fußnoten", quote: "Eingerückte Zitate", length: "Umfang", toc: "Inhaltsverzeichnis", parts: "Pflichtteile", quotes: "Anführungszeichen", spaces: "Keine doppelten Leerzeichen" } as Record<RuleId, string>,
     ok: "erfüllt", bad: "nicht erfüllt", open: "nicht geprüft", size: "Größe in pt", fontName: "Schriftart", or: "oder", orMore: "Weitere erlaubte Schrift", lineLabel: "Zeilenabstand",
@@ -55,7 +59,33 @@ type Strings = (typeof S)["de"];
 const FONTS = ["Times New Roman", "Arial", "Calibri", "Cambria", "Garamond", "Georgia", "Helvetica", "Verdana", "Aptos", "Book Antiqua", "Palatino Linotype"];
 
 const NO_FREE: Free[] = [];
+/** Rules about words can be written here too. They are read anew each time, there is nothing to keep. */
+function aboutWords(f: Free, lang: Locale): OwnRule | null {
+  const r = f.plan ? null : readRule(f.text, lang);
+  return r && r.t !== "plan" && r.t !== "file" && (!f.guide || surely(r, f.text)) ? r : null;
+}
 type Loaded = { blob: Blob; model?: Model; err?: Problem };
+
+/** Plain text says less than a Word file, but it does say what is written. */
+const ofText = new WeakMap<Model, Fact[]>();
+const shown = (model: Model | null | undefined) => {
+  if (!model || model.facts || model.from !== "text") return model?.facts;
+  if (!ofText.has(model)) ofText.set(model, textFacts(model.paras.map((p) => p.text).join("\n")));
+  return ofText.get(model);
+};
+/** How the rules in people's own words turn out. Undefined: cannot be told yet, or not from this file. */
+export function judge(free: Free[], model: Model | null | undefined, lang: Locale): (Outcome | undefined)[] {
+  const known = shown(model);
+  return free.map((f) => {
+    const own = aboutWords(f, lang);
+    if (own && model) {
+      const text = model.paras.map((p) => p.text).join("\n\n");
+      const [r] = runOwn(text, [own], lang);
+      return { state: r.state === "unused" ? "open" as const : r.state, found: r.missing.join(", "), places: r.at.map((a) => ({ text: text.slice(Math.max(0, text.lastIndexOf(" ", a.from - 25)), a.to + 30).replace(/\s+/g, " ").trim(), where: "", value: "" })) };
+    }
+    return isPlan(f.plan) && known ? run(f.plan, named(f.text, known), lang) : undefined;
+  });
+}
 
 export function FormatView({ file, text, rules, origin, lang, onFile, onText, onRules }: { file?: FormatFile; text: string; rules: Rules; origin?: Origin; lang: Locale; onFile: (f?: FormatFile) => void; onText: (t: string) => void; onRules: (r: Rules, o?: Origin, key?: string) => void }) {
   const s = S[lang];
@@ -85,27 +115,40 @@ export function FormatView({ file, text, rules, origin, lang, onFile, onText, on
     if (!list.length) delete (next as Rules).free;
     onRules(next, origin, key);
   };
-  const reading = useReading(free, (text, got) => setFree(free.map((f) => (f.text === text && !f.plan ? { ...f, ...got } : f)), "free-read"));
-  const outcomes = useMemo(() => (rules.free ?? NO_FREE).map((f) => (f.plan && f.plan !== "other" && model?.facts ? run(f.plan, model.facts, lang) : undefined)), [rules.free, model, lang]);
+  const words = useMemo(() => (rules.free ?? NO_FREE).map((f) => aboutWords(f, lang)), [rules.free, lang]);
+  const reading = useReading(free.filter((_, i) => !words[i]), (text, got) => setFree(free.map((f) => (f.text === text && !f.plan ? { ...f, ...got } : f)), "free-read"));
+  const known = useMemo(() => shown(model), [model]);
+  const outcomes = useMemo(() => judge(rules.free ?? NO_FREE, model, lang), [rules.free, model, lang]);
   // What a guide says beyond formatting is listed at the end, an own rule keeps its place and says why.
-  const rows = free.map((f, i) => ({ f, r: outcomes[i], i })).filter(({ f }) => !(f.guide && (f.plan === "other" || (!f.plan && reading.state.is === "none"))));
+  const rows = free.map((f, i) => ({ f, r: outcomes[i], i })).filter(({ f, i }) => words[i] || !(f.guide && ((f.plan && !isPlan(f.plan)) || (!f.plan && reading.state.is === "none"))));
   const rest = [...new Set([...(origin?.rest ?? []), ...free.filter((_, i) => !rows.some((x) => x.i === i)).map((f) => f.text)])];
-  const unread = free.filter((f) => !f.plan).length;
-  const add = (text: string): boolean => {
+  const unread = free.filter((f, i) => !f.plan && !words[i]).length;
+  const add = (line: string): boolean => {
+    const all = oneEach(line);
+    if (all.length < 2) return addOne(line);
+    setFree([...free, ...all.filter((x) => !free.some((f) => f.text === x)).map((x) => asFree(x))].slice(0, FREE_MAX));
+    return true;
+  };
+  const addOne = (text: string): boolean => {
     if (free.some((f) => f.text === text) || free.length >= FREE_MAX) return true;
-    if (!plainPlan(text)) {
-      const g = readGuide(text, lang);
-      if (Object.keys(g.rules).length && !g.rest.length) {
-        onRules({ ...rules, ...g.rules }, { from: { ...origin?.from, ...g.from }, rest: origin?.rest ?? [] });
-        return true;
-      }
-      if (reading.state.is === "none") return false;
+    const r = readRule(text, lang, reading.state.is !== "none");
+    if (r?.t === "file") {
+      onRules({ ...rules, ...r.rules }, { from: { ...origin?.from, ...readGuide(text, lang).from }, rest: origin?.rest ?? [] });
+      return true;
     }
+    if (!r && reading.state.is === "none") return false;
     setFree([...free, asFree(text)]);
     return true;
   };
+  const change = (i: number, text: string): boolean => {
+    if (free.some((f, k) => k !== i && f.text === text)) return true;
+    const next = asFree(text);
+    if (!next.plan && !aboutWords(next, lang) && reading.state.is === "none") return false;
+    setFree(free.toSpliced(i, 1, next));
+    return true;
+  };
   const judged = [...results, ...outcomes.filter((o) => o !== undefined)].filter((r) => r.state !== "open");
-  const open = results.length + rows.length - judged.length;
+  const open = results.length + rows.length - judged.length - unread;
   const met = judged.filter((r) => r.state === "ok").length;
   const pdf = !!file && isPdf(file.name, file.blob.type);
   const saved = done && done.blob === blob && done.rules === rules ? done : null;
@@ -145,7 +188,7 @@ export function FormatView({ file, text, rules, origin, lang, onFile, onText, on
                 <Row key={id} id={id} rules={rules} r={results.find((x) => x.id === id)} s={s} lang={lang} from={origin?.from?.[id]} skipped={!!skip[id]} onSkip={(v) => setSkip((o) => ({ ...o, [id]: v || undefined }))} onChange={(r, key) => onRules(r, origin, key)} />
               ))}
               {rows.map(({ f, r, i }) => (
-                <FreeRow key={f.text} rule={f} r={r} from={!model ? "none" : model.facts ? "word" : "other"} lang={lang} now={reading.now === f.text} broken={reading.broken.has(f.text)} onAgain={reading.again} onRemove={() => setFree(free.filter((_, k) => k !== i))} />
+                <FreeRow key={f.text} rule={f} own={words[i] ? phrase(words[i], lang) : undefined} r={r} from={!model ? "none" : known ? "word" : "other"} lang={lang} now={reading.now === f.text} broken={reading.broken.has(f.text)} onAgain={reading.again} onEdit={(text) => change(i, text)} onRemove={() => setFree(free.filter((_, k) => k !== i))} />
               ))}
             </ul>
             <AiOffer state={reading.state} rules={unread} lang={lang} />
@@ -167,7 +210,7 @@ export function FormatView({ file, text, rules, origin, lang, onFile, onText, on
           <details className="rounded-md border border-line bg-surface px-4 py-3 text-sm">
             <summary className="cursor-pointer font-semibold">{s.rest(rest.length)}</summary>
             <p className="mt-2 text-muted">{s.restHint}</p>
-            <ul className="mt-1 list-disc pl-5">{rest.map((x) => <li key={x} className="py-0.5 [overflow-wrap:anywhere]">{x}</li>)}</ul>
+            <ul className="mt-1 list-disc pl-5">{rest.map((x) => { const why = whyNot(x); return <li key={x} className="py-0.5 [overflow-wrap:anywhere]">{x}{why && <span className="block text-muted">{sayWhy(why, lang)}</span>}</li>; })}</ul>
           </details>
         )}
       </div>
@@ -247,9 +290,10 @@ function Guide({ s, lang, onRules, onCancel }: { s: Strings; lang: Locale; onRul
   const { list, remove } = usePresets<Rules>(APP);
   const take = () => {
     const { rules, from, rest } = readGuide(draft, lang);
-    const free = rest.slice(0, FREE_MAX).map((x) => asFree(x, true));
+    // A few notes are rules of one's own: each keeps its row, also the ones that cannot be checked.
+    const free = rest.flatMap(oneEach).slice(0, FREE_MAX).map((x) => asFree(x, pieces(draft) > 8));
     // Without a model on this computer, sentences no pattern can read stay a list for people.
-    const some = Object.keys(rules).length > 0 || free.some((f) => f.plan) || (free.length > 0 && !!ai());
+    const some = Object.keys(rules).length > 0 || free.some((f) => f.plan || aboutWords(f, lang)) || (free.length > 0 && !!ai());
     if (some) onRules({ ...rules, ...(free.length && { free }) }, { from, rest: rest.slice(FREE_MAX) });
     else setNone(true);
   };
@@ -257,7 +301,7 @@ function Guide({ s, lang, onRules, onCancel }: { s: Strings; lang: Locale; onRul
     <Panel title={s.guide} titleFor="w-guide">
       <div className="flex flex-col gap-3 p-4">
         <p id="w-guide-hint" className="text-sm text-muted">{s.guideHint}</p>
-        <textarea id="w-guide" aria-describedby="w-guide-hint" value={draft} onChange={(e) => { setDraft(e.target.value); setNone(false); }} placeholder={s.example} className="block min-h-32 w-full resize-y rounded-sm border border-control bg-surface p-3 text-[15px] leading-relaxed placeholder:text-subtle" />
+        <textarea id="w-guide" onFocus={warmUp} aria-describedby="w-guide-hint" value={draft} onChange={(e) => { setDraft(e.target.value); setNone(false); }} placeholder={s.example} className="block min-h-32 w-full resize-y rounded-sm border border-control bg-surface p-3 text-[15px] leading-relaxed placeholder:text-subtle" />
         {none && <ErrorNote>{s.nothing}</ErrorNote>}
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="primary" disabled={!draft.trim()} onClick={take}>{s.take}</Button>

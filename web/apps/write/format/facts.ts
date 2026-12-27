@@ -3,15 +3,13 @@
  * paragraph … Freely written rules are checked against this list, so it only says what the file really
  * shows. A property that cannot be told is missing, and nothing is concluded from it.
  */
+import { bare } from "./why";
 import { sentences, WORD } from "../text";
 import { xml, type Docx, type P } from "./docx";
 import { isReferences } from "./rules";
+import { isList, numeralFacts, roles, type Fact, type FactKind, type Value } from "./things";
 
-export type FactKind = "formula" | "figure" | "table" | "heading" | "paragraph" | "sentence" | "quantity" | "reference" | "abbreviation" | "section" | "document";
-/** Several values when a thing is mixed, for example half of a line in italics. */
-export type Value = string | number | boolean | (string | number | boolean)[];
-export type Fact = { kind: FactKind; /** what people see of it */ label: string; where: string; props: Record<string, Value | undefined> };
-
+export type { Fact } from "./things";
 const { kid, kids, val, on, all } = xml;
 const M = "http://schemas.openxmlformats.org/officeDocument/2006/math";
 const maths = (el: Element | Document, name: string) => [...el.getElementsByTagNameNS(M, name)];
@@ -39,6 +37,135 @@ function pointed(text: string, what: keyof typeof WORDS): Set<string> {
       if (b - a < 50) for (let n = a; n <= b; n++) out.add(String(n));
     });
   }
+  return out;
+}
+
+/** I and we, but not in what is quoted. */
+const PERSON = /(?<!\p{L})(?:ich|mich|mir|mein(?:e[mnrs]?)?|wir|uns|unser(?:e[mnrs]?)?|I|me|my|we|our|us)(?!\p{L})/iu;
+const person = (s: string) => PERSON.test(s.replace(/[„“”"«»][^„“”"«»]*[“”"«»]/g, "").replace(/(?<!\p{L})(?:US|I)(?=\.|\s?[=:)]|\d)/gu, ""));
+const cites = (x: string) => /\([^()]*\b(?:1[89]|20)\d\d[a-z]?\b[^()]*\)|\[\d+(?:\s*[,–-]\s*\d+)*\]/.test(x);
+
+/** Passages in quotation marks. Single words are often just terms. */
+const quotationFacts = (s: string, where: string, noted = false): Fact[] =>
+  [...s.matchAll(/(?:„([^“”"]+)[“”"]|“([^”]+)”|»([^«]+)«|(?<!\p{L})"([^"]+)"(?!\p{L}))/gu)].flatMap((m) => {
+    const x = m[1] ?? m[2] ?? m[3] ?? m[4], n = words(x);
+    return n < 4 ? [] : [{ kind: "quotation" as const, where, label: m[0].slice(0, 120), props: { words: n, has_page: /\bS\.\s?\d|\bpp?\.\s?\d|\d{4}[a-z]?:\s*\d/.test(s.slice(m.index + m[0].length, m.index + m[0].length + 80)) || (noted ? undefined : false), has_citation: noted || cites(s.slice(m.index + m[0].length, m.index + m[0].length + 160).split(/[.!?]\s+\p{Lu}/u)[0]) || cites(s.slice(Math.max(0, m.index - 60), m.index)), text: x } }];
+  });
+/** "(Müller, 2019, S. 3; Kurz 2020)", "Müller (2019)" and "[3, 5–7]" */
+function citationFacts(s: string, where: string): Fact[] {
+  const out: Fact[] = [];
+  const add = (label: string, props: Fact["props"]) => out.push({ kind: "citation", where, label, props: { ...props, text: label } });
+  for (const m of s.matchAll(/\(([^()]*?\b(?:1[5-9]|20)\d\d[a-z]?\b[^()]*)\)|\[(\d+(?:\s*[,–-]\s*\d+)*)([^\]\d][^\]]*)?\]/g)) {
+    if (m[2]) add(m[0], { style: "number", has_page: /\bS\.|\bpp?\./.test(m[3] ?? "") });
+    else for (const one of m[1].split(";")) {
+      const year = /(?<!\d[./-])(?<![\d.])((?:1[5-9]|20)\d\d)[a-z]?(?![\d.]*\d)/.exec(one);
+      if (!year) continue;
+      const before = one.slice(0, year.index);
+      const inside = /\p{Lu}[\p{L}'’-]{2,}/u.test(before) && !/\d/.test(before);
+      const beside = !before.trim() && /(\p{Lu}[\p{L}'’-]{2,}(?:\s+et\s+al\.|\s+u\.\s?a\.)?)\s*$/u.exec(s.slice(0, m.index))?.[1];
+      if (inside || beside) add(beside ? `${beside} ${m[0]}` : one.trim(), { style: "author_year", has_page: /\bS\.|\bpp?\.|:\s*\d/.test(one.slice(year.index)) });
+    }
+  }
+  return out;
+}
+/** What only shows when everything is read: is the cited source in the list, are the numbers in a row? */
+function together(out: Fact[]) {
+  const refs = out.filter((f) => f.kind === "reference"), first = (f: Fact) => /^\[?(\d{1,3})[\].)]\s/.exec(f.label)?.[1];
+  if (refs.length) for (const f of out) if (f.kind === "citation") {
+    const nos = f.label.match(/\d+/g) ?? [];
+    if (f.props.style === "number") f.props.listed = refs.some(first) ? nos.slice(0, 1).every((n) => refs.some((r) => first(r) === n)) : Number(nos[0]) <= refs.length;
+    else {
+      const name = /\p{Lu}[\p{L}'’-]{2,}/u.exec(f.label.replace(/^(?:Vgl\.|Siehe|See)\s*/i, ""))?.[0] ?? "", year = /(?:1[5-9]|20)\d\d/.exec(f.label)?.[0] ?? "";
+      f.props.listed = refs.some((r) => String(r.props.text).includes(name) && String(r.props.text).includes(year));
+    }
+  }
+  const name = (f: Fact) => /\p{Lu}[\p{L}'’-]+/u.exec(String(f.props.text).replace(/^(?:\[?\d+[\].)]\s*)?(?:(?:\p{Lu}\.[\s-]*)+)?(?:(?:von|van|de|der|den)\s+)*/u, ""))?.[0] ?? "";
+  refs.forEach((f, i) => { f.props.sorted = !i || name(refs[i - 1]).localeCompare(name(f), "de", { sensitivity: "base" }) <= 0; });
+  const heads = out.filter((f) => f.kind === "heading");
+  heads.forEach((f, i) => {
+    const l = Number(f.props.level);
+    if (!(l > 1)) return;
+    const beside = (step: 1 | -1) => { for (let k = i + step; heads[k] && Number(heads[k].props.level) >= l; k += step) if (heads[k].props.level === l) return true; return false; };
+    f.props.sibling = beside(1) || beside(-1);
+  });
+  const chapters = out.filter((f) => f.kind === "section" && !isList(f.label));
+  chapters.forEach((f, i) => {
+    const n = (k: FactKind) => out.filter((x) => x.kind === k && x.where === f.where).length;
+    Object.assign(f.props, { position: i + 1, position_from_end: chapters.length - i, comes_after: chapters.slice(0, i).map((x) => x.label).join("\n"), comes_before: chapters.slice(i + 1).map((x) => x.label).join("\n"), count_figure: n("figure"), count_table: n("table"), count_formula: n("formula"), count_citation: n("citation"), count_heading: Math.max(0, n("heading") - 1) });
+  });
+}
+const sentenceFacts = (list: string[], where: string, noted = false): Fact[] =>
+  list.map((x) => ({ kind: "sentence", where, label: x, props: { words: words(x), chars: x.length, has_citation: noted || cites(x), has_number: /\d/.test(x), first_person: person(x), letters: x, text: x } }));
+const quantityFacts = (s: string, where: string): Fact[] =>
+  [...s.matchAll(QUANTITY)].map((m) => ({ kind: "quantity", where, label: m[0].trim(), props: { unit: m[4], decimals: /[.,](\d+)/.exec(/^[\d.,]+/.exec(m[1])![0])?.[1].length ?? 0, space_before_unit: !!m[3], decimal_sign: /\d([.,])\d/.exec(m[1])?.[1], uncertainty: !!m[2] } }));
+/** `before`: the text that would have to cite it. */
+function referenceFact(s: string, where: string, before: string): Fact[] {
+  if (!/\p{L}{3}/u.test(s) || s.length <= 15) return [];
+  const year = [...s.matchAll(/(?<!\d)(1[5-9]\d\d|20\d\d)(?!\d)/g)].map((m) => Number(m[1])).filter((y) => y <= new Date().getFullYear() + 1);
+  const bracket = /\((1[5-9]\d\d|20\d\d)[a-z]?\)/.exec(s);
+  const no = /^\[?(\d{1,3})[\].)]\s/.exec(s)?.[1];
+  const name = /^(?:\[?\d+[\].)]\s*)?(?:(?:[A-ZÄÖÜ]\.\s*)+)?([\p{Lu}][\p{L}'’-]{2,})/u.exec(s)?.[1];
+  const y = bracket ? Number(bracket[1]) : uniq(year).length === 1 ? year[0] : undefined;
+  const cited = no && /\[\d/.test(before) ? new RegExp(`\\[[^\\]]*(?<!\\d)${no}(?!\\d)[^\\]]*\\]`).test(before) || ranges(before).has(Number(no)) : name ? new RegExp(`${name.replace(/[’']/g, ".")}[^.\\n]{0,40}${y ?? ""}`).test(before) : undefined;
+  return [{ kind: "reference", where, label: s.slice(0, 80), props: { cited, year: y, has_doi: /\bdoi\b|10\.\d{4,}\//i.test(s), has_url: /https?:|www\./i.test(s), has_access_date: /(?:zugriff|abgerufen|aufgerufen|zuletzt|besucht|abruf|accessed|retrieved|visited)/i.test(s) && /\d/.test(s), text: s } }];
+}
+/** Capital letters in a row, without the ones everybody knows and Roman numerals. */
+const explains = (full: string, short: string) => {
+  const a = short.replace(/[^\p{L}\p{N}]/gu, "\\$&");
+  return new RegExp(`\\(${a}s?\\)|${a}s?\\s*\\([^)]*\\p{L}{4}`, "u").test(full);
+};
+/** "… (Fehler: „HCl“, „Abb.“)": what people name as an example counts as an abbreviation too. */
+export function named(rule: string, facts: Fact[]): Fact[] {
+  const examples = rule.slice(bare(rule).length).match(/[„“”"»«]([^„“”"»«\s]{2,12})[„“”"»«]/gu)?.map((x) => x.slice(1, -1)) ?? [];
+  const full = String(facts.find((f) => f.kind === "document")?.props.text ?? "");
+  const more = [...new Set(examples)].filter((x) => /^\p{L}/u.test(x) && !facts.some((f) => f.kind === "abbreviation" && f.label === x) && new RegExp(`(?<![\\p{L}\\p{N}])${x.replace(/[^\p{L}\p{N}]/gu, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(full));
+  return more.length ? [...facts, ...more.map((x): Fact => ({ kind: "abbreviation", where: "", label: x, props: { explained: explains(full, x) } }))] : facts;
+}
+function abbreviationFacts(full: string, list: string[]): Fact[] {
+  const known = /^(?:DIN|ISO|EN|DNA|RNA|USA|EU|UK|PDF|DOI|ISBN|URL|HTML|USB|LED|PC|AG|GMBH|OK|TV|NR|[IVXLCDM]+)$/;
+  return uniq([...full.matchAll(/(?<![\p{L}\d-])([A-ZÄÖÜ]{2,6}s?)(?![\p{L}\d])/gu)].map((m) => m[1].replace(/s$/, "")))
+    .filter((a) => !known.test(a) && new RegExp(`(?<!\\p{Lu}\\s)${a}(?!\\s\\p{Lu}{2})`, "u").test(full))
+    .map((a) => {
+      const there = list.some((x) => new RegExp(`(?<!\\p{L})${a}(?!\\p{L})`, "u").test(x));
+      return { kind: "abbreviation", where: "", label: a, props: { listed: there, explained: there || explains(full, a) } };
+    });
+}
+
+const counts = (out: Fact[], kinds: FactKind[]) => Object.fromEntries(kinds.map((k) => [`count_${k}`, out.filter((f) => f.kind === k && !(k === "section" && isList(f.label))).length]));
+/** The same list for a text without a file: how things look is unknown, what is written is not. */
+export function textFacts(text: string): Fact[] {
+  const out: Fact[] = [], chapters: { title: string; numbered: boolean; ps: string[] }[] = [];
+  const lines = text.split(/\n/).map((l) => l.trim()).filter(Boolean);
+  const heading = (l: string) => /^#{1,6}\s/.test(l) || (l.length < 80 && !/[.!?:;,]$/.test(l) && (/^\d+(?:\.\d+)*\.?\s+\p{Lu}/u.test(l) || (words(l) < 5 && roles(l).length > 0)));
+  const level = (l: string) => /^#+/.exec(l)?.[0].length ?? /^\d+(?:\.\d+)*/.exec(l)?.[0].split(".").length ?? 1;
+  const top = Math.min(9, ...lines.filter(heading).map(level));
+  let refs = false;
+  const body = lines.filter((l) => {
+    if (heading(l) && level(l) === top) refs = isReferences(l.replace(/^#+\s*/, ""));
+    return !refs;
+  }).join("\n");
+  let chapter = "";
+  for (const l of lines) {
+    if (heading(l)) {
+      const s = l.replace(/^#+\s*/, ""), numbered = /^\d/.test(s);
+      if (level(l) === top) chapters.push({ title: (chapter = s), numbered, ps: [] });
+      out.push({ kind: "heading", where: chapter, label: s, props: { level: level(l), numbered, letters: s, text: s, words: words(s), chars: s.length } });
+      continue;
+    }
+    if (isReferences(chapter)) {
+      out.push(...referenceFact(l, chapter, body));
+      continue;
+    }
+    const ss = sentences(l);
+    chapters.at(-1)?.ps.push(l);
+    out.push({ kind: "paragraph", where: chapter, label: l, props: { words: words(l), sentences: ss.length, chars: l.length, has_citation: cites(l), letters: l, text: l } }, ...sentenceFacts(ss, chapter), ...quantityFacts(l, chapter), ...numeralFacts(l, chapter), ...quotationFacts(l, chapter), ...citationFacts(l, chapter));
+  }
+  out.push(...abbreviationFacts(body, []).map((f) => ({ ...f, props: { ...f.props, listed: undefined } })));
+  for (const c of chapters) out.push({ kind: "section", where: c.title, label: c.title, props: { title: c.title, numbered: c.numbered, words: c.ps.length ? words(c.ps.join("\n")) : undefined, paragraphs: c.ps.length || undefined, chars: c.ps.join(" ").length, text: c.ps.join("\n") } });
+  together(out);
+  // Pictures and formulas do not show in plain text.
+  for (const f of out) if (f.kind === "section") Object.assign(f.props, { count_figure: undefined, count_table: undefined, count_formula: undefined });
+  if (lines.length) out.push({ kind: "document", where: "", label: "", props: { words: words(body), chars: body.length, ...counts(out, ["heading", "section", "citation", "quotation", "abbreviation"]), count_reference: out.filter((f) => f.kind === "reference").length || undefined, text: body } });
   return out;
 }
 
@@ -90,6 +217,21 @@ export function facts(d: Docx): Fact[] {
 
   const running = ps.filter((p) => !inList.has(p) && !/^(?:toc|cover|caption|references|code)$/.test(kindOf(p)) && t(p));
   const full = running.map(t).join("\n");
+  /** Is the first mention before the thing itself? */
+  const before = (k: "figure" | "table" | "formula", number: string, p: P | undefined) => {
+    const i = p ? ps.indexOf(p) : -1;
+    if (!number || i < 0) return undefined;
+    return pointed(running.filter((q) => ps.indexOf(q) < i).map(t).join("\n"), k).has(number.replace(/[a-z]$/, ""));
+  };
+  const last: Record<string, string> = {};
+  /** 1, 2, 3 or 2.1, 2.2, 3.1 */
+  const follows = (k: string, number: string) => {
+    if (!number) return undefined;
+    const now = number.split(/[.\-–]/).map((x) => parseInt(x, 10)), old = last[k]?.split(/[.\-–]/).map((x) => parseInt(x, 10));
+    last[k] = number;
+    if (!old) return now.at(-1) === 1;
+    return now.length === 1 ? now[0] === old[0] + 1 || (now[0] === old[0] && /[a-z]$/.test(number)) : now[0] === old[0] ? now.at(-1) === old.at(-1)! + 1 : now[0] > old[0] && now.at(-1) === 1;
+  };
   const seen = { figure: pointed(full, "figure"), table: pointed(full, "table"), formula: pointed(full, "formula") };
 
   // Everything in the order of the document. Tables stay whole.
@@ -181,6 +323,7 @@ export function facts(d: Docx): Fact[] {
       kind: "formula", where, label: text.replace(/#.*$/, "").slice(0, 60),
       props: {
         align: align ?? (cell ? (d.align(p) === "center" ? "center" : undefined) : undefined), italic: one(uniq(look.map((x) => x.italic))), bold: one(uniq(look.map((x) => x.bold))), font: one(uniq(look.map((x) => x.font))), size: one(uniq(look.map((x) => x.size))),
+        consecutive: follows("formula", number), mentioned_before: before("formula", number, p),
         numbered: !!number, listed: isListed("formula", number, ""), mentioned: number ? seen.formula.has(number.replace(/[a-z]$/, "")) || new RegExp(`\\(${number.replace(/[.\-–]/g, "[.\\-–]")}\\)`).test(full.replace(outside, "")) : seen.formula.size ? undefined : false,
       },
     });
@@ -192,6 +335,17 @@ export function facts(d: Docx): Fact[] {
   const top = Math.min(...ps.filter((p) => p.info.kind === "heading" && p.info.level).map((p) => p.info.level!), 9);
   const chapters: { title: string; numbered: boolean; starts: boolean; ps: P[] }[] = [];
   let broke = true;
+  const lookOf = (p: P) => {
+    const runs = p.runs.filter((r) => clean(r.text)), cm = (n: number) => Math.round((n / 567) * 100) / 100;
+    const line = p.info.line && "times" in p.info.line ? Math.round(p.info.line.times * 100) / 100 : undefined;
+    return {
+      font: one(uniq(p.info.runs.map((r) => r.font))), size: one(uniq(p.info.runs.map((r) => r.size))), italic: one(uniq(runs.map((r) => italic(d, p, r)))), bold: one(uniq(runs.map((r) => d.bold(p, r)))), align: p.info.align ?? undefined,
+      color: one(uniq(runs.map((r) => colour(val(d.mark(p, r, "color")))))), underlined: one(uniq(runs.map((r) => { const u = d.mark(p, r, "u"); return !!u && val(u) !== "none"; }))),
+      line_spacing: line, space_before: d.number(p, "spacing", "before") / 20, space_after: d.number(p, "spacing", "after") / 20, indent_first: cm(d.number(p, "ind", "firstLine")), indent_hanging: cm(d.number(p, "ind", "hanging")), indent_left: cm(d.number(p, "ind", "left") || d.number(p, "ind", "start")),
+    };
+  };
+  const capsOf = (p: P, s: string) => { const runs = p.runs.filter((r) => clean(r.text)); return runs.length && runs.every((r) => on(d.mark(p, r, "caps"))) ? s.toUpperCase() : s; };
+  let headingBefore: Fact | null = null;
   flat.forEach((x, i) => {
     if (x.tbl) {
       const inside = all(x.el, "p").map((el) => byEl.get(el)).filter((p) => p !== undefined);
@@ -207,7 +361,7 @@ export function facts(d: Docx): Fact[] {
       if (c?.el) taken.add(c.el);
       const number = c ? CAPTION.table.exec(c.text)?.[1] ?? "" : "";
       const jc = val(kid(kid(x.el, "tblPr"), "jc")) ?? d.chain(val(kid(kid(x.el, "tblPr"), "tblStyle"))).map((s) => val(kid(kid(s.el, "tblPr"), "jc"))).find(Boolean) ?? "left";
-      out.push({ kind: "table", where: chapter, label: c?.text.slice(0, 60) ?? inside.map(t).filter(Boolean).slice(0, 3).join(" | ").slice(0, 60), props: { align: /center/.test(jc) ? "center" : /right|end/.test(jc) ? "right" : "left", caption: c?.text ?? "", caption_position: c?.at ?? "none", numbered: !!number, listed: isListed("table", number, c?.text ?? ""), mentioned: number ? seen.table.has(number) : c ? undefined : false } });
+      out.push({ kind: "table", where: chapter, label: c?.text.slice(0, 60) ?? inside.map(t).filter(Boolean).slice(0, 3).join(" | ").slice(0, 60), props: { align: /center/.test(jc) ? "center" : /right|end/.test(jc) ? "right" : "left", caption: c?.text ?? "", caption_position: c?.at ?? "none", consecutive: follows("table", number), mentioned_before: before("table", number, inside[0]), numbered: !!number, listed: isListed("table", number, c?.text ?? ""), mentioned: number ? seen.table.has(number) : c ? undefined : false } });
       broke = false;
       return;
     }
@@ -216,11 +370,14 @@ export function facts(d: Docx): Fact[] {
     const s = t(p), kind = kindOf(p);
     const starts = broke || on(d.first(p, "pageBreakBefore")) || /^\f/.test(p.info.text) || firstIsBreak(p.el);
     const ends = !!kid(kid(p.el, "pPr"), "sectPr") && val(kid(kid(kid(p.el, "pPr"), "sectPr"), "type")) !== "continuous";
-    if (s || picture(p.el) || maths(p.el, "oMath").length) broke = false;
+    if (s || picture(p.el) || maths(p.el, "oMath").length) {
+      broke = false;
+      if (headingBefore) headingBefore.props.text_follows = kind !== "heading";
+      headingBefore = null;
+    }
     if (ends || lastIsBreak(p.el)) broke = true;
     if (inList.has(p) || kind === "toc" || kind === "cover" || kind === "code") return;
-    const runs = p.runs.filter((r) => clean(r.text));
-    const look = { font: one(uniq(p.info.runs.map((r) => r.font))), size: one(uniq(p.info.runs.map((r) => r.size))), italic: one(uniq(runs.map((r) => italic(d, p, r)))), bold: one(uniq(runs.map((r) => d.bold(p, r)))), align: p.info.align ?? undefined };
+    const look = lookOf(p);
     if (kind === "heading") {
       const numbered = /^\d+(?:\.\d+)*\.?\s/.test(s) || !!(d.first(p, "numPr") && val(kid(d.first(p, "numPr"), "numId")) !== "0");
       if (p.info.level === top) {
@@ -228,7 +385,8 @@ export function facts(d: Docx): Fact[] {
         chapters.push({ title: s, numbered, starts, ps: [] });
       }
       const level = p.info.level || undefined;
-      out.push({ kind: "heading", where: chapter, label: s, props: { ...look, level, new_page: starts, numbered, text: s, words: words(s) } });
+      out.push({ kind: "heading", where: chapter, label: s, props: { ...look, level, new_page: starts, numbered, letters: capsOf(p, s), text: s, words: words(s), chars: s.length } });
+      headingBefore = out.at(-1)!;
       return;
     }
     if (formula(p, chapter)) return;
@@ -236,53 +394,58 @@ export function facts(d: Docx): Fact[] {
       const c = captionOf(i, "figure");
       if (c?.el) taken.add(c.el);
       const number = c ? CAPTION.figure.exec(c.text)?.[1] ?? "" : "";
-      out.push({ kind: "figure", where: chapter, label: c?.text.slice(0, 60) ?? "", props: { align: p.info.align === "justify" ? "left" : p.info.align ?? undefined, caption: c?.text ?? "", caption_position: c?.at ?? "none", numbered: !!number, listed: isListed("figure", number, c?.text ?? ""), mentioned: number ? seen.figure.has(number) : c ? undefined : false } });
+      out.push({ kind: "figure", where: chapter, label: c?.text.slice(0, 60) ?? "", props: { align: p.info.align === "justify" ? "left" : p.info.align ?? undefined, caption: c?.text ?? "", caption_position: c?.at ?? "none", consecutive: follows("figure", number), mentioned_before: before("figure", number, p), numbered: !!number, listed: isListed("figure", number, c?.text ?? ""), mentioned: number ? seen.figure.has(number) : c ? undefined : false } });
       if (!s || c?.text === s) return;
     }
-    if (!s || kind === "caption") return;
+    if (!s) return;
+    if (kind === "caption") {
+      if (CAPTION.figure.test(s) || CAPTION.table.test(s)) out.push({ kind: "caption", where: chapter, label: s, props: { ...look, of: CAPTION.figure.test(s) ? "figure" : "table", letters: capsOf(p, s.replace(/^\S+\s*[\d.\-–]*\s*[:.–-]?\s*/, "")), has_citation: cites(s) || /quelle|source|darstellung|nach /i.test(s), text: s, words: words(s), chars: s.length } });
+      return;
+    }
     if (kind === "references" || isReferences(chapter)) {
-      const year = [...s.matchAll(/(?<!\d)(1[5-9]\d\d|20\d\d)(?!\d)/g)].map((m) => Number(m[1])).filter((y) => y <= new Date().getFullYear() + 1);
-      const bracket = /\((1[5-9]\d\d|20\d\d)[a-z]?\)/.exec(s);
-      const no = /^\[?(\d{1,3})[\].)]\s/.exec(s)?.[1];
-      const name = /^(?:\[?\d+[\].)]\s*)?(?:(?:[A-ZÄÖÜ]\.\s*)+)?([\p{Lu}][\p{L}'’-]{2,})/u.exec(s)?.[1];
-      const y = bracket ? Number(bracket[1]) : uniq(year).length === 1 ? year[0] : undefined;
       const before = running.filter((q) => !isReferences(q.info.where)).map(t).join("\n");
-      const cited = no && /\[\d/.test(before) ? new RegExp(`\\[[^\\]]*(?<!\\d)${no}(?!\\d)[^\\]]*\\]`).test(before) || ranges(before).has(Number(no)) : name ? new RegExp(`${name.replace(/[’']/g, ".")}[^.\\n]{0,40}${y ?? ""}`).test(before) : undefined;
-      if (/\p{L}{3}/u.test(s) && s.length > 15) out.push({ kind: "reference", where: chapter, label: s.slice(0, 80), props: { cited, year: y, text: s } });
+      out.push(...referenceFact(s, chapter, before).map((f) => ({ ...f, props: { ...look, ...f.props } })));
       return;
     }
     chapters.at(-1)?.ps.push(p);
+    const noted = all(p.el, "footnoteReference").length > 0;
+    if (kind === "quote") out.push({ kind: "quote", where: chapter, label: s, props: { ...look, words: words(s), has_citation: noted || cites(s), text: s } });
     if (kind !== "body" && kind !== "list") return;
     const ss = sentences(s);
     if (kind === "body") {
-      const line = p.info.line && "times" in p.info.line ? Math.round(p.info.line.times * 100) / 100 : undefined;
-      out.push({ kind: "paragraph", where: chapter, label: s, props: { ...look, line_spacing: line, words: words(s), sentences: ss.length, text: s } });
+      out.push({ kind: "paragraph", where: chapter, label: s, props: { ...look, words: words(s), sentences: ss.length, chars: s.length, has_citation: noted || cites(s), letters: capsOf(p, s), text: s } });
     }
-    for (const x of ss) out.push({ kind: "sentence", where: chapter, label: x, props: { words: words(x), has_citation: /\([^()]*\b(?:1[89]|20)\d\d[a-z]?\b[^()]*\)|\[\d+(?:\s*[,–-]\s*\d+)*\]/.test(x) || all(p.el, "footnoteReference").length > 0, has_number: /\d/.test(x), text: x } });
-    for (const m of s.matchAll(QUANTITY)) {
-      const sign = /\d([.,])\d/.exec(m[1])?.[1];
-      out.push({ kind: "quantity", where: chapter, label: m[0].trim(), props: { unit: m[4], space_before_unit: !!m[3], decimal_sign: sign, uncertainty: !!m[2] } });
-    }
+    out.push(...sentenceFacts(ss, chapter, noted), ...quantityFacts(s, chapter), ...numeralFacts(s, chapter), ...quotationFacts(s, chapter, noted), ...citationFacts(s, chapter));
   });
 
-  // Capital letters in a row, without the ones everybody knows and Roman numerals.
-  const known = /^(?:DIN|ISO|EN|DNA|RNA|USA|EU|UK|PDF|DOI|ISBN|URL|HTML|USB|LED|PC|AG|GMBH|OK|TV|NR|[IVXLCDM]+)$/;
-  const abbr = uniq([...full.matchAll(/(?<![\p{L}\d-])(\p{Lu}{2,6}s?)(?![\p{L}\d])/gu)].map((m) => m[1].replace(/s$/, ""))).filter((a) => !known.test(a.toUpperCase()) && new RegExp(`(?<!\\p{Lu}\\s)${a}(?!\\s\\p{Lu}{2})`, "u").test(full));
-  for (const a of abbr) {
-    const inThere = (listed.abbreviation ?? []).some((x) => new RegExp(`(?<!\\p{L})${a}(?!\\p{L})`, "u").test(x));
-    out.push({ kind: "abbreviation", where: "", label: a, props: { listed: inThere, explained: inThere || new RegExp(`\\(${a}s?\\)|${a}s?\\s*\\([^)]*\\p{L}{4}`, "u").test(full) } });
-  }
+  out.push(...abbreviationFacts(full, listed.abbreviation ?? []));
   for (const c of chapters) {
     const s = c.ps.map(t).join("\n\n");
     // Lists and references have no text of their own to count.
     const bare = !c.ps.length;
-    out.push({ kind: "section", where: c.title, label: c.title, props: { title: c.title, numbered: c.numbered, new_page: c.starts, words: bare ? undefined : words(s), paragraphs: bare ? undefined : c.ps.filter((p) => kindOf(p) === "body").length, text: s } });
+    out.push({ kind: "section", where: c.title, label: c.title, props: { title: c.title, numbered: c.numbered, new_page: c.starts, words: bare ? undefined : words(s), paragraphs: bare ? undefined : c.ps.filter((p) => kindOf(p) === "body").length, chars: bare ? undefined : clean(s).length, text: s } });
   }
+  for (const p of d.paras) if (!p.other && p.info.kind === "foot" && clean(p.info.text)) out.push({ kind: "footnote", where: "", label: clean(p.info.text), props: { ...lookOf(p), words: words(p.info.text), chars: clean(p.info.text).length, letters: clean(p.info.text), text: clean(p.info.text) } });
+  together(out);
   const n = (k: FactKind) => out.filter((f) => f.kind === k).length;
-  out.push({ kind: "document", where: "", label: "", props: { words: words(running.filter((p) => /^(?:body|list|quote|heading)$/.test(kindOf(p))).map(t).join("\n")), count_figure: n("figure"), count_table: n("table"), count_formula: n("formula"), count_reference: n("reference"), text: full } });
+  out.push({ kind: "document", where: "", label: "", props: { words: words(running.filter((p) => /^(?:body|list|quote|heading)$/.test(kindOf(p))).map(t).join("\n")), count_figure: n("figure"), count_table: n("table"), count_formula: n("formula"), count_reference: n("reference"), ...counts(out, ["heading", "section", "citation", "quotation", "abbreviation", "footnote", "caption"]), chars: full.length, ...paper(d), toc: ps.some((p) => p.info.kind === "toc"), text: full } });
   return out;
 }
 
+/** Margins and page of the longest part, all in centimetres. */
+function paper(d: Docx): Fact["props"] {
+  const p = d.pages()[d.mainSection()], m = d.model();
+  const cm = (n: number) => Math.round(n * 100) / 100, [a, b] = [p.w, p.h].sort((x, y) => x - y);
+  return { margin_top: cm(p.top), margin_bottom: cm(p.bottom), margin_left: cm(p.left), margin_right: cm(p.right), landscape: p.w > p.h, a4: Math.abs(a - 21) < 0.2 && Math.abs(b - 29.7) < 0.2, page_numbers: !!m.numbers?.there, hyphenation: !!m.hyphen, pages: m.count ?? undefined };
+}
+/** The name people would give a colour. */
+function colour(v: string | null): string {
+  if (!v || !/^[\da-f]{6}$/i.test(v)) return "black";
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16)), hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+  if (hi < 48) return "black";
+  if (hi - lo < 24) return "gray";
+  return b === hi ? "blue" : g === hi ? "green" : g > 0.45 * r ? "other" : "red";
+}
 const italic = (d: Docx, p: P, r: { el: Element }) => {
   const own = kid(r.el, "rPr");
   const l = [own, ...d.chain(val(kid(own, "rStyle"))).map((s) => kid(s.el, "rPr")), ...d.chain(d.styleId(p.el)).map((s) => kid(s.el, "rPr"))].find((x) => kid(x, "i"));

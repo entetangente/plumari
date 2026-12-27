@@ -24,6 +24,9 @@
   --bird: #5340d6;
   --primary-hover: #3b2ba8;
   --primary-soft: #eeebfc;
+  /* AI sign: always the same, whatever the accent */
+  --ai: #3b2ba8;
+  --ai-soft: #eeebfc;
   --on-primary: #ffffff;
   --ok: #3a721b;
   --ok-soft: #eaf4e3;
@@ -78,6 +81,8 @@
   --bird: #7867f5;
   --primary-hover: #c3b9ff;
   --primary-soft: #2a2550;
+  --ai: #c3b9ff;
+  --ai-soft: #2a2550;
   --on-primary: #16103a;
   --ok: #9bdb6e;
   --ok-soft: #1f2d1c;
@@ -131,6 +136,8 @@
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-soft: var(--primary-soft);
+  --color-ai: var(--ai);
+  --color-ai-soft: var(--ai-soft);
   --color-on-primary: var(--on-primary);
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);

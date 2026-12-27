@@ -202,6 +202,16 @@ export class Docx {
     }
     return "left";
   }
+  /** The nearest layer of a run that says anything about `name`. */
+  mark = (p: P, r: DRun, name: string) => this.rLayers(p, this.own(p, r)).map((l) => kid(l, name)).find(Boolean);
+  /** One number of a paragraph, for example how far its first line is moved in. Each layer may say only a part. */
+  number(p: P, name: string, attr: string): number {
+    for (const l of this.pLayers(p)) {
+      const v = val(kid(l, name), attr);
+      if (v !== null) return Number(v) || 0;
+    }
+    return 0;
+  }
   first = (p: P, name: string) => this.pLayers(p).map((l) => kid(l, name)).find(Boolean);
 
   /** Formulas, pictures and notes have no letters, but a place in the text. */
@@ -274,7 +284,9 @@ export class Docx {
       const num = this.first(p, "numPr");
       if (num && val(kid(num, "numId")) !== "0") p.info.kind = "list";
       else if (left - hang >= 280) p.info.kind = "quote";
-      if (/^\s*(?:Abb(?:ildung|\.)|Tab(?:elle|\.)|Fig(?:ure|\.)|Table|Quelle|Source)\s*[\d:]/.test(p.info.text) && p.info.text.length < 300) p.info.kind = "caption";
+      if (/^\s*(?:Abb(?:ildung|\.)|Tab(?:elle|\.)|Fig(?:ure|\.)|Table|Quelle|Source)\s*[\d:]/.test(p.info.text) && p.info.text.length < 300
+        // "Tabelle 2 enthält …" is a sentence of the text.
+        && !(/^\s*\S+\s*[\d.\-–]+\s+\p{Ll}/u.test(p.info.text) && /[.!?]\s*$/.test(p.info.text))) p.info.kind = "caption";
     }
     this.coverPage(out);
     const text = out.filter((p) => p.info.kind === "body" && p.info.text.trim());

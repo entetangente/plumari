@@ -7,7 +7,7 @@ import { check as checkStyle, group, type Kind } from "@/apps/write/academic";
 import { Group, LOOK as STYLE_LOOK, S as STYLE } from "@/apps/write/academic-view";
 import { gaps } from "@/apps/write/cite";
 import { check as checkFormat } from "@/apps/write/format/check";
-import { run } from "@/apps/write/format/plan";
+import { judge } from "@/apps/write/format-view";
 import type { Rules } from "@/apps/write/format/rules";
 import { MarkedText, useJump, type Mark } from "@/apps/write/marked";
 import { runOwn, type OwnRule } from "@/apps/write/own-rules";
@@ -52,11 +52,11 @@ export function Desk({ st, text, lang, own, rules, file, start, onText, onOwn, o
   const { box, jump } = useJump();
   const empty = !text.trim();
   const style = useMemo(() => checkStyle(text, lang), [text, lang]);
-  const mine = useMemo(() => runOwn(style.text, own), [style, own]);
+  const mine = useMemo(() => runOwn(style.text, own, lang, st.file ? file.model : undefined), [style, own, lang, st.file, file.model]);
   const short = useMemo(() => shorten(text, lang, own), [text, lang, own]);
   const layout = useMemo(() => (file.model ? checkFormat(file.model, rules, lang) : []), [file.model, rules, lang]);
   // Rules in people's own words count like the others. One that nobody could read yet stays open.
-  const free = useMemo(() => (rules.free ?? []).map((x) => (x.plan && x.plan !== "other" && file.model?.facts ? run(x.plan, file.model.facts, lang) : { state: "open" as const })), [rules, file.model, lang]);
+  const free = useMemo(() => judge(rules.free ?? [], file.model, lang).map((x) => x ?? { state: "open" as const }), [rules, file.model, lang]);
   const f = new Intl.NumberFormat(lang);
 
   const points: Point[] = [];
