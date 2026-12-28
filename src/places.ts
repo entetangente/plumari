@@ -1,5 +1,6 @@
 import { appForTool, toolsInCat, TOOLS, type CatId, type Tool } from "@/lib/catalog";
 import type { Locale } from "@/lib/i18n";
+import { HOME } from "~/science/subjects";
 
 /**
  * One entry per app. Tools that are tabs of the same app share it, so nothing stands in the menu and
@@ -15,7 +16,7 @@ const SHARED: Record<string, { name: L; desc: L }> = {
   "files:pdf": { name: { de: "PDFs bearbeiten", en: "Edit PDFs" }, desc: { de: "PDFs zusammenfügen, teilen, ordnen und verkleinern.", en: "Join, split, sort and compress PDFs." } },
   "files:media": { name: { de: "Videos und Ton", en: "Video and sound" }, desc: { de: "Videos schneiden, umwandeln, als GIF speichern und den Ton herausziehen.", en: "Cut and convert videos, save them as a GIF and extract the sound." } },
   "text:write": { name: { de: "Text schreiben", en: "Write text" }, desc: { de: "Text schreiben, prüfen und kürzen, mit eigenen Regeln, Quellen und Formeln.", en: "Write, check and shorten text, with your own rules, sources and formulas." } },
-  science: { name: { de: "Wissenschaftsmodus", en: "Academic mode" }, desc: { de: "Arbeiten prüfen, kürzen und belegen, auch nach eigenen Regeln.", en: "Check, shorten and reference papers, with your own rules too." } },
+  science: { name: { de: "Wissenschaftsmodus", en: "Academic mode" }, desc: { de: "Formeln, Reaktionen und Einheiten nach Fächern, dazu Arbeiten schreiben und prüfen.", en: "Formulas, reactions and units by subject, and writing and checking papers." } },
   "design:color": { name: { de: "Farben und Kontrast", en: "Colours and contrast" }, desc: { de: "Farben umrechnen, Paletten bauen und Kontraste prüfen.", en: "Convert colours, build palettes and check contrast." } },
   "design:icon": { name: { de: "Favicon und App-Icons", en: "Favicon and app icons" }, desc: { de: "Icons für Websites und Apps in allen Größen erstellen.", en: "Make icons for websites and apps in every size." } },
   "everyday:time": { name: { de: "Zeitzonen und Lerntimer", en: "Time zones and study timer" }, desc: { de: "Uhrzeiten umrechnen, Termine finden und in Runden lernen.", en: "Convert times, find a slot and study in rounds." } },
@@ -41,4 +42,4 @@ export const SCIENCE = TOOLS.find((t) => t.id === PAPER)!;
 export const door = (t: Tool): Tool => TOOLS.find((x) => x.id === DOOR.get(key(t))) ?? t;
 export const placeName = (t: Tool, lang: Locale) => SHARED[key(t)]?.name[lang] ?? t.name[lang];
 export const placeDesc = (t: Tool, lang: Locale) => SHARED[key(t)]?.desc[lang] ?? t.desc[lang];
-export const placesInCat = (c: CatId): Tool[] => [...new Set(toolsInCat(c).filter((t) => !isScience(t)).map(door))];
+export const placesInCat = (c: CatId): Tool[] => [...new Set(toolsInCat(c).filter((t) => !isScience(t) && !HOME[t.id]).map(door))];

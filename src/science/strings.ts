@@ -1,6 +1,6 @@
 export const S = {
   de: {
-    all: "Alle Werkzeuge", papers: "Deine Arbeiten", back: "Zurück zum Text", untitled: "Neue Arbeit",
+    all: "Alle Werkzeuge", papers: "Deine Arbeiten", subjects: "Fächer", write: "Schreiben und prüfen", back: "Zurück zum Text", untitled: "Neue Arbeit",
     text: "Dein Text", words: "Wörter", placeholder: "Schreib los, füg deine Arbeit ein oder zieh eine Word-Datei oder ein PDF hierher.",
     fromFile: (n: string) => `Der Text stammt aus ${n}. Änderungen hier kommen nicht in die Datei.`, reading: (n: string) => `${n} wird gelesen …`,
     before: "Vor der Abgabe", open: (n: number) => (n === 1 ? "1 offener Punkt" : `${n} offene Punkte`), none: "Nichts offen",
@@ -14,9 +14,10 @@ export const S = {
     noSources: "Noch keine Quellen", gaps: (n: number) => (n === 1 ? "Bei 1 Quelle fehlen Angaben" : `Bei ${n} Quellen fehlen Angaben`), sources: (n: number) => (n === 1 ? "1 Quelle vollständig" : `${n} Quellen vollständig`),
     formula: "Formel einfügen", preview: "Vorschau", formulas: "Formeln", empty: "Schreib etwas, dann erscheint hier die Vorschau.",
     how: ["Text schreiben, einfügen oder eine Word-Datei oder ein PDF hineinziehen.", "Rechts steht, was vor der Abgabe noch offen ist. Ein Klick zeigt die Einzelheiten und die Stellen im Text.", "Links liegen deine Arbeiten. Mit „Alle Werkzeuge“ kommst du zurück."],
+    howSubjects: ["Links ein Fach wählen. Was alle Fächer brauchen, steht unter „Allgemein“.", "Oben zwischen den Werkzeugen des Fachs wechseln.", "Unter „Deine Arbeiten“ schreibst und prüfst du Texte. Mit „Alle Werkzeuge“ kommst du zurück."],
   },
   en: {
-    all: "All tools", papers: "Your papers", back: "Back to the text", untitled: "New paper",
+    all: "All tools", papers: "Your papers", subjects: "Subjects", write: "Write and check", back: "Back to the text", untitled: "New paper",
     text: "Your text", words: "words", placeholder: "Start writing, paste your paper or drop a Word file or a PDF here.",
     fromFile: (n: string) => `The text comes from ${n}. Changes here do not go into the file.`, reading: (n: string) => `Reading ${n} …`,
     before: "Before you hand it in", open: (n: number) => (n === 1 ? "1 open point" : `${n} open points`), none: "Nothing open",
@@ -30,5 +31,6 @@ export const S = {
     noSources: "No sources yet", gaps: (n: number) => (n === 1 ? "Details missing for 1 source" : `Details missing for ${n} sources`), sources: (n: number) => (n === 1 ? "1 source complete" : `${n} sources complete`),
     formula: "Insert formula", preview: "Preview", formulas: "Formulas", empty: "Write something to see the preview.",
     how: ["Write or paste your text, or drop a Word file or a PDF.", "On the right you see what is still open. A click shows the details and the places in the text.", "Your papers are on the left. “All tools” takes you back."],
+    howSubjects: ["Pick a subject on the left. What every subject needs is under “General”.", "Switch between the tools of the subject at the top.", "Under “Your papers” you write and check texts. “All tools” takes you back."],
   },
 };

@@ -50,6 +50,14 @@ async function video() {
   return new File([target.buffer!], "film.mp4", { type: "video/mp4" });
 }
 
+/** Half a second of a tone in the old AU format, which only the converter's own reader opens. */
+function sound() {
+  const n = 22050, b = new Uint8Array(24 + n * 2), v = new DataView(b.buffer);
+  [0x2e736e64, 24, n * 2, 3, 44100, 1].forEach((x, i) => v.setUint32(i * 4, x));
+  for (let i = 0; i < n; i++) v.setInt16(24 + i * 2, Math.sin((i * 440 * 2 * Math.PI) / 44100) * 9000);
+  return new File([b], "ton.au", { type: "audio/basic" });
+}
+
 export async function selftest() {
   const log: unknown[] = [];
   const errors: string[] = [];
@@ -76,6 +84,7 @@ export async function selftest() {
   }
   const jobs: [string, () => Promise<File[]>, RegExp][] = [
     ["image-compress", async () => [await picture()], /herunterladen|ZIP$/],
+    ["convert-files", async () => [await picture(), sound(), new File(["# Titel\n\nEin **Absatz** mit äöü."], "brief.md", { type: "text/markdown" })], /umwandeln$/],
     ["image-convert", async () => [await picture()], /herunterladen|ZIP$/],
     ["pdf-merge", async () => [await pdf(1), await pdf(2)], /speichern|herunterladen|zusammenf/i],
     ["zip-files", async () => [await pdf(1), await picture()], /erstellen|speichern|herunterladen/i],
@@ -96,10 +105,10 @@ export async function selftest() {
       const b = await until(hit, 8000);
       const pressed = b?.innerText;
       b?.click();
-      await until(() => saved.length > at || (tool.startsWith("video") && /Herunterladen/.test(work()?.innerText ?? "")), 9000);
+      await until(() => saved.length > at || ((tool.startsWith("video") || tool === "convert-files") && /Herunterladen|als ZIP speichern/.test(work()?.innerText ?? "")), 9000);
       // Some tools make the result first and offer it for saving afterwards.
       if (saved.length === at) {
-        const again = [...(work()?.querySelectorAll("button") ?? [])].find((x) => /herunterladen/i.test(`${x.innerText}${x.ariaLabel ?? ""}`) && !x.disabled);
+        const again = [...(work()?.querySelectorAll("button") ?? [])].find((x) => /herunterladen|als ZIP speichern/i.test(`${x.innerText}${x.ariaLabel ?? ""}`) && !x.disabled);
         again?.click();
         await until(() => saved.length > at, 5000);
       }

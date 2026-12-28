@@ -46,7 +46,8 @@ async function picture(page: PDFPageProxy, side: number): Promise<ImageBitmap> {
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(vp.width);
   canvas.height = Math.round(vp.height);
-  await page.render({ canvas, viewport: vp }).promise;
+  // As for printing: otherwise pdf.js waits for the screen and stands still while the window is covered.
+  await page.render({ canvas, viewport: vp, intent: "print" }).promise;
   const b = await createImageBitmap(canvas);
   canvas.width = canvas.height = 0;
   return b;

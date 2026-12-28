@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { INSIDE, PARTS } from "../web/apps/convert/licences.mjs";
 
 const root = join(import.meta.dirname, "..");
 const line = "=".repeat(80);
@@ -43,6 +44,12 @@ const mp3 = [...npm].find(([k]) => k.startsWith("@mediabunny/mp3-encoder "));
 if (mp3)
   mp3[1].text = `This package contains the LAME MP3 encoder 3.100, unmodified, compiled to WebAssembly. LAME is licensed under the LGPL.\nWebsite: https://lame.sourceforge.io/\nSource code: https://sourceforge.net/projects/lame/files/lame/3.100/\nSource code of the package and steps to build it with a changed LAME: https://github.com/Vanilagy/mediabunny/tree/main/packages/mp3-encoder\n\n${mp3[1].text}`;
 
+for (const [name, text] of Object.entries(INSIDE)) {
+  const p = [...npm].find(([k]) => k.startsWith(`${name} `));
+  if (!p) throw new Error(`licences.mjs names ${name}, which is not installed`);
+  p[1].text = `${text}\n\n${p[1].text}`;
+}
+
 const own = join(homedir(), ".cargo/bin/cargo");
 // Both systems, so the Mac and the Windows version show the same, complete list.
 const platforms = ["aarch64-apple-darwin", "x86_64-pc-windows-gnu"].flatMap((p) => ["--filter-platform", p]);
@@ -69,6 +76,8 @@ const extra = readdirSync(join(root, "scripts/licences")).filter((f) => f.endsWi
   const [, name, license] = f.match(/^(.*) \((.*)\)\.txt$/);
   return [name, { license, text: readFileSync(join(root, "scripts/licences", f), "utf8").trim() }];
 });
+
+extra.push(...PARTS.map(([name, license, text]) => [name, { license, text }]));
 
 const by = ([a], [b]) => a.localeCompare(b);
 const all = [...fonts, ...[...npm].filter(([k]) => !k.startsWith("@fontsource")).sort(by), ...crates.sort(by), ...extra];

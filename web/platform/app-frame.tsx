@@ -30,7 +30,7 @@ import { toolIdFromSlug } from "@/lib/slugs";
 const LINKS = false as boolean;
 export type Result = { name: string; mime: string; text?: string; blob?: Blob };
 /** Apps that work on a pile of files. All others get the one selected result. */
-const TAKES_MANY = new Set(["images", "pdf", "archive"]);
+const TAKES_MANY = new Set(["images", "pdf", "archive", "convert"]);
 export type ExportFormat = { id: string; label: string; run: () => void };
 /** A file handed to an app. Text formats arrive as text, binary ones (images, PDF) as blob. */
 export type FileIn = { name: string; text: string; mime: string; blob?: Blob; /** where the file sat in a dropped folder */ path?: string };
@@ -776,7 +776,7 @@ function TrayPopover({ items, usable, p, onUse }: { items: TrayItem[]; usable: T
 
 export function guessMime(name: string) {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
-  const m: Record<string, string> = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", avif: "image/avif", gif: "image/gif", json: "application/json", csv: "text/csv", tsv: "text/tab-separated-values", txt: "text/plain", bib: "text/plain", ris: "text/plain", tex: "text/plain", css: "text/css", md: "text/markdown", yaml: "application/yaml", yml: "application/yaml", xml: "application/xml", svg: "image/svg+xml", toml: "application/toml", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", zip: "application/zip", tar: "application/x-tar", gz: "application/gzip", tgz: "application/gzip", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", mkv: "video/x-matroska", mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac" };
+  const m: Record<string, string> = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", avif: "image/avif", gif: "image/gif", json: "application/json", csv: "text/csv", tsv: "text/tab-separated-values", txt: "text/plain", bib: "text/plain", ris: "text/plain", tex: "text/plain", css: "text/css", md: "text/markdown", yaml: "application/yaml", yml: "application/yaml", xml: "application/xml", svg: "image/svg+xml", toml: "application/toml", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", zip: "application/zip", tar: "application/x-tar", gz: "application/gzip", tgz: "application/gzip", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", mkv: "video/x-matroska", mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac", heic: "image/heic", heif: "image/heif", tif: "image/tiff", tiff: "image/tiff", bmp: "image/bmp", avi: "video/x-msvideo", wmv: "video/x-ms-wmv", flv: "video/x-flv", mpg: "video/mpeg", mpeg: "video/mpeg", "3gp": "video/3gpp", wma: "audio/x-ms-wma", aif: "audio/aiff", aiff: "audio/aiff", aac: "audio/aac", html: "text/html", htm: "text/html", rtf: "application/rtf", epub: "application/epub+zip", odt: "application/vnd.oasis.opendocument.text", ods: "application/vnd.oasis.opendocument.spreadsheet", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", srt: "application/x-subrip", vtt: "text/vtt" };
   return m[ext] ?? "application/octet-stream";
 }
 

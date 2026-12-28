@@ -4,7 +4,7 @@ import { useLang } from "@/components/providers/lang";
 import { Emblem } from "@/components/brand/emblem";
 import { answer as answerTo } from "@/platform/answers";
 import { areaByName, searchTasks, taskTool, toolLeads } from "@/platform/areas";
-import { detect, resolve, type Match } from "@/platform/content";
+import { detect, detectFiles, resolve, type Match } from "@/platform/content";
 import { lookInside } from "@/platform/inspect";
 import { flowsFor, useFlows, type Flow } from "@/platform/flows";
 import { searchTools, type CatId } from "@/lib/catalog";
@@ -71,9 +71,9 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
   const better = inside?.files === files ? inside.match : null;
   const looking = !!search && inside?.files !== files;
 
-  const match: Match | null = useMemo(() => (files.length ? (better ?? guess(files[0])) : text.trim() ? detect({ text }) : null), [text, files, better]);
+  const match: Match | null = useMemo(() => (files.length ? (better ?? detectFiles(files)) : text.trim() ? detect({ text }) : null), [text, files, better]);
   const answer = useMemo(() => (files.length ? null : answerTo(text, lang)), [text, files, lang]);
-  const same = useMemo(() => (match && files.length && !better ? files.filter((f) => guess(f)?.type.id === match.type.id) : files), [files, match, better]);
+  const same = useMemo(() => (match && files.length && !better && match.type.id !== "mixed" ? files.filter((f) => guess(f)?.type.id === match.type.id) : files), [files, match, better]);
 
   const key: unknown = files.length ? files : text;
   const rows = useMemo<Row[]>(() => {

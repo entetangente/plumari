@@ -1,6 +1,6 @@
 {
   "name": "plumari-app",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
@@ -18,9 +18,13 @@
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@jsquash/webp": "1.5.0",
     "@mathjax/mathjax-newcm-font": "^4.1.3",
     "@mathjax/src": "^4.1.3",
+    "@mediabunny/aac-encoder": "1.66.8",
+    "@mediabunny/flac-encoder": "1.66.8",
     "@mediabunny/mp3-encoder": "^1.66.8",
+    "@pdf-lib/fontkit": "1.1.1",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-clipboard-manager": "^2.5.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
@@ -30,6 +34,7 @@
     "clsx": "^2.1.1",
     "fflate": "^0.8.4",
     "gifenc": "^1.0.3",
+    "libheif-js": "1.23.7",
     "lucide-react": "^1.95.0",
     "mediabunny": "^1.66.8",
     "pdf-lib": "^1.17.1",
@@ -38,9 +43,11 @@
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "smol-toml": "^1.9.1",
     "tailwind-merge": "^3.7.3",
     "tesseract.js": "^7.0.0",
-    "tesseract.js-core": "^7.0.0"
+    "tesseract.js-core": "^7.0.0",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

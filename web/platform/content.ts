@@ -102,7 +102,7 @@ export const TYPES: Record<string, ContentType> = {
   },
   svg: {
     id: "svg", cat: "design", name: { en: "SVG", de: "SVG" }, many: { en: "SVG files", de: "SVG-Dateien" }, mime: "image/svg+xml",
-    actions: [a("svg-optimizer", "optimize", "Optimise SVG", "SVG optimieren"), a("svg-optimizer", "code", "Use as code", "Als Code verwenden"), a("image-convert", "convert", "Convert to PNG or WebP", "In PNG oder WebP umwandeln"), a("favicon-generator", "web", "Make a favicon", "Favicon erstellen")],
+    actions: [a("svg-optimizer", "optimize", "Optimise SVG", "SVG optimieren"), a("svg-optimizer", "code", "Use as code", "Als Code verwenden"), a("convert-files", "convert", "Convert", "Umwandeln"), a("favicon-generator", "web", "Make a favicon", "Favicon erstellen")],
   },
   einvoice: {
     id: "einvoice", cat: "files", name: { en: "an e-invoice", de: "eine E-Rechnung" }, many: { en: "e-invoices", de: "E-Rechnungen" }, mime: "application/xml",
@@ -123,7 +123,7 @@ export const TYPES: Record<string, ContentType> = {
   },
   scanimage: {
     id: "scanimage", cat: "files", name: { en: "a picture with text", de: "ein Bild mit Text" }, many: { en: "pictures with text", de: "Bilder mit Text" }, mime: "image/*",
-    actions: [a("pdf-scan", "scan", "Scan and read the text", "Scannen und Text lesen"), a("image-compress", "compress", "Make smaller", "Verkleinern"), a("pdf-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("e-invoice", undefined, "Read as invoice", "Als Rechnung lesen"), a("image-convert", "convert", "Convert format", "Format ändern"), a("pdf-merge", "merge", "Put into a PDF", "Zu einem PDF zusammenfassen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+    actions: [a("pdf-scan", "scan", "Scan and read the text", "Scannen und Text lesen"), a("image-compress", "compress", "Make smaller", "Verkleinern"), a("pdf-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("e-invoice", undefined, "Read as invoice", "Als Rechnung lesen"), a("convert-files", "convert", "Convert", "Umwandeln"), a("pdf-merge", "merge", "Put into a PDF", "Zu einem PDF zusammenfassen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
   },
   tablepdf: {
     id: "tablepdf", cat: "files", name: { en: "a PDF with a table", de: "ein PDF mit einer Tabelle" }, mime: "application/pdf",
@@ -131,7 +131,7 @@ export const TYPES: Record<string, ContentType> = {
   },
   xml: {
     id: "xml", cat: "files", name: { en: "an XML file", de: "eine XML-Datei" }, many: { en: "XML files", de: "XML-Dateien" }, mime: "application/xml",
-    actions: [a("e-invoice", undefined, "Read as e-invoice", "Als E-Rechnung lesen")],
+    actions: [a("e-invoice", undefined, "Read as e-invoice", "Als E-Rechnung lesen"), a("convert-files", "convert", "Convert", "Umwandeln")],
   },
   css: {
     id: "css", cat: "dev", name: { en: "CSS", de: "CSS" }, many: { en: "CSS files", de: "CSS-Dateien" }, mime: "text/css",
@@ -140,7 +140,7 @@ export const TYPES: Record<string, ContentType> = {
   },
   markdown: {
     id: "markdown", cat: "text", name: { en: "Markdown", de: "Markdown" }, many: { en: "Markdown files", de: "Markdown-Dateien" }, mime: "text/markdown",
-    actions: [a("word-counter", "count", "Write and preview", "Schreiben und Vorschau"), a("case-converter", "case", "Clean up, sort, change case", "Aufräumen, sortieren, Schreibweise")],
+    actions: [a("word-counter", "count", "Write and preview", "Schreiben und Vorschau"), a("case-converter", "case", "Clean up, sort, change case", "Aufräumen, sortieren, Schreibweise"), a("convert-files", "convert", "Convert", "Umwandeln")],
   },
   sources: {
     id: "sources", cat: "text", name: { en: "a source for your paper", de: "eine Literaturangabe" }, many: { en: "files with sources", de: "Dateien mit Literaturangaben" }, mime: "text/plain",
@@ -157,7 +157,7 @@ export const TYPES: Record<string, ContentType> = {
   },
   text: {
     id: "text", cat: "text", name: { en: "a text", de: "ein Text" }, many: { en: "text files", de: "Textdateien" }, mime: "text/plain",
-    actions: [a("word-counter", "count", "Check and edit", "Prüfen und bearbeiten"), a("anonymize-text", "hide", "Hide personal details", "Anonymisieren"), a("text-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("case-converter", "case", "Clean up, sort, change case", "Aufräumen, sortieren, Schreibweise"), a("diff-checker", "diff", "Compare", "Vergleichen"), a("regex-tester", "test", "Search with a pattern", "Mit Muster durchsuchen")],
+    actions: [a("word-counter", "count", "Check and edit", "Prüfen und bearbeiten"), a("anonymize-text", "hide", "Hide personal details", "Anonymisieren"), a("text-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("case-converter", "case", "Clean up, sort, change case", "Aufräumen, sortieren, Schreibweise"), a("diff-checker", "diff", "Compare", "Vergleichen"), a("regex-tester", "test", "Search with a pattern", "Mit Muster durchsuchen"), a("convert-files", "convert", "Convert", "Umwandeln")],
   },
   finance: {
     id: "finance", cat: "calc", name: { en: "a loan or savings plan", de: "ein Kredit oder Sparplan" }, mime: "text/plain",
@@ -170,19 +170,19 @@ export const TYPES: Record<string, ContentType> = {
   },
   image: {
     id: "image", cat: "files", name: { en: "an image", de: "ein Bild" }, many: { en: "images", de: "Bilder" }, mime: "image/*",
-    actions: [a("image-compress", "compress", "Make smaller", "Verkleinern"), a("image-convert", "convert", "Convert format", "Format ändern"), a("pdf-merge", "merge", "Put into a PDF", "Zu einem PDF zusammenfassen"), a("color-converter", "image", "Take its colours", "Farben übernehmen"), a("favicon-generator", "web", "Make a favicon", "Favicon erstellen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+    actions: [a("image-compress", "compress", "Make smaller", "Verkleinern"), a("convert-files", "convert", "Convert", "Umwandeln"), a("pdf-merge", "merge", "Put into a PDF", "Zu einem PDF zusammenfassen"), a("color-converter", "image", "Take its colours", "Farben übernehmen"), a("favicon-generator", "web", "Make a favicon", "Favicon erstellen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
   },
   pdf: {
     id: "pdf", cat: "files", name: { en: "a PDF", de: "ein PDF" }, many: { en: "PDFs", de: "PDFs" }, mime: "application/pdf",
-    actions: [a("pdf-merge", "merge", "Merge", "Zusammenfügen"), a("pdf-compress", "shrink", "Make smaller", "Verkleinern"), a("pdf-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("pdf-merge", "organize", "Arrange pages", "Seiten ordnen"), a("e-invoice", undefined, "Read as invoice", "Als Rechnung lesen"), a("pdf-merge", "split", "Split", "Aufteilen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen"), a("format-check", "format", "Check the formatting", "Formatierung prüfen")],
+    actions: [a("pdf-merge", "merge", "Merge", "Zusammenfügen"), a("pdf-compress", "shrink", "Make smaller", "Verkleinern"), a("pdf-to-table", "edit", "Take over as table", "Als Tabelle übernehmen"), a("convert-files", "convert", "Convert", "Umwandeln"), a("pdf-merge", "organize", "Arrange pages", "Seiten ordnen"), a("e-invoice", undefined, "Read as invoice", "Als Rechnung lesen"), a("pdf-merge", "split", "Split", "Aufteilen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen"), a("format-check", "format", "Check the formatting", "Formatierung prüfen")],
   },
   video: {
     id: "video", cat: "files", name: { en: "a video", de: "ein Video" }, many: { en: "videos", de: "Videos" }, mime: "video/*",
-    actions: [a("video-cut", "cut", "Cut", "Schneiden"), a("video-convert", "convert", "Convert or shrink", "Umwandeln oder verkleinern"), a("extract-audio", "audio", "Extract sound", "Ton herausziehen"), a("video-to-gif", "gif", "Make a GIF", "GIF erstellen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+    actions: [a("video-cut", "cut", "Cut", "Schneiden"), a("video-convert", "convert", "Make smaller", "Verkleinern"), a("convert-files", "convert", "Convert", "Umwandeln"), a("extract-audio", "audio", "Extract sound", "Ton herausziehen"), a("video-to-gif", "gif", "Make a GIF", "GIF erstellen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
   },
   audio: {
     id: "audio", cat: "files", name: { en: "a sound file", de: "eine Tondatei" }, many: { en: "sound files", de: "Tondateien" }, mime: "audio/*",
-    actions: [a("extract-audio", "audio", "Convert", "Umwandeln"), a("video-cut", "cut", "Cut", "Schneiden"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+    actions: [a("convert-files", "convert", "Convert", "Umwandeln"), a("video-cut", "cut", "Cut", "Schneiden"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
   },
   archive: {
     id: "archive", cat: "files", name: { en: "an archive", de: "ein Archiv" }, many: { en: "archives", de: "Archive" }, mime: "application/zip",
@@ -190,11 +190,22 @@ export const TYPES: Record<string, ContentType> = {
   },
   word: {
     id: "word", cat: "text", name: { en: "a Word file", de: "eine Word-Datei" }, many: { en: "Word files", de: "Word-Dateien" }, mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    actions: [a("format-check", "format", "Check the formatting", "Formatierung prüfen"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+    actions: [a("format-check", "format", "Check the formatting", "Formatierung prüfen"), a("convert-files", "convert", "Convert", "Umwandeln"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
+  },
+  /** Pictures, video and sound that only the converter reads for certain. Turned into something common, everything else can take them. */
+  photo: { id: "photo", cat: "files", name: { en: "a picture", de: "ein Bild" }, many: { en: "pictures", de: "Bilder" }, mime: "image/*", actions: [a("convert-files", "convert", "Convert", "Umwandeln"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")] },
+  film: { id: "film", cat: "files", name: { en: "a video", de: "ein Video" }, many: { en: "videos", de: "Videos" }, mime: "video/*", actions: [a("convert-files", "convert", "Convert", "Umwandeln"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")] },
+  sound: { id: "sound", cat: "files", name: { en: "a sound file", de: "eine Tondatei" }, many: { en: "sound files", de: "Tondateien" }, mime: "audio/*", actions: [a("convert-files", "convert", "Convert", "Umwandeln"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")] },
+  /** Several kinds at once, see detectFiles. */
+  mixed: { id: "mixed", cat: "files", name: { en: "different files", de: "verschiedene Dateien" }, many: { en: "different files", de: "verschiedene Dateien" }, mime: "application/octet-stream", actions: [a("convert-files", "convert", "Convert", "Umwandeln"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")] },
+  /** Files whose only use here is another format: e-books, presentations, OpenOffice, subtitles. */
+  other: {
+    id: "other", cat: "files", name: { en: "a document", de: "ein Dokument" }, many: { en: "documents", de: "Dokumente" }, mime: "application/octet-stream",
+    actions: [a("convert-files", "convert", "Convert", "Umwandeln"), a("zip-files", "pack", "Pack into a ZIP", "In ein ZIP packen")],
   },
   sheet: {
     id: "sheet", cat: "files", name: { en: "an Excel sheet", de: "eine Excel-Tabelle" }, many: { en: "Excel sheets", de: "Excel-Tabellen" }, mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    actions: [a("csv-json", "edit", "Edit table", "Tabelle bearbeiten"), a("csv-json", "stats", "Analyse", "Auswerten"), a("csv-json", "convert", "Convert", "Umwandeln")],
+    actions: [a("csv-json", "edit", "Edit table", "Tabelle bearbeiten"), a("csv-json", "stats", "Analyse", "Auswerten"), a("convert-files", "convert", "Convert", "Umwandeln")],
   },
 };
 
@@ -332,9 +343,13 @@ function fromFile(f: { name: string; type: string }): Match | null {
   if (ty === "application/pdf" || n.endsWith(".pdf")) return m("pdf");
   if (ty === "image/svg+xml" || n.endsWith(".svg")) return m("svg");
   if (/xml/.test(ty) && !/officedocument|opendocument/.test(ty) || n.endsWith(".xml")) return m("xml");
+  if (/\.(odt|ott|rtf|epub|pptx|ppsx|potx|pptm|ods|srt|vtt|ya?ml|toml)$/.test(n)) return m("other");
+  if (/\.(heic|heif|tiff?|psd|tga|jp2)$/.test(n)) return m("photo");
+  if (/\.(avi|wmv|flv|mpe?g|3gp|m2ts|vob|ogv)$/.test(n)) return m("film");
+  if (/\.(wma|aiff?|amr|ac3|m4b)$/.test(n)) return m("sound");
   if (ty.startsWith("image/") || /\.(png|jpe?g|webp|avif|gif|bmp)$/.test(n)) return m("image");
   if (/wordprocessingml/.test(ty) || /\.(docx|docm|dotx)$/.test(n)) return m("word");
-  if (/spreadsheetml|ms-excel/.test(ty) || n.endsWith(".xlsx")) return m("sheet");
+  if (/spreadsheetml|ms-excel/.test(ty) || /\.xls[xm]$/.test(n)) return m("sheet");
   if (ty === "text/css" || n.endsWith(".css")) return m("css");
   if (/csv|tab-separated/.test(ty) || /\.(csv|tsv)$/.test(n)) return m("table");
   if (/json/.test(ty) || n.endsWith(".json")) return m("json");
@@ -351,6 +366,12 @@ function fromFile(f: { name: string; type: string }): Match | null {
 export function detect(input: Input): Match | null {
   if (input.file) return fromFile(input.file);
   return input.text != null ? fromText(input.text) : null;
+}
+
+/** For several files: what they have in common, or that they are of different kinds and still can all be converted. */
+export function detectFiles(files: { name: string; type: string }[]): Match | null {
+  const all = files.map((f) => fromFile(f)), first = all[0] ?? null;
+  return all.length > 1 && all.every(Boolean) && all.some((m) => m!.type.id !== first!.type.id) ? { type: TYPES.mixed } : first;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { ArrowLeft, ChevronRight, CircleHelp, FlaskConical, Settings2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleHelp, FileText, FlaskConical, Settings2, ShieldCheck } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useLang } from "@/components/providers/lang";
 import { useFavorites } from "@/components/providers/favorites";
@@ -33,21 +33,27 @@ import { push, usePlace } from "~/router";
 import { Settings } from "~/settings";
 import { S, family } from "~/strings";
 import { S as PAPERS } from "~/science/strings";
+import { HOME, subjectAt, subjectHref, SUBJECTS, type SubjectId, type Tab } from "~/science/subjects";
 import { APP_VIEWS } from "~/tools";
 import { TEST } from "~/look";
 import { installNow, later, useUpdate } from "~/updates";
 import { receiveFiles } from "~/parcel";
 
 const ScienceApp = lazy(() => import("~/science/app"));
+const SubjectPage = lazy(() => import("~/science/subject"));
 
 export function Shell() {
   const { lang } = useLang();
   const s = S[lang];
-  const { path, n } = usePlace();
+  const { path, search, n } = usePlace();
   const [, first, second] = path.split("/").filter(Boolean);
   const area = second && (first === "bereich" || first === "area") ? areaBySlug(second) : undefined;
   const tool = second && !area ? toolById(toolIdFromSlug(second)) : undefined;
-  const science = !!tool && isScience(tool);
+  const paper = !!tool && isScience(tool);
+  const home = tool && HOME[tool.id];
+  const subject = home?.id ?? subjectAt(first, second)?.id;
+  const tab = home?.tab ?? (new URLSearchParams(search).get("tab") as Tab | null) ?? undefined;
+  const science = paper || !!subject;
 
   useEffect(() => {
     if (!native) return;
@@ -75,6 +81,7 @@ export function Shell() {
   useCommands([
     { id: "app-home", label: s.home, keys: "mod+1", run: () => push(`/${lang}`) },
     ...AREAS.map((a) => ({ id: `app-area-${a.id}`, label: a.title[lang], run: () => push(areaHref(lang, a)) })),
+    ...SUBJECTS.map((x) => ({ id: `app-subject-${x.id}`, label: `${placeName(SCIENCE, lang)}: ${x.name[lang]}`, run: () => push(subjectHref(lang, x.id)) })),
     { id: "app-help", label: s.help.title, run: () => push(`/${lang}/help`) },
     { id: "app-idea", label: s.idea.title, run: () => push(`/${lang}/idea`) },
     { id: "app-settings", label: s.settings, keys: "mod+,", run: () => push(`/${lang}/settings`) },
@@ -82,10 +89,10 @@ export function Shell() {
 
   return (
     <div data-mode={science ? "science" : undefined} className="app-shell grid h-dvh grid-cols-[228px_minmax(0,1fr)] overflow-hidden">
-      {science ? <PaperRail tool={tool} /> : <Rail tool={tool} place={first} />}
+      {science ? <PaperRail tool={paper ? tool : SCIENCE} subject={subject} /> : <Rail tool={tool} place={first} />}
       <main id="main" tabIndex={-1} className="relative overflow-x-hidden overflow-y-auto outline-none">
         <div data-tauri-drag-region className="page-top absolute inset-x-0 top-0 z-10 h-7" />
-        {science ? <PaperView key={`${tool.id}-${n}`} tool={tool} /> : tool ? <ToolView key={`${tool.id}-${n}`} tool={tool} /> : area ? <AreaPage key={area.id} area={area} ideaHref={`/${lang}/idea`} /> : first === "settings" ? <Settings /> : first === "idea" ? <Idea /> : first === "help" ? <Help key={n} /> : first ? <Lost /> : <Nest />}
+        {subject ? <SubjectView key={`${subject}-${n}`} id={subject} tab={tab} /> : paper ? <PaperView key={`${tool.id}-${n}`} tool={tool} /> : tool ? <ToolView key={`${tool.id}-${n}`} tool={tool} /> : area ? <AreaPage key={area.id} area={area} ideaHref={`/${lang}/idea`} /> : first === "settings" ? <Settings /> : first === "idea" ? <Idea /> : first === "help" ? <Help key={n} /> : first ? <Lost /> : <Nest />}
       </main>
       <FlowCommands />
       <SavedNote />
@@ -196,8 +203,21 @@ function PaperView({ tool }: { tool: Tool }) {
   );
 }
 
-/** While a paper is open, the rail holds the papers and the way back, and nothing else. */
-function PaperRail({ tool }: { tool: Tool }) {
+function SubjectView({ id, tab }: { id: SubjectId; tab?: Tab }) {
+  const { lang } = useLang();
+  return (
+    <div data-cat={SCIENCE.cat} className="tool-page min-h-full">
+      <section aria-label={SUBJECTS.find((x) => x.id === id)!.name[lang]} data-tool-root className="tool-work px-7 pt-8 pb-8">
+        <AppErrorBoundary app="science">
+          <Suspense fallback={<div aria-busy="true" className="h-[70vh]" />}><SubjectPage id={id} start={tab} /></Suspense>
+        </AppErrorBoundary>
+      </section>
+    </div>
+  );
+}
+
+/** In the science mode the rail holds the subjects, the papers and the way back, and nothing else. */
+function PaperRail({ tool, subject }: { tool: Tool; subject?: SubjectId }) {
   const { lang } = useLang();
   const s = PAPERS[lang];
   const { isFav } = useFavorites();
@@ -215,12 +235,24 @@ function PaperRail({ tool }: { tool: Tool }) {
         {/* The search has no button here, its shortcut still works. */}
         <div className="hidden"><SearchDialog /></div>
       </div>
-      <nav aria-label={s.papers} className="mt-6 min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+      <nav aria-label={placeName(tool, lang)} className="mt-5 min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+        <p className="px-2 pb-1 text-[12px] font-semibold text-muted">{s.subjects}</p>
+        <ul className="mb-5">
+          {SUBJECTS.map((x) => (
+            <li key={x.id}>
+              <Link href={subjectHref(lang, x.id)} aria-current={x.id === subject ? "page" : undefined} className={cn("rail-tool flex h-9 items-center gap-2.5 px-2 text-[14px]", x.id === subject ? "is-on bg-cat-solid font-semibold text-white" : "text-ink")}>
+                <x.icon size={17} aria-hidden className={x.id === subject ? undefined : "text-muted"} />{x.name[lang]}
+              </Link>
+            </li>
+          ))}
+        </ul>
         <p className="px-2 pb-1 text-[12px] font-semibold text-muted">{s.papers}</p>
-        <div id="papers" style={{ "--new": JSON.stringify(s.untitled) } as React.CSSProperties} />
+        {subject
+          ? <Link href={toolHref(lang, tool)} className="rail-tool flex h-9 items-center gap-2.5 px-2 text-[14px]"><FileText size={17} aria-hidden className="text-muted" />{s.write}</Link>
+          : <div id="papers" style={{ "--new": JSON.stringify(s.untitled) } as React.CSSProperties} />}
       </nav>
       <div className="border-t border-line p-3">
-        <How cat={tool.cat} steps={s.how}>
+        <How cat={tool.cat} steps={subject ? s.howSubjects : s.how}>
           <button type="button" className="flex h-9 w-full items-center gap-2.5 rounded-sm px-2 text-[14px] font-medium text-muted hover:bg-surface-2 hover:text-ink"><CircleHelp size={17} aria-hidden />{S[lang].how}</button>
         </How>
       </div>

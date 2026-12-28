@@ -8,7 +8,7 @@ import { useLang } from "@/components/providers/lang";
 import { Button } from "@/components/ui/button";
 import { Emblem } from "@/components/brand/emblem";
 import { cn } from "@/lib/utils";
-import { CATCH_EVENT, detect, detectPaste, resolve, type Match } from "@/platform/content";
+import { CATCH_EVENT, detect, detectFiles, detectPaste, resolve, type Match } from "@/platform/content";
 import { lookInside } from "@/platform/inspect";
 import { handOff, type Handoff } from "@/platform/handoff";
 import { flowsFor, startFlow, useFlows } from "@/platform/flows";
@@ -217,8 +217,8 @@ export function ContentCatcher() {
     };
     const fromFiles = (files: File[]) => {
       if (!files.length) return false;
-      const m = detect({ file: { name: files[0].name, type: files[0].type } });
-      const same = m ? files.filter((f) => detect({ file: { name: f.name, type: f.type } })?.type.id === m.type.id) : [];
+      const m = detectFiles(files);
+      const same = m?.type.id === "mixed" ? files : m ? files.filter((f) => detect({ file: { name: f.name, type: f.type } })?.type.id === m.type.id) : [];
       const caught = (match: Match | null, list: File[]): Caught => ({ match, content: list.map((f) => ({ app: "", name: f.name, mime: f.type, text: "", blob: f })) });
       const turn = ++asked;
       const first = caught(m, same);

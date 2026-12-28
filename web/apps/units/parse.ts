@@ -65,6 +65,9 @@ add("power", "kW", "kw", "kilowatt");
 add("power", "PS", "ps");
 add("power", "hp", "hp", "bhp");
 add("pressure", "hPa", "hpa");
+add("pressure", "mbar", "mbar", "millibar");
+add("pressure", "MPa", "mpa", "megapascal");
+add("pressure", "Torr", "torr");
 add("pressure", "bar", "bar");
 add("pressure", "psi", "psi");
 add("pressure", "atm", "atm");
@@ -88,7 +91,7 @@ const PAIR: Record<string, string> = {
   KB: "KiB", MB: "MiB", GB: "GiB", TB: "TiB", KiB: "KB", MiB: "MB", GiB: "GB", TiB: "TB",
   kJ: "kcal", kcal: "kJ", kWh: "kcal", BTU: "kWh",
   W: "PS", kW: "PS", PS: "kW", hp: "kW",
-  hPa: "mmHg", bar: "psi", psi: "bar", atm: "bar", mmHg: "hPa",
+  hPa: "mmHg", bar: "psi", psi: "bar", atm: "bar", mmHg: "hPa", mbar: "hPa", MPa: "bar", Torr: "hPa",
   l100: "mpg", mpg: "l100", kml: "l100",
   px: "rem", rem: "px", pt: "px",
 };
@@ -120,7 +123,7 @@ const EXTRA: Record<string, [string, string]> = {
   d: ["time", "d"], tagen: ["time", "d"], monat: ["time", "mo"], monate: ["time", "mo"], monaten: ["time", "mo"], month: ["time", "mo"], months: ["time", "mo"],
   jahr: ["time", "yr"], jahre: ["time", "yr"], jahren: ["time", "yr"], year: ["time", "yr"], years: ["time", "yr"],
   metern: ["length", "m"], kilometern: ["length", "km"], zentimetern: ["length", "cm"], litern: ["volume", "l"], ar: ["area", "a"],
-  wh: ["energy", "Wh"], j: ["energy", "J"], joule: ["energy", "J"], kalorien: ["energy", "kcal"], kilojoule: ["energy", "kJ"], pa: ["pressure", "Pa"], kpa: ["pressure", "kPa"],
+  wh: ["energy", "Wh"], j: ["energy", "J"], joule: ["energy", "J"], kalorien: ["energy", "kcal"], kilojoule: ["energy", "kJ"], pa: ["pressure", "Pa"], pascal: ["pressure", "Pa"], kpa: ["pressure", "kPa"],
 };
 const known = (w: string) => {
   const t = w.toLowerCase().replace(/[\s()]+/g, "").replace(/\.$/, "");

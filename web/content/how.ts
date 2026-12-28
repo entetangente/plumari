@@ -49,6 +49,10 @@ export const TOOL_HOW: Record<string, L10n<string[]>> = {
     en: ["Drop one or more images.", "Adjust quality and maximum width.", "Download each file or all of them."],
     de: ["Ein oder mehrere Bilder ablegen.", "Qualität und maximale Breite einstellen.", "Einzeln oder alle herunterladen."],
   },
+  "convert-files": {
+    en: ["Drop your files, also mixed.", "Choose the new format for each kind.", "Convert and save one by one or as a ZIP."],
+    de: ["Dateien ablegen, auch gemischt.", "Für jede Art das neue Format wählen.", "Umwandeln und einzeln oder als ZIP speichern."],
+  },
   "image-convert": {
     en: ["Drop images.", "Choose the target format.", "Download the converted files."],
     de: ["Bilder ablegen.", "Zielformat wählen.", "Umgewandelte Dateien herunterladen."],
@@ -208,6 +212,26 @@ export const TOOL_HOW: Record<string, L10n<string[]>> = {
   "css-formatter": {
     en: ["Paste CSS or open a file.", "Choose readable or minified.", "Copy or download the result."],
     de: ["CSS einfügen oder Datei öffnen.", "Lesbar oder verkleinert wählen.", "Ergebnis kopieren oder herunterladen."],
+  },
+  calculator: {
+    en: ["Type a calculation or use the keys.", "The result appears as you type. Enter keeps it in the history.", "A click in the history brings a calculation back."],
+    de: ["Rechnung eintippen oder die Tasten benutzen.", "Das Ergebnis erscheint beim Tippen. Enter legt es in den Verlauf.", "Ein Klick im Verlauf holt eine Rechnung zurück."],
+  },
+  "formula-collection": {
+    en: ["Pick a formula or search for it.", "Choose what you are looking for.", "Fill in the values and their units, the result appears below."],
+    de: ["Formel wählen oder suchen.", "Festlegen, was gesucht ist.", "Werte und Einheiten eintragen, das Ergebnis steht darunter."],
+  },
+  "unit-check": {
+    en: ["Type an equation, for example F = m·a.", "plumari gives each letter its usual unit. Change it if you mean something else.", "You see whether both sides have the same unit, and what is missing if not."],
+    de: ["Gleichung eintippen, zum Beispiel F = m·a.", "plumari gibt jedem Buchstaben seine übliche Einheit. Ändere sie, wenn du etwas anderes meinst.", "Du siehst, ob beide Seiten dieselbe Einheit haben und was sonst fehlt."],
+  },
+  "reaction-equation": {
+    en: ["Type an equation, for example Fe + O2 -> Fe2O3.", "plumari counts atoms and charge on both sides.", "If it is not balanced, you see the right numbers and can use them."],
+    de: ["Gleichung eintippen, zum Beispiel Fe + O2 -> Fe2O3.", "plumari zählt Atome und Ladung auf beiden Seiten.", "Ist sie nicht ausgeglichen, siehst du die richtigen Zahlen und kannst sie übernehmen."],
+  },
+  constants: {
+    en: ["Search for a constant or scroll through the groups.", "Copy its value with one click."],
+    de: ["Konstante suchen oder in den Gruppen nachsehen.", "Den Wert mit einem Klick kopieren."],
   },
   "loan-calculator": {
     en: ["Enter the amount and interest rate.", "Give the payment, repayment or term, whichever you know.", "Add extra payments and compare two versions."],

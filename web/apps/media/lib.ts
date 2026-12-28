@@ -1,14 +1,17 @@
+import { palette as colours } from "./palette";
 import type { ConversionAudioOptions, ConversionVideoOptions, Input, OutputFormat } from "mediabunny";
 
 /**
  * Cutting and converting with WebCodecs, the encoders built into the browser. Where nothing about the
  * picture or sound changes, the data is copied as it is: that is fast and loses no quality.
  */
-export type Info = { seconds: number; video: { w: number; h: number; codec: string } | null; audio: { codec: string; channels: number; rate: number } | null; kind: string; tags: string[] };
-export type Format = "mp4" | "webm" | "mp3" | "m4a" | "wav" | "ogg";
+/** `first`: where the clock of the recording starts. `seconds`: where it ends. */
+export type Info = { first: number; seconds: number; video: { w: number; h: number; codec: string } | null; audio: { codec: string; channels: number; rate: number } | null; kind: string; tags: string[] };
+export type Format = "mp4" | "webm" | "mov" | "mkv" | "mp3" | "m4a" | "wav" | "ogg" | "flac";
+/** The choices in this app. The converter for all files (apps/convert) knows a few more. */
 export const VIDEO: Format[] = ["mp4", "webm"];
 export const AUDIO: Format[] = ["mp3", "m4a", "wav", "ogg"];
-export const MIME: Record<Format | "gif", string> = { mp4: "video/mp4", webm: "video/webm", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", gif: "image/gif" };
+export const MIME: Record<Format | "gif", string> = { mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", mkv: "video/x-matroska", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", flac: "audio/flac", gif: "image/gif" };
 export type Job = { format: Format; start: number; end: number; height: number; quality: "keep" | "high" | "medium" | "low"; maxMb: number; mute: boolean; exact: boolean; clean: boolean };
 export class MediaError extends Error {
   constructor(public code: "read" | "codec" | "small" | "canceled") {
@@ -37,7 +40,9 @@ export async function inspect(blob: Blob): Promise<Info> {
     // Phones write the place of recording as "©xyz" or an ISO 6709 string.
     if (Object.keys(raw).some((k) => /xyz|loci|location|gps/i.test(k))) found.unshift("location");
     if (Object.keys(raw).some((k) => /^(©mak|©mod|make|model)$|quicktime\.(make|model)/i.test(k))) found.push("device");
-    return { seconds, kind: format.name, tags: found, video: v && { w: v.displayWidth, h: v.displayHeight, codec: v.codec ?? "?" }, audio: a && { codec: a.codec ?? "?", channels: a.numberOfChannels, rate: a.sampleRate } };
+    // Recordings from cameras and television often start their clock somewhere, not at zero.
+    const first = Math.max(0, await input.getFirstTimestamp([v, a].filter((t) => t !== null)));
+    return { first, seconds, kind: format.name, tags: found, video: v && { w: v.displayWidth, h: v.displayHeight, codec: v.codec ?? "?" }, audio: a && { codec: a.codec ?? "?", channels: a.numberOfChannels, rate: a.sampleRate } };
   } catch {
     throw new MediaError("read");
   }
@@ -91,9 +96,10 @@ export async function waveform(blob: Blob, info: Info, count: number, live: () =
 const COPY: Record<Format, { v: string[]; a: string[] }> = {
   // VP9 and Opus are allowed inside MP4, but phones and messengers often do not play them.
   mp4: { v: ["avc", "hevc"], a: ["aac", "mp3"] }, webm: { v: ["vp8", "vp9", "av1"], a: ["opus", "vorbis"] },
-  mp3: { v: [], a: ["mp3"] }, m4a: { v: [], a: ["aac"] }, wav: { v: [], a: [] }, ogg: { v: [], a: ["opus", "vorbis"] },
+  mov: { v: ["avc", "hevc"], a: ["aac", "mp3"] }, mkv: { v: ["avc", "hevc", "vp8", "vp9", "av1"], a: ["aac", "mp3", "opus", "vorbis", "flac", "ac3", "eac3"] },
+  mp3: { v: [], a: ["mp3"] }, m4a: { v: [], a: ["aac"] }, wav: { v: [], a: [] }, ogg: { v: [], a: ["opus", "vorbis"] }, flac: { v: [], a: ["flac"] },
 };
-export const isVideoFormat = (f: Format) => VIDEO.includes(f);
+export const isVideoFormat = (f: Format) => VIDEO.includes(f) || f === "mov" || f === "mkv";
 
 /** Encoders miss the wanted data rate with restless pictures. Then it is tried again with less, twice at most. */
 export async function convert(blob: Blob, info: Info, job: Job, onProgress: (p: number) => void, onCancel: (stop: () => void) => void): Promise<Blob> {
@@ -108,9 +114,11 @@ export async function convert(blob: Blob, info: Info, job: Job, onProgress: (p: 
 
 async function once(blob: Blob, info: Info, job: Job, squeeze: number, onProgress: (p: number) => void, onCancel: (stop: () => void) => void): Promise<Blob> {
   const [m, input] = await Promise.all([lib(), open(blob)]);
-  const span = Math.max(0.05, job.end - job.start);
+  const start = Math.max(job.start, info.first);
+  const span = Math.max(0.05, job.end - start);
   const formats: Record<Format, () => OutputFormat> = {
-    mp4: () => new m.Mp4OutputFormat({ fastStart: "in-memory" }), webm: () => new m.WebMOutputFormat(), mp3: () => new m.Mp3OutputFormat(), m4a: () => new m.Mp4OutputFormat({ fastStart: "in-memory" }), wav: () => new m.WavOutputFormat(), ogg: () => new m.OggOutputFormat(),
+    mp4: () => new m.Mp4OutputFormat({ fastStart: "in-memory" }), webm: () => new m.WebMOutputFormat(), mp3: () => new m.Mp3OutputFormat(), m4a: () => new m.Mp4OutputFormat({ fastStart: "in-memory" }), wav: () => new m.WavOutputFormat(), ogg: () => new m.OggOutputFormat(), flac: () => new m.FlacOutputFormat(),
+    mov: () => new m.MovOutputFormat({ fastStart: "in-memory" }), mkv: () => new m.MkvOutputFormat(),
   };
   if (job.format === "mp3" && !(await m.canEncodeAudio("mp3"))) (await import("@mediabunny/mp3-encoder")).registerMp3Encoder();
   const q = { keep: m.QUALITY_HIGH, high: m.QUALITY_HIGH, medium: m.QUALITY_MEDIUM, low: m.QUALITY_LOW }[job.quality];
@@ -138,12 +146,12 @@ async function once(blob: Blob, info: Info, job: Job, squeeze: number, onProgres
     const cap = [1080, 720, 540, 480, 360, 240].find((h) => h * h * (info.video!.w / info.video!.h) * 30 * 0.05 <= vBits!) ?? 240;
     if (cap < (height ?? info.video.h)) height = cap;
   }
-  const cut = job.start > 0.02;
+  const cut = start > info.first + 0.02;
   const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
   const vCopy = COPY[job.format].v.includes(info.video?.codec ?? "") && job.quality === "keep" && !height && !vBits && !(cut && job.exact);
   const aCopy = COPY[job.format].a.includes(info.audio?.codec ?? "") && job.quality === "keep" && !aBits;
-  const video: ConversionVideoOptions = !wantsVideo ? { discard: true } : vCopy ? {} : { forceTranscode: true, codec: job.format === "mp4" ? "avc" : "vp9", bitrate: vBits ? Math.floor(vBits) : q, ...(height ? { height: even(height), width: even((height * info.video!.w) / info.video!.h), fit: "fill" } : {}) };
-  const audio: ConversionAudioOptions = job.mute && isVideoFormat(job.format) ? { discard: true } : aCopy ? {} : { forceTranscode: true, codec: ({ mp4: "aac", m4a: "aac", webm: "opus", ogg: "opus", mp3: "mp3", wav: "pcm-s16" } as const)[job.format], ...(job.format === "wav" ? {} : { bitrate: aBits ? Math.floor(aBits) : q }) };
+  const video: ConversionVideoOptions = !wantsVideo ? { discard: true } : vCopy ? {} : { forceTranscode: true, codec: job.format === "webm" ? "vp9" : "avc", bitrate: vBits ? Math.floor(vBits) : q, ...(height ? { height: even(height), width: even((height * info.video!.w) / info.video!.h), fit: "fill" } : {}) };
+  const audio: ConversionAudioOptions = job.mute && isVideoFormat(job.format) ? { discard: true } : aCopy ? {} : { forceTranscode: true, codec: ({ mp4: "aac", mov: "aac", mkv: "aac", flac: "flac", m4a: "aac", webm: "opus", ogg: "opus", mp3: "mp3", wav: "pcm-s16" } as const)[job.format], ...(job.format === "wav" || job.format === "flac" ? {} : { bitrate: aBits ? Math.floor(aBits) : q }) };
   // Not every browser can write AAC. Opus inside MP4 plays in current browsers and players.
   if (audio.codec === "aac" && !(await m.canEncodeAudio("aac"))) {
     if (job.format === "m4a") throw new MediaError("codec");
@@ -152,7 +160,7 @@ async function once(blob: Blob, info: Info, job: Job, squeeze: number, onProgres
 
   const target = new m.BufferTarget();
   const output = new m.Output({ format: formats[job.format](), target });
-  const c = await m.Conversion.init({ input, output, tracks: "primary", video, audio, trim: { start: job.start, end: job.end }, copy: { shiftTolerance: cut && job.exact ? 0.03 : Infinity }, showWarnings: false, ...(job.clean ? { tags: () => ({ creationTime: null }) } : {}) });
+  const c = await m.Conversion.init({ input, output, tracks: "primary", video, audio, trim: { start, end: job.end }, copy: { shiftTolerance: cut && job.exact ? 0.03 : Infinity }, showWarnings: false, ...(job.clean ? { tags: () => ({ creationTime: null }) } : {}) });
   const lost = c.discardedTracks.filter((d) => d.reason !== "discarded_by_user" && d.reason !== "max_track_count_reached" && d.reason !== "max_track_count_of_type_reached");
   if (!c.isValid || lost.length) throw new MediaError("codec");
   c.onProgress = onProgress;
@@ -170,6 +178,13 @@ async function once(blob: Blob, info: Info, job: Job, squeeze: number, onProgres
   return new Blob([target.buffer!], { type: MIME[job.format] });
 }
 
+/** Lets the page react in between. A timer would be slowed down to one round a second while the window is covered. */
+const breathe = () => new Promise<void>((done) => {
+  const c = new MessageChannel();
+  c.port1.onmessage = () => { c.port1.close(); done(); };
+  c.port2.postMessage(0);
+});
+
 export async function gif(blob: Blob, info: Info, o: { start: number; end: number; width: number; fps: number }, onProgress: (p: number) => void, live: () => boolean): Promise<Blob> {
   const [m, input, g] = await Promise.all([lib(), open(blob), import("gifenc")]);
   const track = await input.getPrimaryVideoTrack();
@@ -185,12 +200,12 @@ export async function gif(blob: Blob, info: Info, o: { start: number; end: numbe
     if (!f) { i++; continue; }
     const ctx = f.canvas.getContext("2d") as CanvasRenderingContext2D;
     const { data } = ctx.getImageData(0, 0, width, height);
-    const palette = g.quantize(data, 256);
+    const palette = colours(data);
     const until = Math.round(((i + 1) / o.fps) * 100);
     enc.writeFrame(g.applyPalette(data, palette), width, height, { palette, delay: (until - shown) * 10 });
     shown = until;
     onProgress(++i / n);
-    if (i % 4 === 0) await new Promise((r) => setTimeout(r));
+    if (i % 4 === 0) await breathe();
   }
   enc.finish();
   return new Blob([enc.bytes()], { type: MIME.gif });
