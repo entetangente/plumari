@@ -5,13 +5,13 @@
 <h1 align="center">plumari</h1>
 
 <p align="center">
-  55 kleine Werkzeuge in einer App für Mac und Windows.<br>
+  61 kleine Werkzeuge in einer App für Mac und Windows.<br>
   Ohne Konto, ohne Hochladen, deine Daten bleiben bei dir.
 </p>
 
 <p align="center">
   <i>Small tools. Big possibilities.</i><br>
-  55 small tools in one app for Mac and Windows. No account, no uploads, your data stays with you. <a href="README.en.md">Read this in English</a>
+  61 small tools in one app for Mac and Windows. No account, no uploads, your data stays with you. <a href="README.en.md">Read this in English</a>
 </p>
 
 <p align="center">
@@ -69,9 +69,24 @@ Füge Text ein, zum Beispiel einen Kontoauszug, eine Liste oder ein Formular. pl
 
 ![Links eingefügter Text, daneben die fertige Tabelle mit Datum, Bezeichnung und Betrag](docs/text-tabelle.png)
 
+## Dateien umwandeln
+
+Leg Ton, Videos, Bilder, Dokumente oder Tabellen ab, auch mehrere auf einmal, und wähl das Format, das du brauchst. Zum Beispiel MP3 zu WAV, HEIC zu JPG, Word zu PDF oder Excel zu CSV. Alles passiert auf deinem Gerät. Dokumente bekommen dabei ein einfaches Layout, Spalten und Kopfzeilen werden nicht übernommen.
+
 ## Wissenschaftsmodus
 
-Für Hausarbeiten, Protokolle und Abschlussarbeiten hat plumari einen eigenen Modus. Deine Arbeit steht in der Mitte, daneben siehst du auf einen Blick, was vor der Abgabe noch offen ist. Du schreibst direkt dort oder ziehst eine Word-Datei oder ein PDF hinein.
+Der Wissenschaftsmodus ist nach Fächern sortiert: Physik, Chemie, Biologie und Allgemein.
+
+![Die Formelsammlung in Physik mit der Formel für das Fadenpendel und dem ausgerechneten Ergebnis](docs/faecher.png)
+
+- **Formeln:** Du trägst ein, was du weißt, und plumari rechnet den fehlenden Wert aus.
+- **Einheiten prüfen:** plumari zeigt, ob bei einer Gleichung die richtige Einheit herauskommt. Ein fehlender Zahlenfaktor wie ½ fällt dabei nicht auf.
+- **Reaktionsgleichungen:** plumari zählt Atome und Ladung, gleicht die Gleichung auf Wunsch aus und rechnet die Mengen aus. Ob die Reaktion wirklich abläuft, kann es nicht sagen.
+- **Allgemein:** Taschenrechner, Einheiten umrechnen und eine Tabelle mit Naturkonstanten.
+
+### Arbeiten schreiben und prüfen
+
+Auch für Hausarbeiten, Protokolle und Abschlussarbeiten ist hier Platz. Deine Arbeit steht in der Mitte, daneben siehst du auf einen Blick, was vor der Abgabe noch offen ist. Du schreibst direkt dort oder ziehst eine Word-Datei oder ein PDF hinein.
 
 ![Eine Arbeit im Wissenschaftsmodus, daneben die Liste mit eigenen Regeln, Stil, Kürzen, Formatierung und Quellen](docs/wissenschaft.png)
 
@@ -114,8 +129,8 @@ Verwendet werden [Gemma 4](https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGU
 
 | | |
 |---|---|
-| **Dateien** | Bilder verkleinern und umwandeln, PDFs zusammenfügen und verkleinern, Fotos scannen und Text lesen, Tabellen aus PDFs holen, Text in Tabellen verwandeln, Rechnungen lesen, ZIP öffnen und erstellen, Videos schneiden, umwandeln und als GIF speichern, Ton herausziehen, Tabellen bearbeiten und umwandeln |
-| **Rechnen** | Prozent, Einheiten, Datumsdifferenz, Mehrwertsteuer, Notizrechner, Kredit, Sparen, Inflation, Notenrechner |
+| **Dateien** | Bilder verkleinern und umwandeln, PDFs zusammenfügen und verkleinern, Fotos scannen und Text lesen, Tabellen aus PDFs holen, Text in Tabellen verwandeln, Rechnungen lesen, ZIP öffnen und erstellen, Videos schneiden, umwandeln und als GIF speichern, Ton herausziehen, Tabellen bearbeiten und umwandeln, Dateien in andere Formate umwandeln |
+| **Rechnen** | Taschenrechner, Formelsammlung, Einheiten prüfen, Reaktionsgleichungen, Konstanten, Prozent, Einheiten, Datumsdifferenz, Mehrwertsteuer, Notizrechner, Kredit, Sparen, Inflation, Notenrechner |
 | **Text** | Text schreiben und prüfen, Formatierung nach Vorgaben prüfen, Text aufräumen, Texte vergleichen, Text anonymisieren, Quellen zitieren, LaTeX-Formeln, wissenschaftlichen Stil prüfen, Text kürzen, Lorem Ipsum |
 | **Gestalten** | Farben umrechnen, Kontrast prüfen, SVG optimieren, Favicon und App-Icons erstellen |
 | **Entwickeln** | JSON, Base64, URL, UUID, JWT, Regex, CSS-Verlauf, CSS-Schatten, CSS-Bewegung, fließende Schriftgrößen, CSS formatieren |

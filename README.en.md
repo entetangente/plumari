@@ -5,7 +5,7 @@
 <h1 align="center">plumari</h1>
 
 <p align="center">
-  55 small tools in one app for Mac and Windows.<br>
+  61 small tools in one app for Mac and Windows.<br>
   No account, no uploads, your data stays with you.
 </p>
 
@@ -67,9 +67,24 @@ Paste text such as a bank statement, a list or a form. plumari divides it into c
 
 ![Pasted text and next to it the finished table with date, item and amount](docs/en/text-tabelle.png)
 
+## Convert files
+
+Drop sound, video, pictures, documents or tables, several at once if you like, and pick the format you need. For example MP3 to WAV, HEIC to JPG, Word to PDF or Excel to CSV. Everything happens on your device. Documents get a simple layout, columns and headers are not copied.
+
 ## Academic mode
 
-For essays, lab reports and theses plumari has a mode of its own. Your paper is in the middle, and beside it you see what is still open before you hand it in. Write right there, or drop a Word file or a PDF.
+The academic mode is sorted by subject: physics, chemistry, biology and general.
+
+![The formulas in physics with the one for a pendulum and the result](docs/en/faecher.png)
+
+- **Formulas:** enter what you know, and plumari works out the missing value.
+- **Check units:** plumari shows whether the right unit comes out of an equation. A missing number such as ½ goes unnoticed.
+- **Reaction equations:** plumari counts atoms and charge, balances the equation if you like and works out the amounts. It cannot say whether the reaction really takes place.
+- **General:** a calculator, a unit converter and a table of physical constants.
+
+### Write and check papers
+
+Essays, lab reports and theses have their place here too. Your paper is in the middle, and beside it you see what is still open before you hand it in. Write right there, or drop a Word file or a PDF.
 
 ![A paper in academic mode, beside it the list with your own rules, style, shortening, formatting and sources](docs/en/wissenschaft.png)
 
@@ -112,8 +127,8 @@ plumari uses [Gemma 4](https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF) b
 
 | | |
 |---|---|
-| **Files** | compress and convert images, merge and compress PDFs, scan photos and read their text, get tables out of PDFs, turn text into tables, read invoices, open and create ZIP files, cut and convert video, video to GIF, extract audio, edit and convert tables |
-| **Calculate** | percentages, units, date difference, VAT, note calculator, loans, savings, inflation, grade calculator |
+| **Files** | compress and convert images, merge and compress PDFs, scan photos and read their text, get tables out of PDFs, turn text into tables, read invoices, open and create ZIP files, cut and convert video, video to GIF, extract audio, edit and convert tables, convert files to other formats |
+| **Calculate** | calculator, formulas, unit check, reaction equations, constants, percentages, units, date difference, VAT, note calculator, loans, savings, inflation, grade calculator |
 | **Text** | write and check text, check formatting against a guide, clean up text, text diff, anonymise text, cite sources, LaTeX formulas, check for academic style, shorten text, lorem ipsum |
 | **Design** | colour converter, contrast checker, SVG optimiser, favicons and app icons |
 | **Dev** | JSON, Base64, URL, UUID, JWT, regex, CSS gradient, shadow and easing, fluid type scale, CSS formatter |
