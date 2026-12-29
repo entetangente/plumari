@@ -136,6 +136,16 @@ Verwendet werden [Gemma 4](https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGU
 | **Entwickeln** | JSON, Base64, URL, UUID, JWT, Regex, CSS-Verlauf, CSS-Schatten, CSS-Bewegung, fließende Schriftgrößen, CSS formatieren |
 | **Alltag** | QR-Codes, Passwörter, Zeitzonen, Lerntimer, Gewinner und Teams auslosen, Zufallszahlen, Würfel und Münze |
 
+## Wie plumari entstanden ist
+
+Für fast jede Aufgabe rund um Dateien brauchte ich bisher eine eigene Webseite. Viele davon sind kostenpflichtig, manche wirken unseriös, und die wenigen guten sind beim nächsten Mal schwer wiederzufinden. Daraus entstand die Idee zu plumari: eine App, die diese Werkzeuge an einem Ort vereint und Dateien ausschließlich auf dem eigenen Gerät verarbeitet.
+
+plumari wurde mit Unterstützung von KI entwickelt, konkret mit Claude von Anthropic. Ich studiere IT, hätte die App ohne diese Unterstützung aber nicht in so kurzer Zeit umsetzen können. Das möchte ich offen sagen.
+
+Ich sehe KI als ein weiteres Werkzeug, das die Zukunft vermutlich entscheidend prägen wird. Ihr Nutzen hängt davon ab, wer sie einsetzt und zu welchem Zweck. Mit ihr lassen sich massenhaft beliebige Inhalte erzeugen, aber auch Anwendungen, die im Alltag wirklich helfen. Riskant wird es dort, wo das nötige Fachwissen fehlt und Ergebnisse ungeprüft übernommen werden.
+
+Verantwortungsvoll und mit Augenmaß eingesetzt, eröffnet KI enorme Möglichkeiten. plumari soll ein Beispiel dafür sein.
+
 ## Woher der Name kommt
 
 *Pluma* ist das lateinische Wort für Feder. Davon abgeleitet sind die *plumarii*: So hießen im alten Rom Kunststicker, und das Wort steht auch für Stoffe mit Federmuster. Viele kleine Stiche ergeben ein großes Bild, und so ist auch plumari gedacht: Jedes Werkzeug ist klein und kann eine Sache gut, zusammen decken sie viel ab. plumari schreibt man immer klein.

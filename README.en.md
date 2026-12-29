@@ -134,6 +134,16 @@ plumari uses [Gemma 4](https://huggingface.co/unsloth/gemma-4-E4B-it-qat-GGUF) b
 | **Dev** | JSON, Base64, URL, UUID, JWT, regex, CSS gradient, shadow and easing, fluid type scale, CSS formatter |
 | **Everyday** | QR codes, passwords, time zones, study timer, draw winners and teams, random numbers, dice and coin |
 
+## How plumari came about
+
+Until now I needed a separate website for almost every task involving files. Many of them cost money, some seem dubious, and the few good ones are hard to find again next time. That is where the idea for plumari came from: one app that brings these tools together in one place and processes files only on your own device.
+
+plumari was developed with the help of AI, specifically Claude by Anthropic. I study IT, but without this help I could not have built the app in such a short time. I want to be open about that.
+
+I see AI as one more tool, and one that will probably shape the future decisively. How useful it is depends on who uses it and for what purpose. It can churn out any amount of random content, but it can also produce applications that really help in everyday life. It gets risky where the necessary expertise is missing and results are accepted unchecked.
+
+Used responsibly and with a sense of proportion, AI opens up enormous possibilities. plumari is meant to be an example of that.
+
 ## Where the name comes from
 
 *Pluma* is Latin for feather. The *plumarii* take their name from it: they were the embroiderers of ancient Rome, and the word also stands for fabrics with a feather pattern. Many small stitches make one large picture, and that is the idea behind plumari: each tool is small and does one job well, together they cover a lot of ground. plumari is always written in lower case.
