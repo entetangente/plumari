@@ -1,0 +1,8 @@
+The AppImage for Linux brings along libraries of the system it was built on, Ubuntu 22.04, as they come
+from its packages and without changes. The program is linked to them dynamically, so each of them can be
+exchanged: unpack the AppImage with --appimage-extract, replace the file in usr/lib and start AppRun.
+
+The licence of every library is inside the AppImage, in usr/share/doc/<package>/copyright.
+The source code of every package: https://packages.ubuntu.com/jammy/ and https://launchpad.net/ubuntu/jammy
+
+The Debian package contains none of these libraries. It uses the ones of the system.

@@ -47,7 +47,16 @@ fn replaceable() -> bool {
         let Some(place) = exe.ancestors().nth(4) else { return false };
         return tempfile::Builder::new().prefix(".plumari").tempdir_in(place).is_ok();
     }
-    #[cfg(not(target_os = "macos"))]
+    // An AppImage is one file that can be exchanged. What the package manager installed belongs to it.
+    #[cfg(target_os = "linux")]
+    {
+        let Some(place) = std::env::var_os("APPIMAGE").map(PathBuf::from) else { return false };
+        let Some(dir) = place.parent() else { return false };
+        // The new file is written beside the old one.
+        let probe = dir.join(format!(".plumari-{}", std::process::id()));
+        return fs::File::create_new(&probe).and_then(|_| fs::remove_file(&probe)).is_ok();
+    }
+    #[cfg(windows)]
     true
 }
 
@@ -70,6 +79,9 @@ fn install(app: &AppHandle) -> Result<(), String> {
             std::process::exit(0);
         }
     }
+    // The new one would find this one still running, and only bring it to the front.
+    #[cfg(target_os = "linux")]
+    tauri_plugin_single_instance::destroy(app);
     app.restart()
 }
 
@@ -82,7 +94,13 @@ pub fn at_start(app: &AppHandle) {
 pub async fn update_find(app: AppHandle, busy: State<'_, Busy>) -> Result<Found, String> {
     let _one = busy.0.lock().await;
     let updater = app.updater_builder().timeout(Duration::from_secs(30)).build().map_err(|e| e.to_string())?;
-    let Some(mut update) = updater.check().await.map_err(|e| e.to_string())? else {
+    let found = match updater.check().await {
+        // Newer versions exist, but not every one comes out for Linux too.
+        #[cfg(target_os = "linux")]
+        Err(tauri_plugin_updater::Error::TargetNotFound(_) | tauri_plugin_updater::Error::TargetsNotFound(_)) => None,
+        r => r.map_err(|e| e.to_string())?,
+    };
+    let Some(mut update) = found else {
         return Ok(Found { ready: None, stuck: None });
     };
     let version = update.version.clone();

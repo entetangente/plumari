@@ -2,6 +2,7 @@ import { catById, type CatId } from "@/lib/catalog";
 import type { Locale } from "@/lib/i18n";
 
 /** What people call the thing in front of them. */
+const LINUX = /Linux/.test(navigator.platform);
 const PC = /Mac/.test(navigator.platform) ? "Mac" : "PC";
 
 const de = {
@@ -53,7 +54,7 @@ const de = {
   motion: "Bewegung",
   motions: { system: "Lebendig", less: "Ruhig" },
   shortcut: "Schnellsuche über allen Programmen",
-  shortcutHint: "Öffnet ein kleines Fenster, egal in welchem Programm du gerade bist. plumari liest die Zwischenablage nur in diesem Moment, nie im Hintergrund.",
+  shortcutHint: `Öffnet ein kleines Fenster, egal in welchem Programm du gerade bist. plumari liest die Zwischenablage nur in diesem Moment, nie im Hintergrund.${LINUX ? " Reagiert das Kürzel nicht, lege in den Tastatureinstellungen deines Systems eines an, das plumari mit dem Zusatz --quick startet." : ""}`,
   record: "Ändern",
   recording: "Tasten drücken …",
   shortcutFail: "Dieses Kürzel ist schon vergeben oder nicht möglich. Das alte gilt weiter.",
@@ -61,7 +62,7 @@ const de = {
   data: "Deine Daten",
   dataSub: `Alles liegt auf diesem ${PC}. Ins Internet geht die App nur für neue Versionen und, wenn du es willst, einmal für den Download der KI. Deine Daten schickt sie nie mit.`,
   about: "Über plumari",
-  version: (v: string) => `Version ${v}, Testversion`,
+  version: (v: string) => `Version ${v}, ${LINUX ? "Linux, experimentell" : "Testversion"}`,
   licenses: "Lizenzen",
   help: {
     nav: "Hilfe und Ideen",
@@ -70,7 +71,7 @@ const de = {
     drop: { title: "Einfach hineinwerfen", text: "Zieh eine Datei auf die Startseite oder füge Text ein. plumari erkennt den Inhalt und schlägt passende Werkzeuge vor." },
     quick: { title: "Überall suchen", text: (k: string) => `${k} öffnet die Schnellsuche über jedem Programm. Das Kürzel änderst du in den Einstellungen.` },
     saved: { title: "Ergebnisse", text: "Gespeicherte Dateien liegen in deinen Downloads. Vorhandene Dateien werden nie überschrieben." },
-    away: { title: "Schließen und beenden", text: /Mac/.test(navigator.platform) ? "Schließt du das Fenster, bleibt plumari oben in der Menüleiste. Beenden geht dort über den Vogel." : "Schließt du das Fenster, bleibt plumari unten neben der Uhr. Beenden geht dort mit Rechtsklick auf den Vogel." },
+    away: { title: "Schließen und beenden", text: /Mac/.test(navigator.platform) ? "Schließt du das Fenster, bleibt plumari oben in der Menüleiste. Beenden geht dort über den Vogel." : LINUX ? "Schließt du das Fenster, bleibt plumari als Vogel in der Leiste des Systems. Dort kannst du es auch beenden. Zeigt dein System dort keine Programme, beendet das Schließen plumari ganz." : "Schließt du das Fenster, bleibt plumari unten neben der Uhr. Beenden geht dort mit Rechtsklick auf den Vogel." },
     ai: "KI in plumari",
     find: "Wie geht das?",
     findEg: "z. B. PDF zusammenfügen, Prozent, QR-Code",
@@ -105,7 +106,7 @@ const de = {
   updateNone: "Du hast die neueste Version.",
   updateFail: "Das hat nicht geklappt. Besteht eine Verbindung zum Internet?",
   updateReady: (v: string) => `Version ${v} ist bereit.`,
-  updateStuck: (v: string) => `Version ${v} ist da, aber plumari darf sich hier nicht selbst ersetzen. Zieh die App in den Ordner Programme und öffne sie dort.`,
+  updateStuck: (v: string) => LINUX ? `Version ${v} ist da. Lade sie auf der Seite von plumari bei GitHub herunter und installiere sie wie beim ersten Mal.` : `Version ${v} ist da, aber plumari darf sich hier nicht selbst ersetzen. Zieh die App in den Ordner Programme und öffne sie dort.`,
   updateNow: "Neu starten",
   updateLater: "Später",
   updateBroken: "Die neue Version ließ sich nicht installieren. Deine bisherige läuft weiter.",
@@ -124,7 +125,7 @@ const de = {
     press: "Drück sie jetzt einmal.",
     called: "Genau so. Mit Esc geht das kleine Fenster wieder zu.",
     first: "Wobei soll ich dir zuerst helfen?",
-    later: `Schließt du das Fenster, wartet plumari ${/Mac/.test(navigator.platform) ? "oben in der Menüleiste" : "unten neben der Uhr"}. Diesen Rundgang findest du jederzeit in der Hilfe.`,
+    later: `Schließt du das Fenster, wartet plumari ${/Mac/.test(navigator.platform) ? "oben in der Menüleiste" : LINUX ? "in der Leiste deines Systems, falls sie Programme anzeigt" : "unten neben der Uhr"}. Diesen Rundgang findest du jederzeit in der Hilfe.`,
     skip: "Überspringen",
     next: "Weiter",
     go: "Zur Startseite",
@@ -181,7 +182,7 @@ const en: typeof de = {
   motion: "Motion",
   motions: { system: "Lively", less: "Calm" },
   shortcut: "Quick search over every program",
-  shortcutHint: "Opens a small window, whatever program you are in. plumari reads the clipboard only at that moment, never in the background.",
+  shortcutHint: `Opens a small window, whatever program you are in. plumari reads the clipboard only at that moment, never in the background.${LINUX ? " If the shortcut does nothing, add one in the keyboard settings of your system that starts plumari with --quick." : ""}`,
   record: "Change",
   recording: "Press keys …",
   shortcutFail: "This shortcut is taken or not possible. The old one still works.",
@@ -189,7 +190,7 @@ const en: typeof de = {
   data: "Your data",
   dataSub: `Everything is on this ${PC}. The app only goes online for new versions and, if you want it, once to download the AI. It never sends your data along.`,
   about: "About plumari",
-  version: (v) => `Version ${v}, test version`,
+  version: (v) => `Version ${v}, ${LINUX ? "Linux, experimental" : "test version"}`,
   licenses: "Licences",
   help: {
     nav: "Help and ideas",
@@ -198,7 +199,7 @@ const en: typeof de = {
     drop: { title: "Just drop it in", text: "Drop a file on the start page or paste text. plumari sees what it is and suggests the right tools." },
     quick: { title: "Search anywhere", text: (k) => `${k} opens the quick search over any program. You can change the keys in the settings.` },
     saved: { title: "Results", text: "Saved files go to your Downloads. Existing files are never replaced." },
-    away: { title: "Closing and quitting", text: /Mac/.test(navigator.platform) ? "When you close the window, plumari stays in the menu bar at the top. Quit it there with the bird." : "When you close the window, plumari stays next to the clock. Right-click the bird there to quit." },
+    away: { title: "Closing and quitting", text: /Mac/.test(navigator.platform) ? "When you close the window, plumari stays in the menu bar at the top. Quit it there with the bird." : LINUX ? "When you close the window, plumari stays as a bird in the bar of your system. You can quit it there too. If your system shows no programs there, closing the window quits plumari." : "When you close the window, plumari stays next to the clock. Right-click the bird there to quit." },
     ai: "AI in plumari",
     find: "How does it work?",
     findEg: "e.g. merge PDFs, percent, QR code",
@@ -233,7 +234,7 @@ const en: typeof de = {
   updateNone: "You have the latest version.",
   updateFail: "That did not work. Are you connected to the internet?",
   updateReady: (v) => `Version ${v} is ready.`,
-  updateStuck: (v) => `Version ${v} is out, but plumari may not replace itself here. Move the app to the Applications folder and open it there.`,
+  updateStuck: (v) => LINUX ? `Version ${v} is out. Download it from the plumari page on GitHub and install it as you did the first time.` : `Version ${v} is out, but plumari may not replace itself here. Move the app to the Applications folder and open it there.`,
   updateNow: "Restart",
   updateLater: "Later",
   updateBroken: "The new version could not be installed. Your current one keeps working.",
@@ -252,7 +253,7 @@ const en: typeof de = {
     press: "Press them once now.",
     called: "Just like that. Esc closes the small window again.",
     first: "What shall I help you with first?",
-    later: `When you close the window, plumari waits ${/Mac/.test(navigator.platform) ? "in the menu bar at the top" : "beside the clock"}. You can find this tour in the help at any time.`,
+    later: `When you close the window, plumari waits ${/Mac/.test(navigator.platform) ? "in the menu bar at the top" : LINUX ? "in the bar of your system, if it shows programs there" : "beside the clock"}. You can find this tour in the help at any time.`,
     skip: "Skip",
     next: "Next",
     go: "Go to the start page",

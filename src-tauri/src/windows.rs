@@ -29,7 +29,14 @@ pub fn show_quick(app: &AppHandle) {
         .ok()
         .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten())
         .or_else(|| w.primary_monitor().ok().flatten());
-    if let (Some(m), Ok(size)) = (screen, w.outer_size()) {
+    #[cfg(not(target_os = "linux"))]
+    let size = w.outer_size().ok();
+    // GTK does not know the size of a window that was never on the screen, but it never changes.
+    #[cfg(target_os = "linux")]
+    let size = app.config().app.windows.iter().find(|c| c.label == "quick").map(|c| {
+        tauri::LogicalSize::new(c.width, c.height).to_physical::<u32>(screen.as_ref().map_or(1.0, |m| m.scale_factor()))
+    });
+    if let (Some(m), Some(size)) = (screen, size) {
         let x = m.position().x + (m.size().width as i32 - size.width as i32) / 2;
         let y = m.position().y + (m.size().height as f64 * 0.16) as i32;
         let _ = w.set_position(PhysicalPosition::new(x, y));
@@ -50,6 +57,20 @@ fn button_down() -> bool {
     [VK_LBUTTON, VK_RBUTTON].iter().any(|k| unsafe { GetAsyncKeyState(*k as i32) } < 0)
 }
 
+/// Only the main thread may ask on Linux, so the answer comes from there.
+#[cfg(target_os = "linux")]
+fn button_down_from(app: &AppHandle) -> bool {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let _ = app.run_on_main_thread(move || {
+        let _ = tx.send(crate::linux::button_down());
+    });
+    rx.recv().unwrap_or(false)
+}
+#[cfg(not(target_os = "linux"))]
+fn button_down_from(_app: &AppHandle) -> bool {
+    button_down()
+}
+
 fn pointer_in(app: &AppHandle, w: &WebviewWindow) -> bool {
     let (Ok(p), Ok(at), Ok(size)) = (app.cursor_position(), w.outer_position(), w.outer_size()) else { return false };
     let (x, y) = (p.x - at.x as f64, p.y - at.y as f64);
@@ -60,13 +81,13 @@ fn pointer_in(app: &AppHandle, w: &WebviewWindow) -> bool {
 /// beginning of a file being dragged here, so it waits for the button to be let go.
 pub fn left_quick(app: &AppHandle) {
     let Some(w) = app.get_webview_window("quick") else { return };
-    if !button_down() {
+    if !button_down_from(app) {
         let _ = w.hide();
         return;
     }
     let app = app.clone();
     std::thread::spawn(move || {
-        while button_down() {
+        while button_down_from(&app) {
             std::thread::sleep(Duration::from_millis(30));
         }
         if !w.is_visible().unwrap_or(false) || w.is_focused().unwrap_or(false) {
@@ -91,7 +112,7 @@ fn focus_quick(w: &WebviewWindow) {
     }
 }
 
-fn toggle_quick(app: &AppHandle) {
+pub fn toggle_quick(app: &AppHandle) {
     match app.get_webview_window("quick") {
         Some(w) if w.is_visible().unwrap_or(false) => {
             let _ = w.hide();

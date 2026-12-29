@@ -12,6 +12,7 @@
     "app:dev": "tauri dev",
     "app:build": "sh scripts/build-app.sh",
     "app:build:win": "sh scripts/build-win.sh",
+    "app:build:linux": "sh scripts/build-linux.sh",
     "app:test": "sh scripts/test-app.sh",
     "app:release": "sh scripts/release.sh"
   },

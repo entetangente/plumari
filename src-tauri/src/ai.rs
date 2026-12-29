@@ -17,7 +17,9 @@ static WEIGHTS: Part = Part {
 const ENGINE: Option<&Part> = Some(&Part { url: "https://github.com/ggml-org/llama.cpp/releases/download/b12939/llama-b12939-bin-macos-arm64.tar.gz", bytes: 17_064_534, sha256: "040040768b96fb282c6529b8df45d4b09e63bfb94e895d550c2ef1bf3143a917" });
 #[cfg(all(windows, target_arch = "x86_64"))]
 const ENGINE: Option<&Part> = Some(&Part { url: "https://github.com/ggml-org/llama.cpp/releases/download/b12939/llama-b12939-bin-win-cpu-x64.zip", bytes: 25_586_205, sha256: "68a6b1fa1c3ed2ee6e0944fb2b377b6f751c6f6942d45d12ba186773332978be" });
-#[cfg(not(any(all(target_os = "macos", target_arch = "aarch64"), all(windows, target_arch = "x86_64"))))]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+const ENGINE: Option<&Part> = Some(&Part { url: "https://github.com/ggml-org/llama.cpp/releases/download/b12939/llama-b12939-bin-ubuntu-x64.tar.gz", bytes: 23_748_482, sha256: "eebe8be35ecdb31d4c34ee1c80bcc3e8b197c5373874a37818e170d60679cdd6" });
+#[cfg(not(any(all(target_os = "macos", target_arch = "aarch64"), all(any(windows, target_os = "linux"), target_arch = "x86_64"))))]
 const ENGINE: Option<&Part> = None;
 
 /// Known to Tauri from the first moment, filled by start(). On Windows the page already runs and asks

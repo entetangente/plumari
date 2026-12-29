@@ -6,7 +6,7 @@ import { Field, Textarea } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import { usePref } from "@/platform/prefs";
 import { LiveBird } from "~/live-bird";
-import { native, windows } from "~/native";
+import { linux, native, windows } from "~/native";
 import { S } from "~/strings";
 import pkg from "../package.json";
 
@@ -24,7 +24,7 @@ export function Idea() {
     d.where !== undefined && `**${s.where}** ${s.places[d.where]}`,
     `**${s.help}**\n${help}`,
     d.today.trim() && `**${s.today}**\n${d.today.trim()}`,
-    `plumari ${pkg.version}, ${windows ? "Windows" : "Mac"}`,
+    `plumari ${pkg.version}, ${linux ? "Linux" : windows ? "Windows" : "Mac"}`,
   ].filter(Boolean).join("\n\n");
 
   const copy = () => navigator.clipboard.writeText(`${title}\n\n${text}`);

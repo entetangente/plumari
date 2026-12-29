@@ -51,8 +51,8 @@ for (const [name, text] of Object.entries(INSIDE)) {
 }
 
 const own = join(homedir(), ".cargo/bin/cargo");
-// Both systems, so the Mac and the Windows version show the same, complete list.
-const platforms = ["aarch64-apple-darwin", "x86_64-pc-windows-gnu"].flatMap((p) => ["--filter-platform", p]);
+// All systems, so every version shows the same, complete list.
+const platforms = ["aarch64-apple-darwin", "x86_64-pc-windows-gnu", "x86_64-unknown-linux-gnu"].flatMap((p) => ["--filter-platform", p]);
 const args = ["metadata", "--format-version", "1", "--locked", ...platforms, "--manifest-path", join(root, "src-tauri/Cargo.toml")];
 const meta = JSON.parse(execFileSync(existsSync(own) ? own : "cargo", args, { maxBuffer: 1 << 28, env: { ...process.env, PATH: `${dirname(own)}:${process.env.PATH}` } }));
 // Only what is linked into the app: normal dependencies, not build scripts or tests.

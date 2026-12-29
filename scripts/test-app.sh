@@ -10,6 +10,10 @@ if [ "$1" = win ]; then
   cp "src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis/plumari Test_"*-setup.exe release/test/plumari-test-setup.exe
   exit
 fi
+if [ "$1" = linux ]; then
+  sh scripts/build-linux.sh --config src-tauri/tauri.test.conf.json
+  exit
+fi
 rm -rf src-tauri/target/release/bundle/macos
 sh scripts/build-app.sh --bundles app --config src-tauri/tauri.test.conf.json
 pkill -x plumari-test && sleep 1 || true

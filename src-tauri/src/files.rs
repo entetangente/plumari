@@ -50,7 +50,9 @@ fn create(dir: &Path, name: &str) -> std::io::Result<(File, PathBuf)> {
 
 #[tauri::command]
 pub fn save_begin(app: AppHandle, saves: State<Saves>, name: String) -> Result<u32, String> {
-    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
+    // Smaller Linux desktops name no such folder.
+    let dir = app.path().download_dir().or_else(|_| app.path().home_dir().map(|h| h.join("Downloads"))).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = create(&dir, &clean(&name)).map_err(|e| e.to_string())?;
     let id = saves.next.fetch_add(1, Ordering::Relaxed);
     saves.open.lock().unwrap().insert(id, file);
@@ -94,7 +96,7 @@ pub fn reveal(saves: State<Saves>, path: PathBuf) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     let run = Command::new("explorer").arg("/select,").arg(&path).spawn();
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let run = Command::new("xdg-open").arg(path.parent().unwrap_or(&path)).spawn();
+    let run = crate::linux::outside(&mut Command::new("xdg-open")).arg(path.parent().unwrap_or(&path)).spawn();
     run.map(|_| ()).map_err(|e| e.to_string())
 }
 

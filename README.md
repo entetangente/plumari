@@ -175,6 +175,10 @@ Fehlt auf dem PC die Komponente WebView2 von Microsoft, lädt der Installer sie 
 2. plumari einmal öffnen und die Meldung schließen.
 3. In den **Systemeinstellungen** unter **Datenschutz & Sicherheit** auf **Dennoch öffnen** klicken.
 
+### Linux (experimentell)
+
+Eine erste Fassung für Ubuntu, Debian, Mint und andere Systeme liegt in einer [eigenen Vorabversion](../../releases/tag/v0.9.0-linux-experimental). Dort steht auch, was noch nicht geht.
+
 Lade plumari nur von dieser Seite herunter.
 
 ## Deine Daten

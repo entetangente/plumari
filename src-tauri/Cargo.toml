@@ -14,7 +14,7 @@ crate-type = ["rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon", "macos-private-api", "image-png"] }
+tauri = { version = "2", features = ["macos-private-api", "image-png"] }
 tauri-plugin-clipboard-manager = "2"
 tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
@@ -36,6 +36,16 @@ objc2-foundation = "0.3"
 tempfile = "3.27.0"
 block2 = "0.6"
 objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "bitflags", "block2", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationTrigger", "UNUserNotificationCenter"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+# The tray, see tray/Cargo.toml.
+plumari-tray = { path = "tray" }
+
+# The tray of Tauri needs libayatana-indicator on Linux, which is GPL and could not be part of the AppImage.
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.4", default-features = false, features = ["blocking", "zruntime"] }
+gtk = "0.19"
+tauri-plugin-single-instance = "2"
 
 [target.'cfg(windows)'.dependencies]
 tauri-plugin-single-instance = "2"

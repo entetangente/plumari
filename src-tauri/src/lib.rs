@@ -4,6 +4,8 @@
 mod ai;
 mod files;
 mod idea;
+#[cfg(target_os = "linux")]
+mod linux;
 mod model;
 mod notify;
 #[cfg(target_os = "macos")]
@@ -16,20 +18,31 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
     time::Duration,
 };
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+#[cfg(not(target_os = "linux"))]
 use tauri::{
     menu::{MenuBuilder, MenuItem},
     tray::TrayIconBuilder,
-    AppHandle, Emitter, Manager, WindowEvent, Wry,
+    Wry,
 };
+#[cfg(not(target_os = "linux"))]
+use plumari_tray as _;
 #[cfg(target_os = "macos")]
 use tauri::menu::{Menu, PredefinedMenuItem, SubmenuBuilder};
 
+#[cfg(not(target_os = "linux"))]
 struct Labels {
     quick: MenuItem<Wry>,
     open: MenuItem<Wry>,
     quit: MenuItem<Wry>,
 }
 
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn set_labels(app: AppHandle, quick: String, open: String, quit: String) {
+    linux::label_tray(&app, [quick, open, quit]);
+}
+#[cfg(not(target_os = "linux"))]
 #[tauri::command]
 fn set_labels(labels: tauri::State<Labels>, quick: String, open: String, quit: String) {
     let _ = labels.quick.set_text(quick);
@@ -94,11 +107,57 @@ fn on_menu(app: &AppHandle, id: &str) {
     }
 }
 
+/// The bird in the menu bar or beside the clock.
+#[cfg(not(target_os = "linux"))]
+fn tray(app: &tauri::App, test: bool) -> tauri::Result<()> {
+    let quick = MenuItem::with_id(app, "quick", "Schnellsuche", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "plumari öffnen", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "plumari beenden", true, None::<&str>)?;
+    let menu = MenuBuilder::new(app).items(&[&quick, &open]).separator().item(&quit).build()?;
+    app.manage(Labels { quick, open, quit });
+    let tray = TrayIconBuilder::with_id("bird");
+    #[cfg(target_os = "macos")]
+    let tray = tray
+        .icon_templated(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
+        .title(if test { "Test" } else { "" });
+    // Beside the clock on Windows: the bird in colour, one click opens plumari, the right button the menu.
+    #[cfg(not(target_os = "macos"))]
+    let tray = tray
+        .icon(if test {
+            tauri::image::Image::from_bytes(include_bytes!("../icons/test/32x32.png"))?
+        } else {
+            tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?
+        })
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, event| {
+            if let tauri::tray::TrayIconEvent::Click {
+                button: tauri::tray::MouseButton::Left,
+                button_state: tauri::tray::MouseButtonState::Up,
+                ..
+            } = event
+            {
+                windows::show_main(tray.app_handle());
+            }
+        });
+    tray
+        .tooltip(if test { "plumari Test" } else { "plumari" })
+        .menu(&menu)
+        .build(app)?;
+    Ok(())
+}
+
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    linux::prepare();
     let app = tauri::Builder::default();
     // Opening plumari again shows the one that is already running. macOS does this by itself.
-    #[cfg(windows)]
-    let app = app.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+    #[cfg(not(target_os = "macos"))]
+    let app = app.plugin(tauri_plugin_single_instance::init(|app, _args, _| {
+        // Wayland gives no program a shortcut of its own. There people set one in the system that runs this.
+        #[cfg(target_os = "linux")]
+        if _args.iter().any(|a| a == "--quick") {
+            return windows::toggle_quick(app);
+        }
         let away = app.get_webview_window("main").is_some_and(|w| !w.is_visible().unwrap_or(true));
         windows::show_main(app);
         // For the person this is a start like any other, so the bird hatches again.
@@ -156,39 +215,10 @@ pub fn run() {
                 panel::make(&w);
             }
 
-            let quick = MenuItem::with_id(app, "quick", "Schnellsuche", true, None::<&str>)?;
-            let open = MenuItem::with_id(app, "open", "plumari öffnen", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "plumari beenden", true, None::<&str>)?;
-            let menu = MenuBuilder::new(app).items(&[&quick, &open]).separator().item(&quit).build()?;
-            app.manage(Labels { quick, open, quit });
-            let tray = TrayIconBuilder::with_id("bird");
-            #[cfg(target_os = "macos")]
-            let tray = tray
-                .icon_templated(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
-                .title(if test { "Test" } else { "" });
-            // Beside the clock on Windows: the bird in colour, one click opens plumari, the right button the menu.
-            #[cfg(not(target_os = "macos"))]
-            let tray = tray
-                .icon(if test {
-                    tauri::image::Image::from_bytes(include_bytes!("../icons/test/32x32.png"))?
-                } else {
-                    tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?
-                })
-                .show_menu_on_left_click(false)
-                .on_tray_icon_event(|tray, event| {
-                    if let tauri::tray::TrayIconEvent::Click {
-                        button: tauri::tray::MouseButton::Left,
-                        button_state: tauri::tray::MouseButtonState::Up,
-                        ..
-                    } = event
-                    {
-                        windows::show_main(tray.app_handle());
-                    }
-                });
-            tray
-                .tooltip(if test { "plumari Test" } else { "plumari" })
-                .menu(&menu)
-                .build(app)?;
+            #[cfg(target_os = "linux")]
+            linux::tray(&handle, test);
+            #[cfg(not(target_os = "linux"))]
+            tray(app, test)?;
             // Should the page ever fail to report, the window still opens.
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_secs(4));
@@ -200,6 +230,11 @@ pub fn run() {
         .on_window_event(|window, event| match event {
             // Closing puts plumari away. It stays in the menu bar, ready for the shortcut.
             WindowEvent::CloseRequested { api, .. } => {
+                // Without a tray nothing would show that plumari is still there, and nothing could end it.
+                #[cfg(target_os = "linux")]
+                if window.label() == "main" && !linux::has_tray() {
+                    return window.app_handle().exit(0);
+                }
                 api.prevent_close();
                 let _ = window.hide();
             }

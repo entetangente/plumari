@@ -1,0 +1,13 @@
+# Only switches on the tray of Tauri, for macOS and Windows. Written directly into the app's
+# Cargo.toml, the bundler would count the feature for Linux too and ask for a GPL library (tauri#16250).
+[package]
+name = "plumari-tray"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }

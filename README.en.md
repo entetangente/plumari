@@ -162,6 +162,7 @@ Get the files from [Releases](../../releases/latest). plumari is not signed yet,
 
 - **Windows 10 and 11 (64-bit):** run `plumari_…_x64-setup.exe`. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**. The installer fetches Microsoft's WebView2 if your PC does not have it.
 - **Mac with Apple silicon (macOS 14 or later):** unzip `plumari_…_mac-apple-silicon.zip`, move plumari to **Applications** and open it once. Then choose **Open Anyway** in **System Settings**, **Privacy & Security**.
+- **Linux (experimental):** a first version for Ubuntu, Debian, Mint and other systems is in a [pre-release of its own](../../releases/tag/v0.9.0-linux-experimental). It also says what does not work yet.
 
 ## Your data
 

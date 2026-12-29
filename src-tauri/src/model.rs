@@ -295,7 +295,7 @@ impl Model {
             let _ = fs::remove_file(pack);
         }
         // Windows without the Visual C++ runtime cannot start it, for example.
-        if !quiet(Command::new(self.program().ok_or(Why::Start)?).arg("--version").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())).status().is_ok_and(|s| s.success()) {
+        if !runner(&self.program().ok_or(Why::Start)?).arg("--version").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success()) {
             return Err(Why::Start);
         }
         if !self.there() {
@@ -456,10 +456,10 @@ impl Model {
         let key = (0..2).map(|_| format!("{:016x}", RandomState::new().build_hasher().finish())).collect::<String>();
         fs::create_dir_all(&self.own).map_err(|e| e.to_string())?;
         let log = File::create(self.own.join("engine.log")).map_err(|e| e.to_string())?;
-        let mut cmd = Command::new(&program);
+        let mut cmd = runner(&program);
         cmd.arg("-m").arg(self.weights()).args(["--host", "127.0.0.1", "--port", &port.to_string(), "-c", CONTEXT, "-np", "1", "--reasoning-budget", "0", "--slot-save-path"]).arg(&self.dir);
         cmd.env("LLAMA_API_KEY", &key).current_dir(program.parent().unwrap_or(&self.dir)).stdin(Stdio::null()).stdout(Stdio::null()).stderr(log);
-        let mut child = quiet(&mut cmd).spawn().map_err(|e| e.to_string())?;
+        let mut child = cmd.spawn().map_err(|e| e.to_string())?;
         let _ = fs::write(self.own.join("engine.pid"), child.id().to_string());
         #[cfg(windows)]
         tie(&child);
@@ -544,10 +544,20 @@ fn checksum(p: &Path) -> std::io::Result<String> {
     }
 }
 
-/// No black window on Windows.
+/// No black window on Windows, no libraries of the AppImage on Linux.
 fn quiet(c: &mut Command) -> &mut Command {
+    #[cfg(target_os = "linux")]
+    crate::linux::outside(c);
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(c, windows_sys::Win32::System::Threading::CREATE_NO_WINDOW | windows_sys::Win32::System::Threading::BELOW_NORMAL_PRIORITY_CLASS);
+    c
+}
+
+fn runner(program: &Path) -> Command {
+    let mut c = Command::new(program);
+    quiet(&mut c);
+    #[cfg(target_os = "linux")]
+    crate::linux::lend(&mut c);
     c
 }
 
@@ -580,8 +590,8 @@ fn memory() -> Option<u64> {
         m.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
         return (GlobalMemoryStatusEx(&mut m) != 0).then_some(m.ullTotalPhys);
     }
-    #[cfg(not(any(target_os = "macos", windows)))]
-    None
+    #[cfg(target_os = "linux")]
+    return fs::read_to_string("/proc/meminfo").ok()?.lines().find_map(|l| l.strip_prefix("MemTotal:"))?.split_whitespace().next()?.parse::<u64>().ok().map(|k| k * 1024);
 }
 
 /// Free bytes on the disk that holds this folder, or its nearest parent that exists.

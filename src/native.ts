@@ -3,7 +3,9 @@ import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 
 /** Everything the app asks the system for goes through here. In a plain browser it falls back, for development. */
 export const native = isTauri();
+/** Windows and Linux: the app draws the window buttons itself. */
 export const windows = native && !/Mac/.test(navigator.platform);
+export const linux = /Linux/.test(navigator.platform);
 
 /** Small sign that something worked. The bird answers it. */
 export type Mood = "happy" | "saved";

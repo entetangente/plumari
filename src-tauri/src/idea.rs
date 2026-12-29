@@ -29,7 +29,7 @@ pub fn open_idea(title: String, body: String) -> Result<bool, String> {
     #[cfg(target_os = "windows")]
     let run = Command::new("rundll32").arg("url.dll,FileProtocolHandler").arg(url.as_str()).spawn();
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let run = Command::new("xdg-open").arg(url.as_str()).spawn();
+    let run = crate::linux::outside(&mut Command::new("xdg-open")).arg(url.as_str()).spawn();
     run.map(|_| fits).map_err(|e| e.to_string())
 }
 

@@ -121,16 +121,21 @@ mod system {
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(target_os = "linux")]
 mod system {
+    use crate::{linux, windows};
     use tauri::AppHandle;
-    pub fn start(_app: &AppHandle) {}
+    pub fn start(app: &AppHandle) {
+        let back = app.clone();
+        linux::on_note(move || windows::show_main(&back));
+    }
+    /// As on Windows, the system has the switch for this.
     pub fn allowed() -> &'static str {
-        "denied"
+        "granted"
     }
     pub fn ask() {}
-    pub fn show(_app: &AppHandle, _title: &str, _body: &str) -> Result<(), String> {
-        Ok(())
+    pub fn show(_app: &AppHandle, title: &str, body: &str) -> Result<(), String> {
+        linux::note(title, body)
     }
 }
 

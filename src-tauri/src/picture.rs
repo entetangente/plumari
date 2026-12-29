@@ -67,6 +67,11 @@ fn put(app: &tauri::AppHandle, png: &[u8]) -> Result<(), String> {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn put(_app: &tauri::AppHandle, png: &[u8]) -> Result<(), String> {
+    crate::linux::copy_png(png)
+}
+
 /// Pixels per metre, which stand right behind the head of the file.
 #[cfg(any(windows, test))]
 fn density(png: &[u8]) -> u32 {
