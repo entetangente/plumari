@@ -5,14 +5,20 @@
 <h1 align="center">plumari</h1>
 
 <p align="center">
-  61 small tools in one app for Mac and Windows.<br>
+  61 small tools in one app for Mac, Windows and Linux (experimental).<br>
   No account, no uploads, your data stays with you.
 </p>
 
 <p align="center"><i>Small tools. Big possibilities.</i></p>
 
 <p align="center">
-  <a href="../../releases/latest"><b>Download</b></a> ·
+  <b>Download:</b>
+  <a href="../../releases/latest"><b>Mac</b></a> ·
+  <a href="../../releases/latest"><b>Windows</b></a> ·
+  <a href="../../releases/tag/v0.9.0-linux-experimental"><b>Linux (experimental)</b></a>
+</p>
+
+<p align="center">
   <a href="README.md">Deutsch</a>
 </p>
 
@@ -158,11 +164,11 @@ The logo began as a single feather and grew into the bird. Its body is the same 
 
 ## Install
 
-Get the files from [Releases](../../releases/latest). plumari is not signed yet, so the system asks when you open it for the first time.
+Get the files for Mac and Windows from [Releases](../../releases/latest), those for Linux [here](../../releases/tag/v0.9.0-linux-experimental). plumari is not signed yet, so the system asks when you open it for the first time.
 
 - **Windows 10 and 11 (64-bit):** run `plumari_…_x64-setup.exe`. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**. The installer fetches Microsoft's WebView2 if your PC does not have it.
 - **Mac with Apple silicon (macOS 14 or later):** unzip `plumari_…_mac-apple-silicon.zip`, move plumari to **Applications** and open it once. Then choose **Open Anyway** in **System Settings**, **Privacy & Security**.
-- **Linux (experimental):** a first version for Ubuntu, Debian, Mint and other systems is in a [pre-release of its own](../../releases/tag/v0.9.0-linux-experimental). It also says what does not work yet.
+- **Linux (experimental):** on Ubuntu 22.04, Debian 13, Linux Mint 21 or later, download the [.deb](../../releases/download/v0.9.0-linux-experimental/plumari_0.9.0_linux_x64.deb) and double-click it. On other systems such as Fedora or Arch, download the [AppImage](../../releases/download/v0.9.0-linux-experimental/plumari_0.9.0_linux_x64.AppImage), allow it to run in the properties of the file and double-click it. Both need a 64-bit computer with Intel or AMD. So far this version has only run on virtual systems. [Its page](../../releases/tag/v0.9.0-linux-experimental) says what does not work yet.
 
 ## Your data
 

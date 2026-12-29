@@ -5,17 +5,23 @@
 <h1 align="center">plumari</h1>
 
 <p align="center">
-  61 kleine Werkzeuge in einer App für Mac und Windows.<br>
+  61 kleine Werkzeuge in einer App für Mac, Windows und Linux (experimentell).<br>
   Ohne Konto, ohne Hochladen, deine Daten bleiben bei dir.
 </p>
 
 <p align="center">
   <i>Small tools. Big possibilities.</i><br>
-  61 small tools in one app for Mac and Windows. No account, no uploads, your data stays with you. <a href="README.en.md">Read this in English</a>
+  61 small tools in one app for Mac, Windows and Linux (experimental). No account, no uploads, your data stays with you. <a href="README.en.md">Read this in English</a>
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><b>Herunterladen</b></a> ·
+  <b>Herunterladen:</b>
+  <a href="../../releases/latest"><b>Mac</b></a> ·
+  <a href="../../releases/latest"><b>Windows</b></a> ·
+  <a href="../../releases/tag/v0.9.0-linux-experimental"><b>Linux (experimentell)</b></a>
+</p>
+
+<p align="center">
   <a href="README.en.md"><b>English</b></a> ·
   <a href="docs/ENTWICKLUNG.md">Selbst bauen</a>
 </p>
@@ -160,7 +166,7 @@ Das Logo war zuerst eine einzelne Feder, daraus wurde der Vogel. Sein Körper is
 
 ## Installieren
 
-Die Dateien liegen unter [Releases](../../releases/latest). plumari ist noch jung und nicht signiert, deshalb fragt das System beim ersten Öffnen nach.
+Die Dateien für Mac und Windows liegen unter [Releases](../../releases/latest), die für Linux [hier](../../releases/tag/v0.9.0-linux-experimental). plumari ist noch jung und nicht signiert, deshalb fragt das System beim ersten Öffnen nach.
 
 ### Windows 10 und 11 (64 Bit)
 
@@ -177,7 +183,10 @@ Fehlt auf dem PC die Komponente WebView2 von Microsoft, lädt der Installer sie 
 
 ### Linux (experimentell)
 
-Eine erste Fassung für Ubuntu, Debian, Mint und andere Systeme liegt in einer [eigenen Vorabversion](../../releases/tag/v0.9.0-linux-experimental). Dort steht auch, was noch nicht geht.
+- **Ubuntu ab 22.04, Debian ab 13, Linux Mint ab 21:** [.deb herunterladen](../../releases/download/v0.9.0-linux-experimental/plumari_0.9.0_linux_x64.deb) und doppelklicken.
+- **Andere Systeme (etwa Fedora, Arch):** [AppImage herunterladen](../../releases/download/v0.9.0-linux-experimental/plumari_0.9.0_linux_x64.AppImage), in den Eigenschaften der Datei das Ausführen erlauben und doppelklicken.
+
+Beide brauchen einen 64-Bit-Computer mit Intel oder AMD. Die Linux-Version lief bisher nur auf virtuellen Systemen. Was noch nicht geht, steht [auf ihrer Seite](../../releases/tag/v0.9.0-linux-experimental).
 
 Lade plumari nur von dieser Seite herunter.
 
