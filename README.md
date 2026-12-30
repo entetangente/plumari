@@ -47,7 +47,7 @@ Du weißt, was du erledigen willst, aber nicht, womit? Unter dem Eingabefeld ste
 
 ## Schnellsuche
 
-`Alt + Umschalt + Leertaste` (auf dem Mac `⌥ ⇧ Leertaste`) öffnet ein kleines Fenster über jedem Programm. Es erkennt, was gerade in der Zwischenablage liegt. Die Zwischenablage wird nur in diesem Moment gelesen, nie im Hintergrund. Rechnungen wie `19 % von 250` beantwortet es sofort, Werkzeuge und Aufgaben findet es nach Stichwort. Auch Dateien kannst du hineinziehen, sie öffnen sich dann im passenden Werkzeug. Das Tastenkürzel lässt sich in den Einstellungen ändern.
+`Alt + Umschalt + Leertaste` (auf dem Mac `⌥ ⇧ Leertaste`) öffnet ein kleines Fenster über jedem Programm. Es erkennt, was gerade in der Zwischenablage liegt. Die Zwischenablage wird nur in diesem Moment gelesen, nie im Hintergrund. Rechnungen wie `19 % von 250` beantwortet es sofort. Werkzeuge und einzelne Funktionen findet es auch mit Tippfehlern oder in ganzen Sätzen, etwa `pdf kompremieren` oder `heic in jpg`. Kann plumari etwas nicht, sagt es das. Auch Dateien kannst du hineinziehen, sie öffnen sich dann im passenden Werkzeug. Das Tastenkürzel lässt sich in den Einstellungen ändern.
 
 <p align="center">
   <img src="docs/schnellsuche.png" width="640" alt="Schnellsuche: Bei wlan erscheint die Aufgabe WLAN für Gäste als QR-Code">

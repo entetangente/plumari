@@ -43,7 +43,7 @@ You know what you want to get done, but not which tool does it? Below the input 
 
 ## Quick search
 
-`Alt + Shift + Space` (`⌥ ⇧ Space` on the Mac) opens a small window over any program. It sees what is on your clipboard, but only reads it at that moment, never in the background. It answers sums like `19 % of 250` at once and finds tools and tasks by keyword. You can also drop files on it, and they open in the right tool. The keys can be changed in the settings.
+`Alt + Shift + Space` (`⌥ ⇧ Space` on the Mac) opens a small window over any program. It sees what is on your clipboard, but only reads it at that moment, never in the background. It answers sums like `19 % of 250` at once. It finds tools and single functions even with typos or in whole sentences, such as `compres pdf` or `heic to jpg`. If plumari cannot do something, it says so. You can also drop files on it, and they open in the right tool. The keys can be changed in the settings.
 
 <p align="center">
   <img src="docs/en/schnellsuche.png" width="640" alt="Quick search: wifi brings up the task Wi-Fi for guests as a QR code">
