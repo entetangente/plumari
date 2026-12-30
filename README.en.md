@@ -20,6 +20,10 @@
 </p>
 
 <p align="center">
+  <a href="https://apps.microsoft.com/detail/9NGB3RSL7SRW?hl=en-us"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get plumari from the Microsoft Store"></a>
+</p>
+
+<p align="center">
   <a href="README.md">Deutsch</a>
 </p>
 

@@ -23,6 +23,10 @@
 </p>
 
 <p align="center">
+  <a href="https://apps.microsoft.com/detail/9NGB3RSL7SRW?hl=de&amp;gl=DE"><img src="https://get.microsoft.com/images/de%20dark.svg" width="200" alt="plumari im Microsoft Store herunterladen"></a>
+</p>
+
+<p align="center">
   <a href="README.en.md"><b>English</b></a> ·
   <a href="docs/ENTWICKLUNG.md">Selbst bauen</a>
 </p>
