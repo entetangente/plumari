@@ -14,7 +14,8 @@
 <p align="center">
   <b>Download:</b>
   <a href="../../releases/latest"><b>Mac</b></a> ·
-  <a href="../../releases/latest"><b>Windows</b></a> ·
+  <a href="https://apps.microsoft.com/detail/9NGB3RSL7SRW?hl=en-us"><b>Windows (Microsoft Store)</b></a> ·
+  <a href="../../releases/latest"><b>Windows (installer)</b></a> ·
   <a href="../../releases/tag/v0.9.0-linux-experimental"><b>Linux (experimental)</b></a>
 </p>
 
@@ -164,15 +165,16 @@ The logo began as a single feather and grew into the bird. Its body is the same 
 
 ## Install
 
-Get the files for Mac and Windows from [Releases](../../releases/latest), those for Linux [here](../../releases/tag/v0.9.0-linux-experimental). plumari is not signed yet, so the system asks when you open it for the first time.
+Get the files for Mac and Windows from [Releases](../../releases/latest), those for Linux [here](../../releases/tag/v0.9.0-linux-experimental). These files are not signed, so the system asks when you open plumari for the first time.
 
-- **Windows 10 and 11 (64-bit):** run `plumari_…_x64-setup.exe`. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**. The installer fetches Microsoft's WebView2 if your PC does not have it.
+- **Windows 10 and 11 (64-bit), Microsoft Store:** the easiest way is the [Microsoft Store](https://apps.microsoft.com/detail/9NGB3RSL7SRW?hl=en-us). There is no warning, and the Store keeps plumari up to date. New versions often arrive there a little later, because Microsoft reviews them first. The Store version has its own settings and takes over nothing from an installation from GitHub.
+- **Windows 10 and 11 (64-bit), installer:** run `plumari_…_x64-setup.exe`. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**. The installer fetches Microsoft's WebView2 if your PC does not have it.
 - **Mac with Apple silicon (macOS 14 or later):** unzip `plumari_…_mac-apple-silicon.zip`, move plumari to **Applications** and open it once. Then choose **Open Anyway** in **System Settings**, **Privacy & Security**.
 - **Linux (experimental):** on Ubuntu 22.04, Debian 13, Linux Mint 21 or later, download the [.deb](../../releases/download/v0.9.0-linux-experimental/plumari_0.9.0_linux_x64.deb) and double-click it. On other systems such as Fedora or Arch, download the [AppImage](../../releases/download/v0.9.0-linux-experimental/plumari_0.9.0_linux_x64.AppImage), allow it to run in the properties of the file and double-click it. Both need a 64-bit computer with Intel or AMD. So far this version has only run on virtual systems. [Its page](../../releases/tag/v0.9.0-linux-experimental) says what does not work yet.
 
 ## Your data
 
-Everything is processed on your device, and a fixed rule in the app keeps the tools off the internet. The update check goes online: plumari asks GitHub for a new version, downloads it and installs it at the next start. GitHub sees your IP address, as with any page visit. You can switch this off in the settings. The AI for freely worded rules is only downloaded after your click, from Hugging Face and GitHub, who see your IP address too. Your texts and files are never sent along. Results go to your **Downloads** folder and never replace existing files. You can export or delete everything in the settings.
+Everything is processed on your device, and a fixed rule in the app keeps the tools off the internet. The update check goes online: plumari asks GitHub for a new version, downloads it and installs it at the next start. GitHub sees your IP address, as with any page visit. You can switch this off in the settings. The version from the Microsoft Store does not ask GitHub, it gets updates from the Store. The AI for freely worded rules is only downloaded after your click, from Hugging Face and GitHub, who see your IP address too. Your texts and files are never sent along. Results go to your **Downloads** folder and never replace existing files. You can export or delete everything in the settings.
 
 ## Ideas and problems
 

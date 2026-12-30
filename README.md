@@ -17,7 +17,8 @@
 <p align="center">
   <b>Herunterladen:</b>
   <a href="../../releases/latest"><b>Mac</b></a> ·
-  <a href="../../releases/latest"><b>Windows</b></a> ·
+  <a href="https://apps.microsoft.com/detail/9NGB3RSL7SRW?hl=de&amp;gl=DE"><b>Windows (Microsoft Store)</b></a> ·
+  <a href="../../releases/latest"><b>Windows (Installer)</b></a> ·
   <a href="../../releases/tag/v0.9.0-linux-experimental"><b>Linux (experimentell)</b></a>
 </p>
 
@@ -166,9 +167,13 @@ Das Logo war zuerst eine einzelne Feder, daraus wurde der Vogel. Sein Körper is
 
 ## Installieren
 
-Die Dateien für Mac und Windows liegen unter [Releases](../../releases/latest), die für Linux [hier](../../releases/tag/v0.9.0-linux-experimental). plumari ist noch jung und nicht signiert, deshalb fragt das System beim ersten Öffnen nach.
+Die Dateien für Mac und Windows liegen unter [Releases](../../releases/latest), die für Linux [hier](../../releases/tag/v0.9.0-linux-experimental). Diese Dateien sind nicht signiert, deshalb fragt das System beim ersten Öffnen nach.
 
 ### Windows 10 und 11 (64 Bit)
+
+**Am einfachsten über den [Microsoft Store](https://apps.microsoft.com/detail/9NGB3RSL7SRW?hl=de&gl=DE):** Dort erscheint keine Warnung, und der Store hält plumari aktuell. Neue Versionen kommen dort oft etwas später an als hier, weil Microsoft sie erst prüft. Die Store-Version hat eigene Einstellungen und übernimmt nichts aus einer Installation von GitHub.
+
+**Mit dem Installer von GitHub:**
 
 1. `plumari_…_x64-setup.exe` herunterladen und doppelklicken. Administratorrechte sind nicht nötig.
 2. Erscheint „Der Computer wurde durch Windows geschützt“, auf **Weitere Informationen** und dann auf **Trotzdem ausführen** klicken.
@@ -193,7 +198,7 @@ Lade plumari nur von dieser Seite herunter.
 ## Deine Daten
 
 - Alles wird auf deinem Gerät verarbeitet. Die Werkzeuge haben keinen Zugang zum Internet, das sperrt eine feste Regel in der App.
-- Ins Internet geht die Suche nach Updates: plumari fragt bei GitHub nach einer neuen Version und lädt sie herunter. GitHub sieht dabei wie bei jedem Seitenaufruf deine IP-Adresse. In den Einstellungen kannst du das ausschalten.
+- Ins Internet geht die Suche nach Updates: plumari fragt bei GitHub nach einer neuen Version und lädt sie herunter. GitHub sieht dabei wie bei jedem Seitenaufruf deine IP-Adresse. In den Einstellungen kannst du das ausschalten. Die Version aus dem Microsoft Store fragt nicht bei GitHub, sie bekommt Updates vom Store.
 - Die KI für frei formulierte Regeln lädt plumari nur nach deinem Klick, von Hugging Face und GitHub. Auch sie sehen dabei deine IP-Adresse. Deine Texte und Dateien werden nie mitgeschickt.
 - Es gibt kein Konto, keine Werbung und keine Statistik.
 - Ergebnisse landen im Ordner **Downloads**. Vorhandene Dateien werden nie überschrieben.
