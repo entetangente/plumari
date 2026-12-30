@@ -39,7 +39,10 @@ function read(st: Stored | Old | undefined): Blob {
   return new File([st.bytes], st.name, { type: st.type, lastModified: st.modified });
 }
 
-const ids = new WeakMap<Blob, string>();
+/** The reference of every file that is stored, or being stored. Whoever saves the same file again waits for that write. */
+let ids = new WeakMap<Blob, Promise<string>>();
+/** What sweep() removed. The document may have dropped such a file, but an undo or a reopened tab brings it back: then it is stored anew. */
+const gone = new Set<string>();
 let dbp: Promise<IDBDatabase> | null = null;
 
 function open(): Promise<IDBDatabase> {
@@ -78,19 +81,26 @@ async function map(v: unknown, change: (v: object) => Promise<unknown> | undefin
 const newId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
 
 async function keep(b: Blob) {
-  let id = ids.get(b);
-  if (!id) {
-    id = newId();
-    // Remembered at once, so two saves in quick succession do not store the file twice.
-    ids.set(b, id);
-    try {
-      await write(id, b);
-    } catch (e) {
-      ids.delete(b);
-      throw e;
-    }
+  let stored = ids.get(b);
+  if (stored && gone.has(await stored)) {
+    if (ids.get(b) === stored) ids.delete(b);
+    stored = ids.get(b);
   }
-  return { [KEY]: id };
+  if (!stored) {
+    const id = newId();
+    const mine = ids;
+    // Remembered at once, so two saves in quick succession do not store the file twice. A reference is
+    // only given out after the write, or a document could point to a file that never arrived.
+    stored = write(id, b).then(
+      () => id,
+      (e) => {
+        mine.delete(b);
+        throw e;
+      },
+    );
+    ids.set(b, stored);
+  }
+  return { [KEY]: await stored };
 }
 
 /** Replaces every Blob in a value by a reference, storing each file once. */
@@ -105,7 +115,7 @@ export const unpack = <T>(v: T) =>
     if (!id) return undefined;
     return run<Stored | Old | undefined>("readonly", (s) => s.get(id)).then((st) => {
       const file = read(st);
-      ids.set(file, id);
+      ids.set(file, Promise.resolve(id));
       return file;
     });
   }) as Promise<T>;
@@ -123,11 +133,18 @@ export async function sweep(records: unknown[], now = Date.now()) {
   for (const k of keys) {
     if (used.has(String(k))) continue;
     const st = await run<Stored | Old | undefined>("readonly", (s) => s.get(k));
-    if (!st || st instanceof Blob || now - st.at > GRACE) await run("readwrite", (s) => s.delete(k));
+    if (!st || st instanceof Blob || now - st.at > GRACE) {
+      gone.add(String(k));
+      await run("readwrite", (s) => s.delete(k));
+    }
   }
 }
 
 /** Removes every file, for "delete all my data". */
-export const emptyFiles = () => run("readwrite", (s) => s.clear());
+export function emptyFiles() {
+  // What is still open here has to be stored anew when it is saved again.
+  ids = new WeakMap();
+  return run("readwrite", (s) => s.clear());
+}
 
 export const fileCount = () => run("readonly", (s) => s.count());

@@ -1,13 +1,15 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, CircleHelp, ClipboardPaste, Copy, CornerDownLeft, FileUp, X } from "lucide-react";
+import { ChevronDown, CircleHelp, ClipboardPaste, Copy, CornerDownLeft, FileUp, Settings, X } from "lucide-react";
 import { useLang } from "@/components/providers/lang";
 import { Emblem } from "@/components/brand/emblem";
 import { answer as answerTo } from "@/platform/answers";
-import { areaByName, searchTasks, taskTool, toolLeads } from "@/platform/areas";
+import { areaByName, taskTool } from "@/platform/areas";
 import { detect, detectFiles, resolve, type Match } from "@/platform/content";
 import { lookInside } from "@/platform/inspect";
 import { flowsFor, useFlows, type Flow } from "@/platform/flows";
-import { searchTools, type CatId } from "@/lib/catalog";
+import type { CatId } from "@/lib/catalog";
+import { readPref, writePref } from "@/platform/prefs";
+import { find, today, type Used } from "@/platform/search";
 import { cn, copyText } from "@/lib/utils";
 import { cheer, clipboardText, native } from "~/native";
 import { helpAsked } from "~/help";
@@ -17,6 +19,14 @@ import { S } from "~/strings";
 
 export type Target = { tool: string; mode?: string; flow?: Flow; text: string; mime: string; files: File[] };
 type Row = { id: string; cat: CatId; title: string; sub?: string; icon?: ReactNode; big?: boolean; run: () => void };
+
+/** What was opened from here, so that it comes first next time. Only the name of the tool, never what was typed. */
+const USED = "app-used";
+const remember = (id: string) => {
+  const used = readPref<Used>(USED, {});
+  writePref(USED, Object.fromEntries(Object.entries({ ...used, [id]: [(used[id]?.[0] ?? 0) + 1, today()] as [number, number] }).sort((a, b) => b[1][1] - a[1][1]).slice(0, 60)));
+};
+const SETTINGS = /^(?:(?:meine |die |my )?einstell\p{L}*|(?:my )?settings?|dark ?mode|dunkel(?:modus|er modus)?|heller? modus|sprache(?: ändern)?|language|tasten(?:kürzel|kombi\p{L}*)(?: ändern)?|shortcuts?|updates?(?: suchen)?)$/iu;
 
 const guess = (f: File) => detect({ file: { name: f.name, type: f.type } });
 
@@ -75,6 +85,16 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
   const answer = useMemo(() => (files.length ? null : answerTo(text, lang)), [text, files, lang]);
   const same = useMemo(() => (match && files.length && !better && match.type.id !== "mixed" ? files.filter((f) => guess(f)?.type.id === match.type.id) : files), [files, match, better]);
 
+  // "Hilfe pdf" asks about a tool. "Wie kann ich ein PDF drehen" too, but wants the tool most of all.
+  const help = useMemo(() => (files.length ? null : helpAsked(text)), [text, files]);
+  const query = help ? (help[1] ?? "") : text.trim();
+  const found = useMemo(() => {
+    if (files.length || !query || query.length > 90 || query.includes("\n") || (match && answer)) return null;
+    const f = find(query, lang, readPref<Used>(USED, {}));
+    // A long text that fits only in part is a text, not a search.
+    return f.sure || query.length < 45 ? f : null;
+  }, [query, files, match, answer, lang]);
+
   const key: unknown = files.length ? files : text;
   const rows = useMemo<Row[]>(() => {
     const out: Row[] = [];
@@ -122,20 +142,28 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
       out.push(...(few ? list.slice(0, 3) : list));
       if (few) out.push({ id: "more", cat: match.type.cat, title: s.moreRows(list.length - 3), icon: <ChevronDown size={20} aria-hidden className="mx-1 text-muted" />, run: () => { setAll(key); setActive(3); } });
     }
-    const help = files.length ? null : helpAsked(text);
-    if (help) out.push({ id: "help", cat: "everyday", title: s.help.title, sub: help[1] ?? s.help.sub, icon: <CircleHelp size={28} strokeWidth={1.8} aria-hidden className="text-cat" />, run: () => onOpen({ tool: "help", text: help[1] ?? "", mime: "text/plain", files: [] }) });
-    const q = help ? (help[1] ?? "") : text.trim();
-    if (!files.length && q && q.length < 40 && !q.includes("\n") && (!match || !answer)) {
-      const found = searchTools(q, lang).slice(0, match ? 2 : 6);
-      const area = help || match ? undefined : areaByName(q, lang);
+    const about: Row[] = help ? [{ id: "help", cat: "everyday", title: s.help.title, sub: help[1] ?? s.help.sub, icon: <CircleHelp size={28} strokeWidth={1.8} aria-hidden className="text-cat" />, run: () => onOpen({ tool: "help", text: help[1] ?? "", mime: "text/plain", files: [] }) }] : [];
+    const first = !found?.hits.length || /^(?:hilfe|help)/i.test(text.trim());
+    if (first) out.push(...about);
+    if (!files.length && !match && SETTINGS.test(query)) out.push({ id: "settings", cat: "everyday", title: s.settings, sub: s.settingsSub, icon: <Settings size={28} strokeWidth={1.8} aria-hidden className="text-cat" />, run: () => onOpen({ tool: "settings", text: "", mime: "text/plain", files: [] }) });
+    if (found) {
+      const area = help || match ? undefined : areaByName(query, lang);
       if (area) out.push({ id: `area-${area.id}`, cat: "everyday", title: area.title[lang], sub: s.areaSub, icon: <Bird size={28} />, run: () => pass(`area:${area.id}`, undefined, undefined, true) });
-      const tasks = help || match || area ? [] : searchTasks(q, lang, found);
-      const tools = found.slice(0, answer ? 3 : 6 - tasks.length).map((t): Row => ({ id: `t-${t.id}`, cat: t.cat, title: t.name[lang], sub: t.desc[lang], run: () => pass(t.id, undefined, undefined, true) }));
-      const jobs = tasks.map(({ task: x, area }): Row => ({ id: `task-${x.id}`, cat: taskTool(x).cat, title: x.text[lang], sub: area.name[lang], run: () => pass(`task:${x.id}`, undefined, undefined, true) }));
-      out.push(...(toolLeads(q, lang, found) ? [...tools, ...jobs] : [...jobs, ...tools]));
+      const go = (id: string) => {
+        remember(id);
+        return pass(id, undefined, undefined, true);
+      };
+      out.push(
+        ...found.hits.slice(0, match ? 2 : answer ? 3 : 6).map((h): Row =>
+          h.kind === "tool"
+            ? { id: `t-${h.tool.id}`, cat: h.tool.cat, title: h.tool.name[lang], sub: h.tool.desc[lang], run: () => go(h.tool.id) }
+            : { id: `task-${h.task.id}`, cat: taskTool(h.task).cat, title: h.task.text[lang], sub: h.area?.name[lang] ?? taskTool(h.task).name[lang], run: () => go(`task:${h.task.id}`) },
+        ),
+      );
     }
+    if (!first) out.push(...about);
     return out;
-  }, [answer, match, looking, text, files, same, lang, quick, flows, onOpen, onDone, s, all, key]);
+  }, [answer, match, found, help, query, looking, text, files, same, lang, quick, flows, onOpen, onDone, s, all, key]);
 
   const at = Math.min(active, Math.max(0, rows.length - 1));
   const lit = rows.length ? (rows[at]?.cat ?? null) : null;
@@ -230,9 +258,13 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
       : s.unknown
     : match
       ? s.looks(match.type.name[lang])
-      : filled && !rows.length
-        ? s.nothing
-        : "";
+      : found?.missing && !rows.length
+        ? s.missing
+        : filled && !rows.length
+          ? s.nothing
+          : found?.hits.length && !found.sure
+            ? s.almost
+            : "";
 
   return (
     <div

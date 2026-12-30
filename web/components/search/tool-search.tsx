@@ -4,13 +4,14 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useHero } from "@/components/hero/hero-state";
 import { useRouter } from "next/navigation";
 import { Copy, Search, CornerDownLeft } from "lucide-react";
-import { searchNear, searchTools, popularTools, catById, toolHref, type CatId, type Tool } from "@/lib/catalog";
+import { popularTools, catById, toolHref, type CatId, type Tool } from "@/lib/catalog";
 import { pageHref } from "@/lib/slugs";
 import { useLang } from "@/components/providers/lang";
 import { Emblem } from "@/components/brand/emblem";
 import { cn, copyText } from "@/lib/utils";
 import type { Answer } from "@/platform/answers";
-import { searchTasks, taskTool, toolLeads } from "@/platform/areas";
+import { taskTool } from "@/platform/areas";
+import { find, searchTools, type Hit as SearchHit } from "@/platform/search";
 import { startTask } from "@/platform/areas-view";
 import { CATCH_EVENT, detect } from "@/platform/content";
 
@@ -32,9 +33,9 @@ export function ToolSearch({ variant = "hero", autoFocus, onPick }: { variant?: 
   const id = useId();
   const listId = `${id}-list`;
 
-  const exact: Tool[] = useMemo(() => (q.trim() ? searchTools(q, lang).slice(0, 7) : variant === "dialog" ? popularTools(6) : []), [q, lang, variant]);
-  const recognised = !exact.length && q.trim() ? detect({ text: q }) : null;
-  const near = !exact.length && !recognised && q.trim() ? searchNear(q, lang) : [];
+  const search = useMemo(() => find(q, lang, {}, 7), [q, lang]);
+  const recognised = q.trim() && !(search.sure && search.hits.length) ? detect({ text: q }) : null;
+  const near = !search.sure && !recognised;
   const [found, setFound] = useState<{ q: string; answer: Answer | null } | null>(null);
   const [copied, setCopied] = useState(false);
   const asks = variant === "dialog" && ASKS.test(q);
@@ -53,24 +54,25 @@ export function ToolSearch({ variant = "hero", autoFocus, onPick }: { variant?: 
     setOpen(false);
     router.push(toolHref(lang, tool));
   };
-  const tasks = variant === "dialog" ? searchTasks(q, lang, exact) : [];
-  // Guesses are only for those who would get nothing else.
-  const tools = exact.length || answer || tasks.length ? exact : near;
-  const taskHits: Hit[] = tasks.map(({ task: x, area }) => ({
-    id: `task-${x.id}`,
-    cat: taskTool(x).cat,
-    title: x.text[lang],
-    sub: `${area.name[lang]}, ${taskTool(x).name[lang]}`,
-    run: () => {
-      onPick?.();
-      setOpen(false);
-      router.push(startTask(x, lang));
-    },
-  }));
-  const toolHits: Hit[] = tools.slice(0, answer ? 3 : 7 - tasks.length).map((x) => ({ id: x.id, cat: x.cat, title: x.name[lang], sub: x.desc[lang], run: () => go(x) }));
+  const base: SearchHit[] = q.trim() ? (search.sure || near ? search.hits : []) : variant === "dialog" ? popularTools(6).map((tool) => ({ kind: "tool", tool })) : [];
+  const hits = base.slice(0, answer ? 3 : 7).map((h): Hit => {
+    if (h.kind === "tool") return { id: h.tool.id, cat: h.tool.cat, title: h.tool.name[lang], sub: h.tool.desc[lang], run: () => go(h.tool) };
+    const x = h.task;
+    return {
+      id: `task-${x.id}`,
+      cat: taskTool(x).cat,
+      title: x.text[lang],
+      sub: h.area ? `${h.area.name[lang]}, ${taskTool(x).name[lang]}` : taskTool(x).name[lang],
+      run: () => {
+        onPick?.();
+        setOpen(false);
+        router.push(startTask(x, lang));
+      },
+    };
+  });
   const results: Hit[] = [
     ...(answer ? [{ id: "answer", cat: answer.cat, title: answer.value, sub: answer.note, answer, run: async () => setCopied(await copyText(answer.value)) }] : []),
-    ...(toolLeads(q, lang, exact) ? [...toolHits, ...taskHits] : [...taskHits, ...toolHits]),
+    ...hits,
   ];
 
   const showList = open && (results.length > 0 || q.trim().length > 0);
@@ -176,7 +178,7 @@ export function ToolSearch({ variant = "hero", autoFocus, onPick }: { variant?: 
             hero && "absolute inset-x-0 top-[calc(100%+8px)] z-30 overflow-hidden rounded-[14px] border border-line bg-surface shadow-lg",
           )}
         >
-          {near.length > 0 && tools === near && <p className="px-4 pt-3 text-[13px] text-muted" role="status">{t.search.near}</p>}
+          {near && hits.length > 0 && !answer && <p className="px-4 pt-3 text-[13px] text-muted" role="status">{t.search.near}</p>}
           {results.length > 0 ? (
             <ul id={listId} role="listbox" aria-label={t.search.label} className="max-h-[min(60vh,420px)] overflow-auto p-2">
               {results.map((hit, i) => (

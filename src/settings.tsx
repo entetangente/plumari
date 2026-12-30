@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { useLang } from "@/components/providers/lang";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
@@ -9,12 +10,13 @@ import { usePref } from "@/platform/prefs";
 import { patchLook, useLook } from "@/platform/profile/model";
 import type { Locale } from "@/lib/i18n";
 import { DEFAULT_SHORTCUT, LANG, SHORTCUT, systemLang, TEST } from "~/look";
-import { setShortcut } from "~/native";
+import { native, setShortcut } from "~/native";
 import { REPLAY } from "~/intro";
 import { push } from "~/router";
 import { S } from "~/strings";
 import { find, installNow, setAuto, UPDATES, useUpdate } from "~/updates";
 import pkg from "../package.json";
+import privacyText from "../DATENSCHUTZ.md?raw";
 
 const SIGNS: Record<string, string> = { Alt: "⌥", Shift: "⇧", Control: "⌃", Super: "⌘", CmdOrCtrl: "⌘" };
 const mac = /Mac/.test(navigator.platform);
@@ -71,6 +73,17 @@ function LanguageModel() {
   );
 }
 
+/** DATENSCHUTZ.md holds German and English one after the other, divided by a line. Shown as plain text, also offline. */
+const privacy = (lang: Locale) =>
+  (privacyText.split(/\r?\n---\r?\n/)[lang === "de" ? 0 : 1] ?? privacyText)
+    .replace(/^\[English version below\].*$/m, "")
+    .replace(/\[([^\]]+)\]\((https:[^)]+)\)/g, "$1 ($2)")
+    .replace(/^\|[-| ]+\|\r?\n/gm, "")
+    .replace(/^\| (.*) \|$/gm, (_, row: string) => `- ${row.split(" | ").join(" · ")}`)
+    .replace(/^#+ |\*\*/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
 export function Settings() {
   const { lang } = useLang();
   const s = S[lang];
@@ -80,6 +93,7 @@ export function Settings() {
   const [recording, setRecording] = useState(false);
   const [bad, setBad] = useState(false);
   const [licenses, setLicenses] = useState("");
+  const [legal, setLegal] = useState(false);
 
   const change = async (next: string) => {
     setRecording(false);
@@ -132,8 +146,11 @@ export function Settings() {
       <div className="mt-12 flex flex-wrap items-center gap-4 text-[13px] text-muted">
         <span>{s.version(pkg.version)}{TEST && `, ${s.test}, ${import.meta.env.VITE_TEST}`}</span>
         <button type="button" className="font-semibold text-primary underline-offset-4 hover:underline" onClick={() => { push(`/${lang}`); requestAnimationFrame(() => window.dispatchEvent(new Event(REPLAY))); }}>{s.replay}</button>
+        <button type="button" className="font-semibold text-primary underline-offset-4 hover:underline" onClick={() => (native ? void invoke("open_imprint").catch(() => {}) : window.open("https://mein.online-impressum.de/plumari-app/#impressum", "_blank", "noopener"))}>{s.imprint}</button>
+        <button type="button" aria-expanded={legal} className="font-semibold text-primary underline-offset-4 hover:underline" onClick={() => setLegal(!legal)}>{s.privacy}</button>
         <button type="button" className="font-semibold text-primary underline-offset-4 hover:underline" onClick={async () => setLicenses(licenses ? "" : await (await fetch("/licenses.txt")).text())}>{s.licenses}</button>
       </div>
+      {legal && <div tabIndex={0} className="mt-4 max-h-[420px] overflow-auto rounded-md border border-line bg-surface p-4 text-[13px] leading-relaxed whitespace-pre-wrap">{privacy(lang)}</div>}
       {licenses && <pre tabIndex={0} className="mt-4 max-h-[420px] overflow-auto rounded-md border border-line bg-surface p-4 font-mono text-[11px] leading-relaxed whitespace-pre-wrap">{licenses}</pre>}
     </div>
   );

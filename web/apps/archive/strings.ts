@@ -9,7 +9,7 @@ export const S = {
     locked: "This archive has a password.", password: "Password", unlock: "Unlock", unlocked: "Password accepted", wrong: "That password does not fit.",
     preview: "Preview", pick: "Choose a file on the left to look at it.", noPreview: "There is no preview for this kind of file.", big: "This file is too large for a preview.", openIn: "Continue with", openHere: "Open this archive", download: "Download", path: "Name and folder", cut: "Beginning of the file",
     pack: "Save archive", name: "File name", format: "Format", newPass: "Password for the new archive", newPassHint: "Encrypted with AES-256. The Windows Explorer cannot open such files, 7-Zip and Keka can. File names stay visible.", noPassTar: "Only ZIP archives can have a password.", save: "Download archive", folder: "Unpack into a folder", working: (a: number, b: number) => `${a} of ${b}`, saved: "Archive downloaded", unpacked: (n: number) => `${n} files unpacked`,
-    err: { unsupported: (x: string) => `.${x} archives cannot be opened here yet. ZIP, TAR, TGZ and GZ work.`, broken: () => "The file is damaged or not an archive.", password: () => "Enter the password first.", large: () => "The file is too large for this browser." },
+    err: { unsupported: (x: string) => `.${x} archives cannot be opened here yet. ZIP, TAR, TGZ and GZ work.`, broken: () => "The file is damaged or not an archive.", password: () => "Enter the password first.", large: () => "There is not enough memory for this file.", bomb: () => "Unpacked, this archive would be unusually large. plumari does not open it, because such files can bring a computer to a standstill." },
   },
   de: {
     add: "Dateien hinzufügen", addFolder: "Ordner hinzufügen", openOther: "Archiv öffnen",
@@ -21,7 +21,7 @@ export const S = {
     locked: "Dieses Archiv hat ein Passwort.", password: "Passwort", unlock: "Entsperren", unlocked: "Passwort stimmt", wrong: "Dieses Passwort passt nicht.",
     preview: "Vorschau", pick: "Wähle links eine Datei, um sie anzusehen.", noPreview: "Für diese Art Datei gibt es keine Vorschau.", big: "Diese Datei ist zu groß für eine Vorschau.", openIn: "Weiter mit", openHere: "Dieses Archiv öffnen", download: "Herunterladen", path: "Name und Ordner", cut: "Anfang der Datei",
     pack: "Archiv speichern", name: "Dateiname", format: "Format", newPass: "Passwort für das neue Archiv", newPassHint: "Verschlüsselt mit AES-256. Der Windows-Explorer kann solche Dateien nicht öffnen, 7-Zip und Keka schon. Dateinamen bleiben sichtbar.", noPassTar: "Nur ZIP-Archive können ein Passwort haben.", save: "Archiv herunterladen", folder: "In einen Ordner entpacken", working: (a: number, b: number) => `${a} von ${b}`, saved: "Archiv heruntergeladen", unpacked: (n: number) => `${n} Dateien entpackt`,
-    err: { unsupported: (x: string) => `.${x}-Archive lassen sich hier noch nicht öffnen. ZIP, TAR, TGZ und GZ gehen.`, broken: () => "Die Datei ist beschädigt oder kein Archiv.", password: () => "Zuerst das Passwort eingeben.", large: () => "Die Datei ist zu groß für diesen Browser." },
+    err: { unsupported: (x: string) => `.${x}-Archive lassen sich hier noch nicht öffnen. ZIP, TAR, TGZ und GZ gehen.`, broken: () => "Die Datei ist beschädigt oder kein Archiv.", password: () => "Zuerst das Passwort eingeben.", large: () => "Für diese Datei reicht der Speicher nicht.", bomb: () => "Dieses Archiv wäre entpackt ungewöhnlich groß. plumari öffnet es nicht, weil solche Dateien den Computer lahmlegen können." },
   },
 };
 export type Strings = (typeof S)["en"];

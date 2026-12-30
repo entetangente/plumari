@@ -1,6 +1,7 @@
-import { fold, searchTerms, stem, toolById, type Tool } from "@/lib/catalog";
+import { fold, toolById, type Tool } from "@/lib/catalog";
 import type { Locale } from "@/lib/i18n";
 import { FLOW_TEMPLATES } from "./flow-templates";
+import { spotById } from "./spots";
 
 /**
  * Areas say what plumari is good for in someone's life: a few tasks, in the words of that life, and
@@ -147,37 +148,7 @@ export const AREAS: Area[] = [
 export const areaBySlug = (slug: string) => AREAS.find((a) => a.slug.de === slug || a.slug.en === slug);
 export const taskTool = (x: Task): Tool => toolById(x.tool)!;
 
-const ALL = AREAS.flatMap((a) => a.moments.flatMap((m) => m.tasks.map((task) => ({ task, area: a }))));
-
-/**
- * Tasks that fit every word, at most three. `have` are the tools shown anyway: a task that would only
- * open one of them says nothing new and is left out.
- */
-export function searchTasks(q: string, lang: Locale, have: Tool[] = []) {
-  const terms = searchTerms(q).filter((x) => x.length > 2);
-  if (!terms.length || terms.length !== searchTerms(q).length) return [];
-  const seen = new Set<string>();
-  return ALL.map(({ task, area }) => {
-    const text = ` ${fold(task.text[lang])}`;
-    const all = `${text} ${fold(task.words ?? "")} ${fold(area.name[lang])}`;
-    const fits = terms.map((x) => (text.includes(` ${x}`) ? 3 : all.includes(` ${x}`) ? 2 : x.length > 4 && all.includes(` ${stem(x)}`) ? 1 : 0));
-    return { task, area, score: fits.every(Boolean) ? fits.reduce<number>((a, b) => a + b, 0) : 0 };
-  })
-    .filter((x) => x.score && (x.task.set || x.task.flow || !have.some((h) => h.id === x.task.tool)))
-    .sort((a, b) => b.score - a.score)
-    .filter((x) => {
-      const key = `${x.task.tool}${x.task.flow ?? ""}${JSON.stringify(x.task.set ?? "")}`;
-      return !seen.has(key) && !!seen.add(key);
-    })
-    .slice(0, 3);
-}
-
-/** Someone who types a tool's name wants that tool, anyone else the task that says it best. */
-export const toolLeads = (q: string, lang: Locale, tools: Tool[]) => {
-  const first = searchTerms(q)[0] ?? "";
-  return !!tools.length && ` ${fold(tools[0].name[lang])}`.includes(` ${first}`);
-};
 /** "studium" or "büro" means the whole area. */
 export const areaByName = (q: string, lang: Locale) => (q.trim().length > 2 ? AREAS.find((a) => fold(a.name[lang]).startsWith(fold(q.trim()))) : undefined);
-const TASKS = new Map(ALL.map((x) => [x.task.id, x.task]));
-export const taskById = (id: string) => TASKS.get(id);
+const TASKS = new Map(AREAS.flatMap((a) => a.moments.flatMap((m) => m.tasks.map((x) => [x.id, x] as const))));
+export const taskById = (id: string) => TASKS.get(id) ?? spotById(id);

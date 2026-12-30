@@ -6,15 +6,14 @@
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
-    collections::hash_map::RandomState,
     fs::{self, File, OpenOptions},
-    hash::{BuildHasher, Hasher},
     io::{Read, Write},
     net::TcpListener,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
+        mpsc::{self, RecvTimeoutError},
         Arc, Mutex, MutexGuard,
     },
     thread,
@@ -68,6 +67,12 @@ pub enum State {
     },
 }
 
+/// What the network hands over: first whether it goes on where the file ends, then the bytes.
+enum Bit {
+    Start(bool),
+    Data(Vec<u8>),
+}
+
 struct Server {
     child: Child,
     port: u16,
@@ -98,6 +103,12 @@ pub struct Model {
     server: Mutex<Option<Server>>,
 }
 
+/// Without a single byte for this long the connection counts as broken, and fetch() tries again.
+const SILENCE: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 30 });
+/// How often somebody who waits looks whether the person has pressed stop.
+const LOOK: Duration = Duration::from_millis(200);
+/// How long remove() waits for that.
+const PATIENCE: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 20 });
 const IDLE: Duration = Duration::from_secs(5 * 60);
 /// Room for the instructions and the longest rule, with some to spare.
 const CONTEXT: &str = "8192";
@@ -261,13 +272,20 @@ impl Model {
     pub fn remove(&self) -> Result<(), String> {
         self.halt();
         self.end();
-        // A download that is still running notices the stop after its next piece.
-        for _ in 0..100 {
+        // Nothing is deleted under a download or a question that is still running, here or in the other app.
+        let from = Instant::now();
+        let mut slot = loop {
             if *own(&self.status) != Status::Loading && !self.busy() {
-                break;
+                if let Ok(slot) = self.server.try_lock() {
+                    break slot;
+                }
             }
-            thread::sleep(Duration::from_millis(100));
-        }
+            if from.elapsed() > PATIENCE {
+                return Err("still in use".into());
+            }
+            thread::sleep(LOOK / 2);
+        };
+        kill(&mut slot);
         let gone = if self.dir.exists() { fs::remove_dir_all(&self.dir).map_err(|e| e.to_string()) } else { Ok(()) };
         self.set(Status::Rest);
         gone
@@ -307,7 +325,7 @@ impl Model {
     /// Continues where an earlier try ended. The file gets its name only after its checksum was right.
     fn fetch(&self, part: &Part, to: &Path, before: u64) -> Result<(), Why> {
         let tmp = to.with_extension("part");
-        let net = reqwest::blocking::Client::builder().connect_timeout(Duration::from_secs(20)).timeout(None).build().map_err(|_| Why::Network)?;
+        let net = reqwest::blocking::Client::builder().connect_timeout(Duration::from_secs(20)).timeout(SILENCE).build().map_err(|_| Why::Network)?;
         let mut tries = 0;
         loop {
             let mut at = fs::metadata(&tmp).map_or(0, |m| m.len());
@@ -337,7 +355,8 @@ impl Model {
                 }
             }
         }
-        if checksum(&tmp).map_err(|_| Why::Disk)? != part.sha256 {
+        // Reading 4 GB takes a while, so this can be stopped too. What is there stays for the next time.
+        if checksum(&tmp, || self.stopped()).map_err(|_| Why::Disk)? != part.sha256 {
             let _ = fs::remove_file(&tmp);
             return Err(Why::Network);
         }
@@ -348,33 +367,57 @@ impl Model {
         if *at > 0 {
             ask = ask.header("Range", format!("bytes={at}-"));
         }
-        let mut r = ask.send().and_then(|r| r.error_for_status()).map_err(|_| Why::Network)?;
-        let goes_on = r.status().as_u16() == 206;
+        // The network has a thread of its own, because nothing can interrupt it while it waits for a server
+        // that says nothing. It never touches the files, so after a stop it may end whenever it likes.
+        let (give, take) = mpsc::sync_channel::<Result<Bit, ()>>(4);
+        thread::spawn(move || {
+            let Ok(mut r) = ask.send().and_then(|r| r.error_for_status()) else { return drop(give.send(Err(()))) };
+            if give.send(Ok(Bit::Start(r.status().as_u16() == 206))).is_err() {
+                return;
+            }
+            let mut buf = vec![0; 1 << 18];
+            loop {
+                let bit = match r.read(&mut buf) {
+                    Ok(0) => return,
+                    Ok(n) => Ok(Bit::Data(buf[..n].to_vec())),
+                    Err(_) => Err(()),
+                };
+                let end = bit.is_err();
+                if give.send(bit).is_err() || end {
+                    return;
+                }
+            }
+        });
+        let next = || loop {
+            if self.stopped() {
+                return Err(Why::Network);
+            }
+            match take.recv_timeout(LOOK) {
+                Ok(bit) => return bit.map(Some).map_err(|_| Why::Network),
+                Err(RecvTimeoutError::Disconnected) => return Ok(None),
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+        };
+        let Some(Bit::Start(goes_on)) = next()? else { return Err(Why::Network) };
         if !goes_on {
             *at = 0;
         }
         let mut file = OpenOptions::new().create(true).write(true).append(goes_on).truncate(!goes_on).open(tmp).map_err(|_| Why::Disk)?;
-        let mut buf = vec![0; 1 << 20];
         let mut told = Instant::now();
-        loop {
-            let n = r.read(&mut buf).map_err(|_| Why::Network)?;
-            if n == 0 {
-                return Ok(());
-            }
-            if *at + n as u64 > part.bytes {
+        while let Some(bit) = next()? {
+            let Bit::Data(data) = bit else { continue };
+            if *at + data.len() as u64 > part.bytes {
                 return Err(Why::Network);
             }
-            file.write_all(&buf[..n]).map_err(|_| Why::Disk)?;
-            *at += n as u64;
+            file.write_all(&data).map_err(|_| Why::Disk)?;
+            *at += data.len() as u64;
             self.done.store(before + *at, Ordering::Relaxed);
-            if self.stopped() {
-                return Err(Why::Network);
-            }
             if told.elapsed() > Duration::from_millis(700) {
                 told = Instant::now();
                 (self.changed)();
             }
         }
+        Ok(())
     }
 
     /// One answer in the shape of the grammar. Starts the model when it is not running.
@@ -453,7 +496,9 @@ impl Model {
         let program = self.program().ok_or("no program")?;
         let port = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map_err(|e| e.to_string())?.port();
         // Web pages can reach local ports too. Without this key they get no answer.
-        let key = (0..2).map(|_| format!("{:016x}", RandomState::new().build_hasher().finish())).collect::<String>();
+        let key = secret()?;
+        // From here on this file names the child of this app or is not there, see end_old().
+        let _ = fs::remove_file(self.own.join("engine.pid"));
         fs::create_dir_all(&self.own).map_err(|e| e.to_string())?;
         let log = File::create(self.own.join("engine.log")).map_err(|e| e.to_string())?;
         let mut cmd = runner(&program);
@@ -534,9 +579,19 @@ fn local(wait: Duration) -> reqwest::Result<reqwest::blocking::Client> {
     reqwest::blocking::Client::builder().no_proxy().timeout(wait).build()
 }
 
-fn checksum(p: &Path) -> std::io::Result<String> {
+/// 128 random bits from the system.
+fn secret() -> Result<String, String> {
+    let mut b = [0u8; 16];
+    getrandom::fill(&mut b).map_err(|e| e.to_string())?;
+    Ok(b.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn checksum(p: &Path, stop: impl Fn() -> bool) -> std::io::Result<String> {
     let (mut f, mut h, mut buf) = (File::open(p)?, Sha256::new(), vec![0; 1 << 20]);
     loop {
+        if stop() {
+            return Err(std::io::ErrorKind::Interrupted.into());
+        }
         match f.read(&mut buf)? {
             0 => return Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect()),
             n => h.update(&buf[..n]),
@@ -676,5 +731,94 @@ mod tests {
         drop(lock);
         assert!(matches!(test.state(), State::Off { .. }));
         fs::remove_dir_all(base).unwrap();
+    }
+
+    /// Answers one connection after the other: how many bytes before it says nothing more. Goes on where asked to.
+    fn server(body: &'static [u8], silent_after: &'static [usize]) -> &'static Part {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/x", l.local_addr().unwrap());
+        thread::spawn(move || {
+            let mut open = vec![];
+            for (n, c) in l.incoming().enumerate() {
+                let mut c = c.unwrap();
+                let (mut ask, mut b) = (String::new(), [0; 1]);
+                while !ask.ends_with("\r\n\r\n") && c.read(&mut b).unwrap_or(0) > 0 {
+                    ask.push(b[0] as char);
+                }
+                let from = ask.to_lowercase().split("bytes=").nth(1).and_then(|s| s.split('-').next()?.parse().ok()).unwrap_or(0usize);
+                let rest = &body[from..];
+                let part = &rest[..silent_after.get(n).map_or(rest.len(), |s| (*s).min(rest.len()))];
+                let _ = write!(c, "HTTP/1.1 {}\r\nContent-Length: {}\r\n\r\n", if from > 0 { "206 Partial Content" } else { "200 OK" }, rest.len());
+                let _ = c.write_all(part);
+                open.push(c);
+            }
+        });
+        let sum: String = Sha256::digest(body).iter().map(|b| format!("{b:02x}")).collect();
+        Box::leak(Box::new(Part { url: url.leak(), bytes: body.len() as u64, sha256: sum.leak() }))
+    }
+    fn wait(what: impl Fn() -> bool) -> Duration {
+        let from = Instant::now();
+        while !what() {
+            assert!(from.elapsed() < Duration::from_secs(10), "waited too long");
+            thread::sleep(Duration::from_millis(10));
+        }
+        from.elapsed()
+    }
+    fn fetching(name: &str, engine: &'static Part) -> (PathBuf, Arc<Model>) {
+        let base = std::env::temp_dir().join(format!("plumari-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        (base.clone(), Model::new(Places { dir: base.join("m"), own: base.join("o"), old: base.join("t") }, &MODEL, Some(engine), Box::new(|| {})))
+    }
+
+    #[test]
+    fn goes_on_after_a_silent_connection() {
+        let part = server(b"0123456789", &[4]);
+        let (base, m) = fetching("silent", part);
+        fs::create_dir_all(&m.dir).unwrap();
+        let to = m.dir.join("x.gguf");
+        assert!(m.fetch(part, &to, 0).is_ok());
+        assert_eq!(fs::read(&to).unwrap(), b"0123456789");
+        fs::remove_dir_all(base).unwrap();
+    }
+    #[test]
+    fn stops_and_deletes_while_the_server_is_silent() {
+        for after in [&[4usize; 9], &[0; 9]] {
+            let (base, m) = fetching(&format!("stop{}", after[0]), server(b"0123456789", after));
+            m.load();
+            wait(|| m.done.load(Ordering::Relaxed) == after[0] as u64 && m.busy());
+            m.halt();
+            assert!(wait(|| matches!(m.state(), State::Off { .. })) < Duration::from_millis(900));
+            m.load();
+            assert!(matches!(m.state(), State::Loading { .. }));
+            m.remove().unwrap();
+            assert!(!m.dir.exists());
+            // And it can start again afterwards.
+            m.load();
+            wait(|| m.busy());
+            m.remove().unwrap();
+            let _ = fs::remove_dir_all(base);
+        }
+    }
+    #[test]
+    fn deletes_nothing_that_is_in_use() {
+        let (base, real, test) = two("use");
+        put(&base.join("real/model"));
+        let other = real.lock().unwrap();
+        assert!(test.remove().is_err());
+        drop(other);
+        let question = own(&real.server);
+        assert!(real.remove().is_err());
+        assert!(matches!(test.state(), State::Ready { .. }));
+        drop(question);
+        real.remove().unwrap();
+        assert!(!base.join("real/model").exists());
+        fs::remove_dir_all(base).unwrap();
+    }
+    #[test]
+    fn every_secret_is_new() {
+        let (a, b) = (secret().unwrap(), secret().unwrap());
+        assert_eq!(a.len(), 32);
+        assert!(a.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(a, b);
     }
 }

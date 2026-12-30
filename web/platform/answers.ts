@@ -29,7 +29,32 @@ export function answer(raw: string, lang: Locale, env: Env = {}): Answer | null 
   if (t.length < 2 || t.length > 120 || t.includes("\n")) return null;
   const now = env.now ?? new Date();
   const zone = env.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return color(t) ?? clock(t, lang, now, zone) ?? days(t, lang, now) ?? measure(t, lang) ?? money(t, lang) ?? share(t, lang) ?? sum(t, lang, now);
+  const all = (x: string) => color(x) ?? clock(x, lang, now, zone) ?? days(x, lang, now) ?? measure(x, lang) ?? money(x, lang) ?? share(x, lang) ?? sum(x, lang, now);
+  const short = asked(t);
+  return all(t) ?? (short === t ? null : all(short)) ?? one(t, lang);
+}
+
+/** The request without the question around it: "Was ist 19 % von 250?" is "19 % von 250". */
+function asked(t: string) {
+  return t
+    .replace(/\s*[?!]+$/, "")
+    .replace(/^(?:sag mir |rechne |berechne |bitte |calculate |compute |tell me )+(?:mir |aus )?/i, "")
+    .replace(/^(?:was|wie ?viel(?:e)?) (?:ist|sind|macht|machen|ergibt|ergeben|waren?|wären?) (?=.*\d)/i, "")
+    .replace(/^(?:what is|what's|what are|how much is|how much are|how many are) (?=.*\d)/i, "")
+    .replace(/^wie ?viele? (\p{L}+) sind (\d[\d.,]*) (\p{L}+)$/iu, "$2 $3 in $1")
+    .replace(/^how many (\p{L}+) (?:is|are|in) (?:an?|(\d[\d.,]*)) (\p{L}+)$/iu, (_, to, n, from) => `${n ?? 1} ${from} in ${to}`)
+    .replace(/^(\d[\d.,]*)\s?(?:%|prozent|percent) (?:rabatt|nachlass|skonto|off|discount) (?:auf|von|on|of|off)?\s*(\d[\d.,]*)\s?(€|euro|eur|\$|£)?$/i, "$2 $3 - $1%")
+    .replace(/^(\d[\d.,]*)\s?(€|euro|eur|\$|£)? (?:mit|minus|with|less) (\d[\d.,]*)\s?(?:%|prozent|percent)(?: (?:rabatt|nachlass|skonto|off|discount))?$/i, "$1 $2 - $3%")
+    .replace(/^(\d[\d.,]*)\s?(?:€|euro|eur)? (netto|brutto) (?:in|zu|nach) (?!\2)(?:netto|brutto)$/i, "$1 $2")
+    .replace(/(\d)\s*(?:hoch|to the power of)\s*(?=-?\d)/gi, "$1^")
+    .replace(/\b(?:quadratwurzel|square root)\b(?: aus| von| of)?/gi, "wurzel aus")
+    .trim();
+}
+/** "Zoll in cm" without a number asks how much one is. */
+function one(t: string, lang: Locale): Answer | null {
+  if (/\d/.test(t)) return null;
+  const q = `1 ${t.replace(/\s*[?!]+$/, "")}`;
+  return parseConversion(q) ? measure(q, lang) : null;
 }
 
 /* Colours ------------------------------------------------------------------ */
@@ -76,12 +101,14 @@ function clock(t: string, lang: Locale, now: Date, zone: string): Answer | null 
     const when = off === 0 ? "" : off === 1 ? (de ? " am nächsten Tag" : " the next day") : off === -1 ? (de ? " am Tag davor" : " the day before") : "";
     return { time: de ? `${time} Uhr` : time, when };
   };
-  const asked = /^(?:wie sp(?:ä|ae)t ist es (?:gerade |jetzt )?in|(?:aktuelle )?uhrzeit(?: in)?|zeit in|time in|what time is it in|current time in)\s+(.+?)\s*\??$/i.exec(t);
-  if (asked) {
-    const z = zoneOf(asked[1]);
+  const asked = /^(?:wie sp(?:ä|ae)t ist es (?:gerade |jetzt )?in|wie ?viel uhr ist es (?:gerade |jetzt )?in|(?:aktuelle )?uhrzeit(?: in)?|zeit in|time in|what time is it in|current time in)\s+(.+?)\s*\??$/i.exec(t);
+  const behind = asked ? null : /^(\p{L}[\p{L}\s-]+?) (?:uhrzeit|zeit|time)$/iu.exec(t);
+  const where = (asked ?? behind)?.[1];
+  if (where) {
+    const z = zoneOf(where);
     if (!z) return null;
     const x = say(now, z);
-    return { value: x.time, note: `${de ? "Jetzt in" : "Now in"} ${titled(asked[1])}${x.when}`, cat: "everyday", tool: "timezone" };
+    return { value: x.time, note: `${de ? "Jetzt in" : "Now in"} ${titled(where)}${x.when}`, cat: "everyday", tool: "timezone" };
   }
   const m = /^(\d{1,2})(?:[:.](\d{2}))?\s*(uhr|h|am|pm|a\.m\.|p\.m\.)?\s+(?:(?:in|von|zeit)\s+)?(.+?)\s*\??$/i.exec(t);
   if (!m || (!m[2] && !m[3])) return null;
@@ -181,7 +208,7 @@ function days(t: string, lang: Locale, now: Date): Answer | null {
   const de = lang === "de";
   const today = day(now.getFullYear(), now.getMonth() + 1, now.getDate());
   const long = (x: number) => new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(x);
-  const m = /^(?:wie viele?\s+|wieviele?\s+|how many\s+)?(?:(?:tage?|days?)\s+)?(?:sind es\s+)?(bis|until|till|to|seit|since)\s+(.+?)\s*\??$/i.exec(t);
+  const m = /^(?:wie viele?\s+|wieviele?\s+|how many\s+|wie lange?\s+|how long\s+)?(?:(?:tage?|days?)\s+)?(?:sind es\s+|ist es\s+|dauert es\s+|is it\s+|are left\s+)?(?:noch\s+)?(bis|until|till|to|seit|since)\s+(.+?)\s*\??$/i.exec(t);
   // "until" alone is an ordinary word, so without "days" only a clear date counts, which dateOf makes sure of.
   if (m) {
     const back = /^(seit|since)$/i.test(m[1]);
@@ -191,6 +218,30 @@ function days(t: string, lang: Locale, now: Date): Answer | null {
     if (n < 0) return null;
     const weeks = n >= 14 ? (de ? `, das sind ${Math.floor(n / 7)} Wochen${n % 7 ? ` und ${n % 7} ${n % 7 === 1 ? "Tag" : "Tage"}` : ""}` : `, that is ${Math.floor(n / 7)} weeks${n % 7 ? ` and ${n % 7} ${n % 7 === 1 ? "day" : "days"}` : ""}`) : "";
     return { value: n === 0 ? (de ? "heute" : "today") : `${n} ${de ? (n === 1 ? "Tag" : "Tage") : n === 1 ? "day" : "days"}`, note: `${back ? (de ? "seit" : "since") : de ? "bis" : "until"} ${long(x)}${weeks}`, cat: "everyday", tool: "date-diff" };
+  }
+  // "Wann ist Ostern?": the day itself is wanted. Only feasts, whose names leave no doubt.
+  const feast = /^(?:wann (?:ist|sind|war)|when is|an welchem tag ist)\s+(?:dieses jahr |nächstes jahr )?(.+?)(?:\s+(\d{4}))?\s*\??$/i.exec(t);
+  if (feast && !/jahr /i.test(t)) {
+    const f = FEASTS.find(([re]) => re.test(feast[1].toLowerCase()));
+    if (!f) return null;
+    const x = feast[2] ? f[1](+feast[2]) : dateOf(feast[1], today, false, lang);
+    const n = Math.round((x - today) / DAY);
+    return { value: long(x), note: n === 0 ? (de ? "heute" : "today") : n > 0 ? (de ? `in ${n} ${n === 1 ? "Tag" : "Tagen"}` : `in ${n} ${n === 1 ? "day" : "days"}`) : de ? `vor ${-n} ${n === -1 ? "Tag" : "Tagen"}` : `${-n} ${n === -1 ? "day" : "days"} ago`, cat: "everyday", tool: "date-diff" };
+  }
+  if (/^(?:heute|datum heute|heutiges datum|welche[rsn]? (?:tag|datum) (?:ist|haben wir)(?: heute)?|today|what day is it(?: today)?|today'?s date|what is today'?s date)\s*\??$/i.test(t))
+    return { value: long(today), note: `${de ? "KW" : "Week"} ${isoWeek(today).week}`, cat: "everyday", tool: "date-diff" };
+  if (/^(?:(?:welche|aktuelle|heutige) (?:kw|kalenderwoche)(?: (?:ist|haben wir))?(?: (?:heute|gerade|jetzt|es))?|(?:kw|kalenderwoche) heute|(?:what|which|current) (?:calendar )?week(?: number)?(?: is it)?)\s*\??$/i.test(t))
+    return { value: `${de ? "KW" : "Week"} ${isoWeek(today).week}`, note: long(today), cat: "everyday", tool: "date-diff" };
+  // "Tage zwischen 1.3. und 5.4."
+  const two = /^(?:wie viele?\s+|wieviele?\s+|how many\s+)?(?:tage|days)\s+(?:sind |liegen |are )?(?:zwischen|between)\s+(?:dem )?(.+?)\s+(?:und|and)\s+(?:dem )?(.+?)\s*\??$/i.exec(t);
+  if (two) {
+    const a = dateOf(two[1], today, false, lang);
+    let b = dateOf(two[2], today, false, lang);
+    // Without a year the second date is the next one after the first.
+    if (b < a && !/\d{4}/.test(two[2])) b = dateOf(two[2], a, false, lang);
+    if (isNaN(a) || isNaN(b) || b < a) return null;
+    const n = Math.round((b - a) / DAY);
+    return { value: `${n} ${de ? (n === 1 ? "Tag" : "Tage") : n === 1 ? "day" : "days"}`, note: `${long(a)} ${de ? "bis" : "to"} ${long(b)}`, cat: "everyday", tool: "date-diff" };
   }
   const k = /^(?:kw|kalenderwoche|week|calendar week)(?:\s?(\d{1,2})(?:[\s/]+(\d{4}))?)?$/i.exec(t);
   if (k) {
@@ -204,7 +255,7 @@ function days(t: string, lang: Locale, now: Date): Answer | null {
     return { value: `${short(mon)} ${de ? "bis" : "to"} ${short(mon + 6 * DAY)}`, note: `${de ? "Montag bis Sonntag, KW" : "Monday to Sunday, week"} ${+k[1]} ${y}`, cat: "everyday", tool: "date-diff" };
   }
   // "heute in 3 Monaten", "in 90 Tagen": the deadline itself is wanted.
-  const inn = /^(?:heute\s+)?in\s+(\d{1,4})\s+(tag(?:en)?|wochen?|monat(?:en)?|jahr(?:en)?|days?|weeks?|months?|years?)$/i.exec(t);
+  const inn = /^(?:welche[rs]? (?:tag|datum) ist\s+|what (?:day|date) is(?: it)?\s+)?(?:heute\s+)?in\s+(\d{1,4})\s+(tag(?:en)?|wochen?|monat(?:en)?|jahr(?:en)?|days?|weeks?|months?|years?)$/i.exec(t);
   if (inn) {
     const n = +inn[1];
     const u = inn[2][0].toLowerCase();

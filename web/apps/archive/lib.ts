@@ -18,9 +18,28 @@ export type Item = {
 export type Source = { kind: "zip" | "tar"; blob: Blob };
 export type Opened = { source: Source | null; items: Item[]; format: "zip" | "tar.gz" };
 export class ArchiveError extends Error {
-  constructor(public code: "unsupported" | "broken" | "password" | "large", public detail = "") {
+  constructor(public code: "unsupported" | "broken" | "password" | "large" | "bomb", public detail = "") {
     super(code);
   }
+}
+
+/**
+ * A few kilobytes can unpack to gigabytes and take all memory. Up to 1 GB is always fine, more only if the
+ * archive itself is of some size: real files hardly ever shrink to a hundredth, the made-up ones do.
+ */
+const FREE = 1_000_000_000;
+export const roomFor = (packed: number, free = FREE) => Math.max(free, packed * 100);
+const MAX_ENTRIES = 250_000;
+
+/** Hands the bytes on and stops as soon as there are more than allowed, whatever the archive said before. */
+function atMost(max: number, code: "bomb" | "broken") {
+  let n = 0;
+  return new TransformStream<Uint8Array, Uint8Array>({
+    transform(part, out) {
+      if ((n += part.byteLength) > max) throw new ArchiveError(code);
+      out.enqueue(part);
+    },
+  });
 }
 
 let seq = 0;
@@ -44,7 +63,11 @@ const entryCache = new WeakMap<Blob, Promise<Entry[]>>();
 function zipEntries(blob: Blob) {
   let p = entryCache.get(blob);
   if (!p) {
-    p = zipLib().then((z) => new z.ZipReader(new z.BlobReader(blob)).getEntries());
+    p = zipLib().then(async (z) => {
+      const all: Entry[] = [];
+      for await (const e of new z.ZipReader(new z.BlobReader(blob)).getEntriesGenerator()) if (all.push(e) > MAX_ENTRIES) throw new ArchiveError("bomb");
+      return all;
+    });
     entryCache.set(blob, p);
   }
   return p;
@@ -63,12 +86,13 @@ export async function sniff(blob: Blob): Promise<"zip" | "gz" | "tar" | "7z" | "
   return null;
 }
 
-export async function openArchive(blob: Blob, name: string): Promise<Opened> {
+export async function openArchive(blob: Blob, name: string, free = FREE): Promise<Opened> {
   const kind = await sniff(blob);
   if (kind === "zip") {
-    const entries = await zipEntries(blob).catch(() => {
-      throw new ArchiveError("broken");
+    const entries = await zipEntries(blob).catch((e) => {
+      throw e instanceof ArchiveError ? e : new ArchiveError("broken");
     });
+    if (entries.reduce((a, e) => a + e.uncompressedSize, 0) > roomFor(blob.size, free)) throw new ArchiveError("bomb");
     const items = entries.flatMap((e, at): Item[] => {
       const path = cleanPath(e.filename);
       return e.directory || !path ? [] : [{ id: newId(), path, size: e.uncompressedSize, date: e.lastModDate?.getTime() || 0, at, locked: e.encrypted || undefined }];
@@ -76,8 +100,8 @@ export async function openArchive(blob: Blob, name: string): Promise<Opened> {
     return { source: { kind: "zip", blob }, items, format: "zip" };
   }
   if (kind === "gz") {
-    const plain = await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).blob().catch(() => {
-      throw new ArchiveError("broken");
+    const plain = await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip")).pipeThrough(atMost(roomFor(blob.size, free), "bomb"))).blob().catch((e) => {
+      throw e instanceof ArchiveError ? e : new ArchiveError("broken");
     });
     if ((await sniff(plain)) === "tar" || /\.(tgz|tar\.gz)$/i.test(name)) return { source: { kind: "tar", blob: plain }, items: await readTar(plain), format: "tar.gz" };
     const inner = cleanPath(name.replace(/\.gz$/i, "")) || "file";
@@ -110,7 +134,7 @@ async function readTar(blob: Blob): Promise<Item[]> {
       const prefix = String.fromCharCode(...h.subarray(257, 263)) === "ustar\0" ? str(h.subarray(345, 500)) : "";
       const path = cleanPath(next.path ?? (prefix ? `${prefix}/` : "") + str(h.subarray(0, 100)));
       const date = (next.mtime ?? parseInt(str(h.subarray(136, 148)).trim() || "0", 8)) * 1000;
-      if ((type === "0" || type === "7") && path) out.push({ id: newId(), path, size, date, at });
+      if ((type === "0" || type === "7") && path && out.push({ id: newId(), path, size, date, at }) > MAX_ENTRIES) throw new ArchiveError("bomb");
       next = {};
     }
     if (!(size >= 0)) throw new ArchiveError("broken"); // would never reach the end
@@ -124,12 +148,16 @@ export async function extract(item: Item, source: Source | null, password: strin
   if (!source || item.at == null) throw new ArchiveError("broken");
   if (source.kind === "tar") return source.blob.slice(item.at, item.at + item.size, mime);
   if (item.locked && !password) throw new ArchiveError("password");
-  const [z, entries] = await Promise.all([zipLib(), zipEntries(source.blob)]);
+  const entries = await zipEntries(source.blob);
   const e = entries[item.at] as FileEntry | undefined;
   if (!e || !e.getData) throw new ArchiveError("broken");
   try {
-    return await e.getData(new z.BlobWriter(mime), { password: password || undefined, checkSignature: true });
+    // The size in the list is only what the archive claims. The real data must not go beyond it.
+    const room = atMost(e.uncompressedSize, "broken");
+    const [blob] = await Promise.all([new Response(room.readable).blob(), e.getData(room.writable, { password: password || undefined, checkSignature: true })]);
+    return blob.slice(0, blob.size, mime);
   } catch (err) {
+    if (err instanceof ArchiveError) throw err;
     throw new ArchiveError(item.locked ? "password" : "broken", String(err));
   }
 }

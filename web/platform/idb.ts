@@ -46,6 +46,16 @@ function wrap<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
+/** Resolves when the change is really on the disk. A request can succeed and still be taken back, for example when the disk is full. */
+async function change<T>(name: StoreName, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const s = await store(name, "readwrite");
+  const r = f(s);
+  return new Promise((ok, no) => {
+    s.transaction.oncomplete = () => ok(r.result);
+    s.transaction.onerror = s.transaction.onabort = () => no(s.transaction.error ?? r.error);
+  });
+}
+
 async function store(name: StoreName, mode: IDBTransactionMode = "readonly") {
   const db = await open();
   return db.transaction(name, mode).objectStore(name);
@@ -63,14 +73,14 @@ export const idb = {
   },
   async put<T>(name: StoreName, value: T, key?: IDBValidKey) {
     const packed = await pack(value);
-    return wrap((await store(name, "readwrite")).put(packed, key));
+    return change(name, (s) => s.put(packed, key));
   },
   async del(name: StoreName, key: IDBValidKey) {
-    await wrap((await store(name, "readwrite")).delete(key));
+    await change(name, (s) => s.delete(key));
     soonTidy();
   },
   async clear(name: StoreName) {
-    await wrap((await store(name, "readwrite")).clear());
+    await change(name, (s) => s.clear());
     // Everything gone: the files go too, at once. Otherwise only what nothing mentions any more.
     const left = await Promise.all(STORES.map(async (n) => wrap((await store(n)).count())));
     if (!left.some(Boolean)) await emptyFiles();

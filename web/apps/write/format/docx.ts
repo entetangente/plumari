@@ -13,6 +13,8 @@ const REL = "http://schemas.openxmlformats.org/package/2006/relationships";
 const TYPES = "http://schemas.openxmlformats.org/package/2006/content-types";
 const CM = 1440 / 2.54;
 const MAX_XML = 60 * 1024 * 1024;
+/** Pictures and the like. */
+const MAX_REST = 800_000_000;
 
 export class DocxProblem extends Error {
   constructor(readonly why: "old" | "locked" | "broken") {
@@ -81,11 +83,12 @@ export class Docx {
     // Old .doc files and files with a password share the same container, which is no ZIP.
     if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new DocxProblem(hasName(bytes, "EncryptedPackage") ? "locked" : "old");
     try {
-      let sum = 0;
+      let sum = 0, rest = 0;
       this.files = unzipSync(bytes, {
         filter: (f) => {
           if (/\.(?:xml|rels)$/i.test(f.name)) sum += f.originalSize;
-          if (sum > MAX_XML) throw new DocxProblem("broken");
+          else rest += f.originalSize;
+          if (sum > MAX_XML || rest > MAX_REST) throw new DocxProblem("broken");
           return true;
         },
       });

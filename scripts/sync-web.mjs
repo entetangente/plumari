@@ -36,7 +36,9 @@ const PARTS = [
   "app/globals.css",
   "content/how.ts",
 ];
-const skip = /\.test\.tsx?$|__snapshots__|sw-register/;
+// The network lock and its meter belong to the website and its offline worker. This app is kept off the network by
+// the rules in src-tauri/tauri.conf.json and at_home() in src-tauri/src/lib.rs instead.
+const skip = /\.test\.tsx?$|__snapshots__|sw-register|platform[\\/](?:network\.ts|privacy-meter\.tsx)$/;
 
 rmSync(to, { recursive: true, force: true });
 for (const p of PARTS) {
@@ -78,7 +80,7 @@ patch("type Stored = {", "type Old = Blob;\ntype Stored = {");
 patch("function read(st: Stored | undefined): Blob {", "function read(st: Stored | Old | undefined): Blob {\n  if (st instanceof Blob) return st;");
 patch("return run<Stored | undefined>(", "return run<Stored | Old | undefined>(");
 patch("const st = await run<Stored | undefined>(", "const st = await run<Stored | Old | undefined>(");
-patch("if (!st || now - st.at > GRACE)", "if (!st || st instanceof Blob || now - st.at > GRACE)");
+patch("if (!st || now - st.at > GRACE) {", "if (!st || st instanceof Blob || now - st.at > GRACE) {");
 writeFileSync(files, code);
 // Chrome writes /ColorTransform 0 beside a picture, where it means nothing. Only the one in DecodeParms counts.
 const small = join(to, "apps/pdf/shrink.ts");

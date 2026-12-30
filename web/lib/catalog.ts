@@ -1,5 +1,4 @@
 import type { Locale, L10n } from "./i18n";
-import { SEARCH_WORDS } from "./search-words";
 import { categoryIdFromSlug, categorySlug, toolSlug } from "./slugs";
 
 export type CatId = "dev" | "calc" | "files" | "text" | "design" | "everyday";
@@ -193,52 +192,6 @@ export function relatedTools(t: Tool, n = 4) {
 
 /** "Wörter" and "worter" are the same to someone typing quickly. */
 export const fold = (x: string) => x.toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const FILLER = new Set("in im zu zum zur als fur von vom nach aus auf der die das den dem ein eine einen mein meine meinen und oder mit ohne bis wie ich online kostenlos gratis machen berechnen ausrechnen a an the to of for from with and or into my how free make calculate".split(" "));
-/** Common endings, so that "Farben" finds "Farbe" and "images" finds "image". */
-export const stem = (x: string) => (x.length > 4 ? x.replace(/(?:en|er|es|e|n|s)$/, "") : x);
-
-const termScore = (t: Tool, lang: Locale, term: string): number => {
-  const name = fold(t.name[lang]), other = fold(t.name[lang === "en" ? "de" : "en"]);
-  const words = fold(`${t.keywords} ${SEARCH_WORDS[t.id] ?? ""}`);
-  if (name.startsWith(term)) return 10;
-  if (name.includes(term)) return 6;
-  if (other.includes(term)) return 4;
-  // From the start of a word, otherwise "los" finds everything with "schlossen" in it.
-  if (words.startsWith(term) || words.includes(` ${term}`)) return 3;
-  const root = stem(term);
-  if (root.length > 2 && (name.includes(root) || other.includes(root) || words.startsWith(root) || words.includes(` ${root}`))) return 2;
-  return ` ${fold(t.desc[lang])} ${catById(t.cat).name.toLowerCase()}`.includes(` ${term}`) ? 1 : 0;
-};
-export const searchTerms = (q: string) => {
-  const all = fold(q).split(/[\s,;:?!]+/).filter(Boolean);
-  const real = all.filter((x) => !FILLER.has(x));
-  return real.length ? real : all;
-};
-
-/** Lightweight search over both languages. Returns the tools that fit every word, best first. */
-export function searchTools(q: string, lang: Locale, pool: Tool[] = TOOLS): Tool[] {
-  if (!q.trim()) return pool;
-  const terms = searchTerms(q);
-  return pool
-    .map((t) => ({ t, scores: terms.map((x) => termScore(t, lang, x)) }))
-    .filter((x) => x.scores.every(Boolean))
-    .map((x) => ({ t: x.t, score: x.scores.reduce((a, b) => a + b, 0) + x.t.pop / 100 }))
-    .sort((a, b) => b.score - a.score)
-    .map((x) => x.t);
-}
-
-/** When nothing fits every word: tools that fit at least one of them well. Shown as a guess, not as a hit. */
-export function searchNear(q: string, lang: Locale, pool: Tool[] = TOOLS): Tool[] {
-  const terms = searchTerms(q).filter((x) => x.length > 2);
-  if (!terms.length || terms.length > 5) return [];
-  return pool
-    .map((t) => ({ t, score: terms.map((x) => termScore(t, lang, x)).filter((x) => x > 1).reduce((a, b) => a + b, 0) }))
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || b.t.pop - a.t.pop)
-    .slice(0, 4)
-    .map((x) => x.t);
-}
-
 /* ---------- Apps ----------
  * The product concept merges the single tools into full apps with modes. Every tool page stays
  * as an entry point and opens its app in the matching mode. status: "platform" = runs on the

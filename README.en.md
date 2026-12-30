@@ -188,4 +188,10 @@ The source code of plumari is available to read, but plumari is not open source 
 
 The licence text is what counts. Version 0.1.2 was released under the MIT licence, which still applies to that version.
 
-The software and fonts plumari uses have licences of their own. You find them in [public/licenses.txt](public/licenses.txt) and in the app under Settings.
+The software and fonts plumari uses have licences of their own. You find them in [public/licenses.txt](public/licenses.txt) and in the app under Settings, with an overview in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Legal
+
+[Legal notice (Impressum)](https://mein.online-impressum.de/plumari-app/#impressum) · [Privacy](DATENSCHUTZ.md#privacy-in-plumari) · [Report a vulnerability](SECURITY.md)
+
+plumari does not overwrite originals, but like any software it can make mistakes. Check a result before you delete the original or rely on it, above all with text recognition, calculators and AI.

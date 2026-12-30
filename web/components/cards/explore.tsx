@@ -3,7 +3,8 @@
 import { startTransition, useDeferredValue, useEffect, useMemo, useState, ViewTransition } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Search, Star, Check, X } from "lucide-react";
-import { CATEGORIES, LISTED, TOOLS, searchNear, searchTools, type CatId } from "@/lib/catalog";
+import { CATEGORIES, LISTED, TOOLS, type CatId } from "@/lib/catalog";
+import { searchNear, searchTools } from "@/platform/search";
 import { useLang } from "@/components/providers/lang";
 import { useFavorites } from "@/components/providers/favorites";
 import { ToolCard } from "./tool-card";

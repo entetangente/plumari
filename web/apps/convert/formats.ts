@@ -47,6 +47,8 @@ const EXT: Record<string, [Kind, Target?]> = {
   json: ["data", "json"], geojson: ["data"], yaml: ["data", "yaml"], yml: ["data", "yaml"], xml: ["data", "xml"], toml: ["data", "toml"],
   srt: ["subs", "srt"], vtt: ["subs", "vtt"],
 };
+/** The kind behind an ending, and the target it already is. */
+export const extKind = (ext: string) => (Object.hasOwn(EXT, ext) ? EXT[ext] : undefined);
 /** Formats that are known, but closed or without a free reader. The person hears what to do instead. */
 export const OLD_OFFICE = /^(doc|dot|xls|xlt|ppt|pps|pages|numbers|key|wps|pub)$/;
 

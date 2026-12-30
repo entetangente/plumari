@@ -146,6 +146,16 @@ fn tray(app: &tauri::App, test: bool) -> tauri::Result<()> {
     Ok(())
 }
 
+/// The rules in tauri.conf.json already keep every tool off the network. They do not cover one way out: a page
+/// that simply goes to another address and takes something along. So the windows never leave plumari.
+fn at_home(url: &tauri::Url) -> bool {
+    match url.scheme() {
+        "tauri" | "blob" | "about" => true,
+        "http" | "https" => url.host_str() == Some("tauri.localhost") || (tauri::is_dev() && url.host_str() == Some("127.0.0.1")),
+        _ => false,
+    }
+}
+
 pub fn run() {
     #[cfg(target_os = "linux")]
     linux::prepare();
@@ -165,7 +175,8 @@ pub fn run() {
             let _ = app.emit_to("main", "started-again", ());
         }
     }));
-    app.plugin(tauri_plugin_clipboard_manager::init())
+    app.plugin(tauri::plugin::Builder::<tauri::Wry>::new("home").on_navigation(|_, url| at_home(url)).build())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(files::Saves::default())
@@ -181,6 +192,7 @@ pub fn run() {
             windows::open_in_main,
             windows::set_shortcut,
             idea::open_idea,
+            idea::open_imprint,
             notify::notify_allowed,
             notify::notify,
             picture::copy_picture,
@@ -256,4 +268,20 @@ pub fn run() {
                 windows::show_main(app);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::at_home;
+
+    #[test]
+    fn windows_stay_in_plumari() {
+        let is = |u: &str| at_home(&u.parse().unwrap());
+        for u in ["tauri://localhost/de/pdf", "http://tauri.localhost/quick.html", "blob:tauri://localhost/1", "about:blank"] {
+            assert!(is(u), "{u}");
+        }
+        for u in ["https://example.com/?text=secret", "http://tauri.localhost.example.com/", "http://192.168.0.1/", "file:///etc/passwd", "data:text/html,x", "mailto:a@example.com"] {
+            assert!(!is(u), "{u}");
+        }
+    }
 }

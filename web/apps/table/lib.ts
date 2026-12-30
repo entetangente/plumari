@@ -120,7 +120,9 @@ export function parseAny(text: string): { grid: Grid; delim: string } {
 
 /** First sheet of an .xlsx file. Reads shared and inline strings, numbers, booleans and dates. */
 export async function fromXlsx(blob: Blob): Promise<Grid> {
-  const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+  // A few kilobytes can unpack to gigabytes.
+  let sum = 0;
+  const files = unzipSync(new Uint8Array(await blob.arrayBuffer()), { filter: (f) => { if ((sum += f.originalSize) > 800_000_000) throw new Error("too large"); return true; } });
   const xml = (p: string) => (files[p] ? new DOMParser().parseFromString(strFromU8(files[p]), "application/xml") : null);
   // Some programs write the tags with a namespace prefix, so match by local name.
   const all = (n: Document | Element | null | undefined, tag: string) => [...(n?.getElementsByTagNameNS("*", tag) ?? [])];
@@ -149,9 +151,12 @@ export async function fromXlsx(blob: Blob): Promise<Grid> {
   const grid: Grid = [];
   for (const r of all(sheet, "row")) {
     const y = Number(r.getAttribute("r") ?? grid.length + 1) - 1;
+    // Excel ends here. A row or column far beyond would fill the memory with empty cells.
+    if (!(y >= 0 && y < 1_048_576)) continue;
     const row: string[] = [];
     for (const c of all(r, "c")) {
       const x = colIndex((c.getAttribute("r") ?? "").replace(/\d+/g, "")) ?? row.length;
+      if (!(x >= 0 && x < 16_384)) continue;
       const t = c.getAttribute("t");
       const v = all(c, "v")[0]?.textContent ?? "";
       if (t === "s") row[x] = shared[Number(v)] ?? "";

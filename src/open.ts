@@ -15,6 +15,7 @@ export function openTarget(t: Target, lang: Locale) {
     askHelp(t.text);
     return push(`/${lang}/help`);
   }
+  if (t.tool === "settings") return push(`/${lang}/settings`);
   const area = AREAS.find((a) => t.tool === `area:${a.id}`);
   if (area) return push(areaHref(lang, area));
   // "task:wifi": a task from an area, which brings its own settings.
