@@ -4,8 +4,7 @@ import type { Locale } from "@/lib/i18n";
 /** What people call the thing in front of them. */
 const LINUX = /Linux/.test(navigator.platform);
 const STORE = !!import.meta.env.VITE_STORE;
-/** Only the installer from GitHub adds plumari to the right mouse button. */
-const WIN = /Win/.test(navigator.platform) && !STORE;
+const WIN = /Win/.test(navigator.platform);
 const MAC = /Mac/.test(navigator.platform);
 const PC = MAC ? "Mac" : "PC";
 
@@ -81,7 +80,7 @@ const de = {
     nav: "Hilfe und Ideen",
     title: "Hilfe",
     sub: "Das Wichtigste auf einen Blick.",
-    drop: { title: "Einfach hineinwerfen", text: `Zieh eine Datei auf die Startseite oder füge Text ein. plumari erkennt den Inhalt und schlägt passende Werkzeuge vor.${WIN ? " Im Explorer geht das auch mit Rechtsklick auf die Datei und „Mit plumari öffnen“. In Windows 11 steht das unter „Weitere Optionen anzeigen“." : MAC ? " Im Finder geht das auch mit Rechtsklick auf die Datei und „Mit plumari öffnen“, je nach Mac unter „Dienste“." : ""}` },
+    drop: { title: "Einfach hineinwerfen", text: `Zieh eine Datei auf die Startseite oder füge Text ein. plumari erkennt den Inhalt und schlägt passende Werkzeuge vor.${WIN ? " Im Explorer geht das auch mit Rechtsklick auf die Datei und „Mit plumari öffnen“." + (STORE ? "" : " In Windows 11 steht das unter „Weitere Optionen anzeigen“.") : MAC ? " Im Finder geht das auch mit Rechtsklick auf die Datei und „Mit plumari öffnen“, je nach Mac unter „Dienste“." : ""}` },
     quick: { title: "Überall suchen", text: (k: string) => `${k} öffnet die Schnellsuche über jedem Programm. Das Kürzel änderst du in den Einstellungen.` },
     saved: { title: "Ergebnisse", text: "Gespeicherte Dateien liegen in deinen Downloads. Vorhandene Dateien werden nie überschrieben. Prüf das Ergebnis, bevor du ein Original löschst. Auch Texterkennung, Rechner und KI können Fehler machen." },
     away: { title: "Schließen und beenden", text: /Mac/.test(navigator.platform) ? "Schließt du das Fenster, bleibt plumari oben in der Menüleiste. Beenden geht dort über den Vogel." : LINUX ? "Schließt du das Fenster, bleibt plumari als Vogel in der Leiste des Systems. Dort kannst du es auch beenden. Zeigt dein System dort keine Programme, beendet das Schließen plumari ganz." : "Schließt du das Fenster, bleibt plumari unten neben der Uhr. Beenden geht dort mit Rechtsklick auf den Vogel." },
@@ -218,7 +217,7 @@ const en: typeof de = {
     nav: "Help and ideas",
     title: "Help",
     sub: "The essentials at a glance.",
-    drop: { title: "Just drop it in", text: `Drop a file on the start page or paste text. plumari sees what it is and suggests the right tools.${WIN ? " In the Explorer you can also right-click the file and choose “Open with plumari”. In Windows 11 it is under “Show more options”." : MAC ? " In the Finder you can also right-click the file and choose “Open with plumari”, on some Macs under “Services”." : ""}` },
+    drop: { title: "Just drop it in", text: `Drop a file on the start page or paste text. plumari sees what it is and suggests the right tools.${WIN ? " In the Explorer you can also right-click the file and choose “Open with plumari”." + (STORE ? "" : " In Windows 11 it is under “Show more options”.") : MAC ? " In the Finder you can also right-click the file and choose “Open with plumari”, on some Macs under “Services”." : ""}` },
     quick: { title: "Search anywhere", text: (k) => `${k} opens the quick search over any program. You can change the keys in the settings.` },
     saved: { title: "Results", text: "Saved files go to your Downloads. Existing files are never replaced. Check the result before you delete an original. Text recognition, calculators and AI can make mistakes too." },
     away: { title: "Closing and quitting", text: /Mac/.test(navigator.platform) ? "When you close the window, plumari stays in the menu bar at the top. Quit it there with the bird." : LINUX ? "When you close the window, plumari stays as a bird in the bar of your system. You can quit it there too. If your system shows no programs there, closing the window quits plumari." : "When you close the window, plumari stays next to the clock. Right-click the bird there to quit." },

@@ -9,3 +9,10 @@ export CARGO_ENCODED_RUSTFLAGS
 node scripts/licenses.mjs
 npx tauri build --target x86_64-pc-windows-gnu --no-bundle --config src-tauri/tauri.store.conf.json "$@"
 if grep -qa "$HOME/" src-tauri/target/x86_64-pc-windows-gnu/release/plumari.exe; then echo "Private path in the program" >&2; exit 1; fi
+# The entry for the right mouse button in the Explorer, once more under the name of the test package.
+menu() {
+  x86_64-w64-mingw32-gcc -shared -s -O2 -Wall "-DTITLE=L\"$1\"" -o "src-tauri/target/x86_64-pc-windows-gnu/release/$2" \
+    scripts/store/menu.c scripts/store/menu.def -static-libgcc -lole32 -luuid -lshlwapi
+}
+menu "plumari" plumari-menu.dll
+menu "plumari Store-Test" plumari-menu-test.dll

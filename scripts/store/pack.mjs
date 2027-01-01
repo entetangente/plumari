@@ -35,6 +35,8 @@ mkdirSync(join(dir, "engine"));
 // The program. WebView2Loader.dll is linked, the web view itself comes with Windows.
 copyFileSync(join(app, "plumari.exe"), join(dir, "plumari.exe"));
 copyFileSync(join(app, "WebView2Loader.dll"), join(dir, "WebView2Loader.dll"));
+// The entry for the right mouse button in the Explorer.
+copyFileSync(join(app, test ? "plumari-menu-test.dll" : "plumari-menu.dll"), join(dir, "plumari-menu.dll"));
 // Of llama.cpp only the server and what it loads.
 const parts = readdirSync(engine).filter((f) => /^(llama-server\.exe|llama-server-impl\.dll|llama-common\.dll|llama\.dll|mtmd\.dll|ggml(-base|-cpu-.*)?\.dll|libomp\.dll|LICENSE.*)$/.test(f));
 for (const need of ["llama-server.exe", "llama.dll", "ggml-cpu-x64.dll", "libomp.dll"]) if (!parts.includes(need)) throw new Error(`${need} is missing`);
@@ -63,8 +65,10 @@ for (const s of [16, 20, 24, 30, 32, 36, 40, 44, 48, 60, 64, 72, 80, 96, 256]) {
 }
 
 const xml = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-const words = { NAME: STORE_NAME, PUBLISHER: STORE_PUBLISHER, PUBLISHER_TITLE: STORE_PUBLISHER_TITLE, TITLE: test ? "plumari Store-Test" : "plumari", VERSION: packed };
-writeFileSync(join(dir, "AppxManifest.xml"), readFileSync(join(import.meta.dirname, "AppxManifest.xml"), "utf8").replace(/<!--[\s\S]*?-->\s*/g, "").replace(/@(\w+)@/g, (_, k) => xml(words[k])));
+const words = { NAME: STORE_NAME, PUBLISHER: STORE_PUBLISHER, PUBLISHER_TITLE: STORE_PUBLISHER_TITLE, TITLE: test ? "plumari Store-Test" : "plumari", VERSION: packed, MENU: test ? "50ee1081-7eac-4b60-a45e-e905efa70cf0" : "01cff0fe-9f02-42ac-acc9-748f53230b79" };
+// The same file types as in the installer from GitHub.
+const types = [...readFileSync(join(root, "src-tauri/installer.nsh"), "utf8").matchAll(/insertmacro PLUMARI_OPENS (\w+)/g)].map((m) => `<uap:FileType>.${m[1]}</uap:FileType>`);
+writeFileSync(join(dir, "AppxManifest.xml"), readFileSync(join(import.meta.dirname, "AppxManifest.xml"), "utf8").replace(/<!--[\s\S]*?-->\s*/g, "").replace("@TYPES@", types.join("")).replace(/@(\w+)@/g, (_, k) => xml(words[k])));
 
 const win = (p) => (WIN ? `Z:${p.replaceAll("/", "\\")}` : p);
 const run = (tool, ...args) => {
