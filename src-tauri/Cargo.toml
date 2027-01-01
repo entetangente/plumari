@@ -1,8 +1,8 @@
 [package]
 name = "plumari"
-version = "0.10.0"
+version = "0.11.0"
 description = "plumari, small tools on your own device"
-license-file = "../LICENSE.md"
+license = "AGPL-3.0-only"
 edition = "2021"
 publish = false
 
@@ -32,7 +32,7 @@ strip = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", features = ["NSEvent", "NSWindow", "NSPanel", "NSResponder", "NSPasteboard", "NSBitmapImageRep", "NSImageRep"] }
+objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSEvent", "NSWindow", "NSPanel", "NSResponder", "NSPasteboard", "NSPasteboardItem", "NSBitmapImageRep", "NSImageRep"] }
 objc2-foundation = "0.3"
 tempfile = "3.27.0"
 block2 = "0.6"
@@ -51,4 +51,4 @@ tauri-plugin-single-instance = "2"
 [target.'cfg(windows)'.dependencies]
 tauri-plugin-single-instance = "2"
 tauri-winrt-notification = "0.7"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_Security", "Win32_Storage_FileSystem", "Win32_Storage_Packaging_Appx", "Win32_System_JobObjects", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse"] }

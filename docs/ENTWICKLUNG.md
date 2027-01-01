@@ -42,6 +42,14 @@ npm run app:build:win
 
 Beide Skripte schreiben zuerst `public/licenses.txt` neu und entfernen Ordnernamen des eigenen Rechners aus dem Programm. Steht trotzdem noch einer darin, brechen sie ab.
 
+**Paket für den Microsoft Store**, gebaut unter Linux mit `gcc-mingw-w64-x86-64`:
+
+```bash
+sh scripts/build-store.sh
+```
+
+Danach packt `scripts/store/pack.mjs` das MSIX, was es dafür braucht, steht oben in der Datei. Diese Fassung sucht nicht selbst nach Updates, bringt llama.cpp im Paket mit und hat keinen Eintrag im Rechtsklick des Explorers. Im Code entscheiden darüber `store()` in `src-tauri/src/lib.rs` und `STORE` in `src/look.ts`.
+
 ## Test-App
 
 ```sh

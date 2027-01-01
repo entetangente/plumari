@@ -42,7 +42,7 @@
     ],
     "publisher": "plumari",
     "homepage": "https://github.com/entetangente/plumari",
-    "license": "PolyForm-Shield-1.0.0",
+    "license": "AGPL-3.0-only",
     "shortDescription": "plumari, kleine Werkzeuge auf deinem Gerät",
     "linux": {
       "deb": {

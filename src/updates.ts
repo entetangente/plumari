@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { readPref, writePref } from "@/platform/prefs";
-import { TEST } from "~/look";
+import { STORE, TEST } from "~/look";
 import { native } from "~/native";
 
 /** When to look for a new version. Fetching, checking and installing happens in src-tauri/src/update.rs. */
@@ -22,7 +22,7 @@ export const useUpdate = () => useSyncExternalStore((l) => (listeners.add(l), ()
 let last = 0;
 /** Looks and fetches. In the background nothing is said unless there is something new. */
 export async function find(asked: boolean) {
-  if (!native || TEST || now.state === "busy") return;
+  if (!native || TEST || STORE || now.state === "busy") return;
   const before = now;
   last = Date.now();
   if (asked) set({ state: "busy" });
@@ -52,7 +52,7 @@ export function setAuto(on: boolean) {
   void invoke("update_forget").catch(() => {});
 }
 export function startUpdates() {
-  if (!native || TEST) return;
+  if (!native || TEST || STORE) return;
   const look = (gap: number) => void (readPref(UPDATES, true) && Date.now() - last > gap && find(false));
   setTimeout(() => {
     look(0); // the start belongs to the bird

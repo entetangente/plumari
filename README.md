@@ -223,22 +223,23 @@ Fehlt dir ein Werkzeug? Klick in plumari links unten auf **Hilfe und Ideen**.
 
 Etwas geht nicht? Schreib ein [Issue](../../issues) mit deinem System, der Version und dem, was du gemacht hast. Ein Bildschirmfoto hilft, aber bitte ohne private Angaben.
 
-Wie die App aufgebaut ist und wie man sie baut, steht in [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
+Wie die App aufgebaut ist und wie man sie baut, steht in [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md). Was für Beiträge gilt, steht in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Lizenz
 
-Der Quellcode von plumari ist einsehbar, plumari ist aber keine Open-Source-Software. Es gilt die [PolyForm Shield License 1.0.0](LICENSE.md). Kurz gesagt:
+plumari ist freie Software (Open Source) unter der [GNU Affero General Public License, Version 3](LICENSE), kurz AGPL-3.0. Das heißt:
 
 - Du darfst plumari kostenlos benutzen, privat und bei der Arbeit.
-- Du darfst den Code ansehen, ändern und weitergeben, wenn Lizenz und [Hinweis](NOTICE) dabei bleiben.
-- Du darfst daraus kein Produkt machen, das mit plumari konkurriert, auch kein kostenloses.
+- Du darfst den Code ansehen, ändern und weitergeben, auch gegen Geld.
+- Gibst du plumari weiter, auch verändert, bekommen die Empfänger den Quellcode unter derselben Lizenz. Das gilt auch, wenn du eine veränderte Fassung im Internet zum Benutzen anbietest.
+- Name und Logo bleiben plumari vorbehalten: [Name und Logo](TRADEMARKS.md).
 
-Verbindlich ist der englische Lizenztext. Version 0.1.2 ist unter der MIT-Lizenz erschienen, für sie gilt diese weiter.
+Verbindlich ist der englische Lizenztext mit der Zusatzerlaubnis für App Stores in [NOTICE](NOTICE). Ältere Versionen behalten ihre Lizenz: 0.1.2 die MIT-Lizenz, 0.1.3 bis 0.10.0 die PolyForm Shield License 1.0.0.
 
 Die verwendete Software und die Schriften haben eigene Lizenzen. Sie stehen in [public/licenses.txt](public/licenses.txt) und in der App unter Einstellungen, einen Überblick gibt [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Rechtliches
 
-[Impressum](https://mein.online-impressum.de/plumari-app/#impressum) · [Datenschutz](DATENSCHUTZ.md) · [Sicherheitslücke melden](SECURITY.md)
+[Impressum](https://impressum.plumari.app) · [Datenschutz](DATENSCHUTZ.md) · [Sicherheitslücke melden](SECURITY.md)
 
 plumari überschreibt keine Originale, kann aber wie jede Software Fehler machen. Prüf ein Ergebnis, bevor du das Original löschst oder dich darauf verlässt, vor allem bei Texterkennung, Rechnern und KI.

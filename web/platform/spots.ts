@@ -12,6 +12,10 @@ const s = (id: string, tool: string, set: Record<string, unknown>, de: string, e
 export const SPOTS: Task[] = [
   s("pdf-split", "pdf-merge", { mode: "split" }, "PDF aufteilen", "Split a PDF", "teilen trennen splitten zerlegen einzelne seiten herausholen extrahieren auseinander separate extract pages"),
   s("pdf-pages", "pdf-merge", { mode: "organize" }, "PDF-Seiten drehen, löschen, umsortieren", "Rotate, delete and reorder PDF pages", "seite rotieren herausnehmen entfernen sortieren ordnen reihenfolge tauschen verschieben bearbeiten remove sort arrange edit"),
+  s("img-discord", "image-compress", { mode: "compress", goal: "discord" }, "Bild für Discord verkleinern", "Shrink an image for Discord", "foto fotos bilder photo picture 20 mb zu gross nitro hochladen upload"),
+  s("img-whatsapp", "image-compress", { mode: "compress", goal: "whatsapp" }, "Bild für WhatsApp verkleinern", "Shrink an image for WhatsApp", "foto fotos bilder photo picture status chat messenger verschicken send"),
+  s("img-instagram", "image-compress", { mode: "compress", goal: "instagram" }, "Bild für Instagram verkleinern", "Shrink an image for Instagram", "foto fotos bilder photo picture insta beitrag post 1080"),
+  s("img-mail", "image-compress", { mode: "compress", goal: "mail" }, "Bild für E-Mail verkleinern", "Shrink an image for e-mail", "foto fotos bilder photo picture mail anhang attachment verschicken send"),
   s("hash", "base64", { mode: "hash" }, "Hash berechnen", "Work out a hash", "md5 sha sha1 sha256 sha512 pruefsumme checksum hashwert"),
   s("html-code", "base64", { mode: "html" }, "HTML kodieren", "Encode HTML", "entities escape sonderzeichen maskieren dekodieren decode"),
   s("json-types", "json-formatter", { mode: "types" }, "Typen aus JSON erzeugen", "Generate types from JSON", "typescript interface zod schema"),

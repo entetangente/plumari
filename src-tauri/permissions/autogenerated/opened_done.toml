@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-opened-done"
+description = "Enables the opened_done command without any pre-configured scope."
+commands.allow = ["opened_done"]
+
+[[permission]]
+identifier = "deny-opened-done"
+description = "Denies the opened_done command without any pre-configured scope."
+commands.deny = ["opened_done"]

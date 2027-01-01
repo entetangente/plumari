@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { LiveBird } from "~/live-bird";
 import { DEFAULT_SHORTCUT, SHORTCUT } from "~/look";
 import { cheer } from "~/native";
+import { OPENED } from "~/opened";
 import { door, placeName, placesInCat, SCIENCE } from "~/places";
 import { push } from "~/router";
 import { keyNames } from "~/settings";
@@ -22,7 +23,11 @@ import { family, S } from "~/strings";
 
 /** "open" while the tour is to be seen. Nobody who already works with plumari gets it unasked. */
 const WELCOME = "app-welcome";
-export const startWelcome = () => writePref(WELCOME, "open");
+const TOUR = "plumari:tour";
+export const startWelcome = () => {
+  writePref(WELCOME, "open");
+  window.dispatchEvent(new Event(TOUR));
+};
 /** The quick window says so when it was called, and the tour notices. */
 export const QUICK = "plumari-quick";
 
@@ -35,7 +40,19 @@ export async function welcomeNewcomers() {
 
 export function Welcome() {
   const [state, setState] = usePref<string>(WELCOME, "");
-  if (state !== "open") return null;
+  // Whoever comes with a file has something to do. The tour waits for the next start.
+  const [later, setLater] = useState(false);
+  useEffect(() => {
+    const wait = () => setLater(true);
+    const come = () => setLater(false); // asked for in the help
+    window.addEventListener(OPENED, wait);
+    window.addEventListener(TOUR, come);
+    return () => {
+      window.removeEventListener(OPENED, wait);
+      window.removeEventListener(TOUR, come);
+    };
+  }, []);
+  if (state !== "open" || later) return null;
   return <Tour onEnd={() => setState("done")} />;
 }
 

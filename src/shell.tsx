@@ -38,6 +38,7 @@ import { APP_VIEWS } from "~/tools";
 import { TEST } from "~/look";
 import { installNow, later, useUpdate } from "~/updates";
 import { receiveFiles } from "~/parcel";
+import { watchOpened } from "~/opened";
 
 const ScienceApp = lazy(() => import("~/science/app"));
 const SubjectPage = lazy(() => import("~/science/subject"));
@@ -66,6 +67,8 @@ export function Shell() {
     ];
     return () => off.forEach((f) => f.then((x) => x()));
   }, [lang]);
+
+  useEffect(() => watchOpened(() => push(`/${lang}`)), [lang]);
 
   // A file dropped beside the target must not replace the app with its content.
   useEffect(() => {

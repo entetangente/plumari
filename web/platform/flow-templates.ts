@@ -34,7 +34,7 @@ export const FLOW_TEMPLATES: FlowTemplate[] = [
     accept: "image/*",
     pick: { en: "Choose photos", de: "Fotos wählen" },
     steps: [
-      { tool: "image-compress", app: "images", mode: "compress", auto: true, settings: { fmt: "image/jpeg", q: 0.75, resize: "maxw", size: "1800", suffix: "", bg: "#ffffff" }, task: { en: "The photos are being made smaller.", de: "Die Fotos werden verkleinert." } },
+      { tool: "image-compress", app: "images", mode: "compress", auto: true, settings: { goal: "", fmt: "image/jpeg", q: 0.75, resize: "maxw", size: "1800", suffix: "", bg: "#ffffff" }, task: { en: "The photos are being made smaller.", de: "Die Fotos werden verkleinert." } },
       { tool: "pdf-merge", app: "pdf", mode: "organize", task: { en: "Drag the pages into order, then save the PDF.", de: "Zieh die Seiten in die richtige Reihenfolge und speichere das PDF." } },
     ],
   },

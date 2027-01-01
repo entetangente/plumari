@@ -182,22 +182,23 @@ Everything is processed on your device, and a fixed rule in the app keeps the to
 
 ## Ideas and problems
 
-Missing a tool? In plumari, choose **Help and ideas** at the bottom left. Something does not work? Open an [issue](../../issues) with your system, the version and what you did. English is welcome.
+Missing a tool? In plumari, choose **Help and ideas** at the bottom left. Something does not work? Open an [issue](../../issues) with your system, the version and what you did. English is welcome. To contribute code, see [CONTRIBUTING.md](CONTRIBUTING.md#english).
 
 ## Licence
 
-The source code of plumari is available to read, but plumari is not open source software. It is covered by the [PolyForm Shield License 1.0.0](LICENSE.md). In short:
+plumari is free and open source software under the [GNU Affero General Public License, version 3](LICENSE), AGPL-3.0 for short. That means:
 
 - You may use plumari free of charge, at home and at work.
-- You may read, change and share the code as long as the licence and the [notice](NOTICE) stay with it.
-- You may not turn it into a product that competes with plumari, not even a free one.
+- You may read, change and share the code, also for money.
+- If you pass plumari on, changed or not, the people who get it also get the source code under the same licence. The same goes for a changed version that you offer for use over the internet.
+- The name and the logo stay with plumari: [name and logo](TRADEMARKS.md).
 
-The licence text is what counts. Version 0.1.2 was released under the MIT licence, which still applies to that version.
+The licence text is what counts, together with the additional permission for app stores in [NOTICE](NOTICE). Older versions keep their licence: 0.1.2 the MIT licence, 0.1.3 to 0.10.0 the PolyForm Shield License 1.0.0.
 
 The software and fonts plumari uses have licences of their own. You find them in [public/licenses.txt](public/licenses.txt) and in the app under Settings, with an overview in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Legal
 
-[Legal notice (Impressum)](https://mein.online-impressum.de/plumari-app/#impressum) · [Privacy](DATENSCHUTZ.md#privacy-in-plumari) · [Report a vulnerability](SECURITY.md)
+[Legal notice (Impressum)](https://impressum.plumari.app) · [Privacy](DATENSCHUTZ.md#privacy-in-plumari) · [Report a vulnerability](SECURITY.md)
 
 plumari does not overwrite originals, but like any software it can make mistakes. Check a result before you delete the original or rely on it, above all with text recognition, calculators and AI.

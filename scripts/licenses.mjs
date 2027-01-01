@@ -67,6 +67,13 @@ const crates = meta.packages
   .filter((p) => used.has(p.id) && p.id !== meta.resolve.root)
   .map((p) => [`${p.name} ${p.version}`, { license: p.license ?? "see text", text: texts(dirname(p.manifest_path)) || none(p.license, p.repository) }]);
 
+// Stops the build when an update brings a licence nobody has looked at, such as the GPL.
+// LGPL and MPL parts are allowed because they are named with their source in THIRD_PARTY_NOTICES.md.
+const FINE = /^(MIT(-0)?|Apache-2\.0( WITH LLVM-exception)?|BSD-[23]-Clause|0BSD|ISC|Zlib|Unlicense|CC0-1\.0|BSL-1\.0|Unicode-3\.0|OFL-1\.1|MPL-2\.0|LGPL-3\.0)$/;
+const fine = (license) => String(license).replace(/[()]/g, "").split(" AND ").every((part) => part.split(/ OR |\s*\/\s*/).some((one) => FINE.test(one.trim())));
+const odd = [...npm, ...crates].filter(([k, v]) => !fine(v.license) && !k.startsWith("plumari-tray "));
+if (odd.length) throw new Error(`Check these licences first, then add them in licenses.mjs: ${odd.map(([k, v]) => `${k} (${v.license})`).join(", ")}`);
+
 const font = (name, pkg) => [`${name} (font)`, { license: "OFL-1.1", text: texts(join(root, "node_modules", pkg)) }];
 const fonts = [font("Geist", "@fontsource-variable/geist"), font("JetBrains Mono", "@fontsource-variable/jetbrains-mono")];
 for (const [n, f] of fonts) if (!f.text) throw new Error(`No licence text for ${n}`);
@@ -81,7 +88,7 @@ extra.push(...PARTS.map(([name, license, text]) => [name, { license, text }]));
 
 const by = ([a], [b]) => a.localeCompare(b);
 const all = [...fonts, ...[...npm].filter(([k]) => !k.startsWith("@fontsource")).sort(by), ...crates.sort(by), ...extra];
-const own_licence = ["NOTICE", "LICENSE.md"].map((f) => readFileSync(join(root, f), "utf8").trim()).join("\n\n");
+const own_licence = ["NOTICE", "LICENSE"].map((f) => readFileSync(join(root, f), "utf8").trim()).join("\n\n");
 mkdirSync(join(root, "public"), { recursive: true });
-writeFileSync(join(root, "public/licenses.txt"), `${line}\nplumari (PolyForm Shield 1.0.0)\n${line}\n\n${own_licence}\n\n${line}\n\nplumari uses the following free software and fonts. Each keeps its own licence. Thank you to everyone who made them.\n\n${all.map(([k, v]) => `${line}\n${k} (${v.license})\n${line}\n\n${v.text}\n`).join("\n")}`);
+writeFileSync(join(root, "public/licenses.txt"), `${line}\nplumari (AGPL-3.0-only)\n${line}\n\n${own_licence}\n\n${line}\n\nplumari uses the following free software and fonts. Each keeps its own licence. Thank you to everyone who made them.\n\n${all.map(([k, v]) => `${line}\n${k} (${v.license})\n${line}\n\n${v.text}\n`).join("\n")}`);
 console.log(`licenses.txt: ${npm.size} npm packages, ${crates.length} crates, ${fonts.length} fonts, ${extra.length} other parts`);

@@ -2704,7 +2704,7 @@ dependencies = [
 
 [[package]]
 name = "plumari"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "block2",
  "getrandom 0.4.4",

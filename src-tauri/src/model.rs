@@ -60,6 +60,8 @@ pub enum State {
         bytes: u64,
         /// plumari and plumari Test are both on this computer and use the same files.
         shared: bool,
+        /// Belongs to a plumari installed another way, so it cannot be deleted from here.
+        lent: bool,
     },
     Failed {
         why: Why,
@@ -87,12 +89,18 @@ pub struct Places {
     pub own: PathBuf,
     /// Where plumari Test kept a copy of its own until 0.7.0.
     pub old: PathBuf,
+    /// The version from the Microsoft Store brings the program along, next to its own.
+    pub packed: Option<PathBuf>,
+    /// The folder of a plumari installed another way. Its model is used, but never changed or deleted.
+    pub lent: Option<PathBuf>,
 }
 
 pub struct Model {
     dir: PathBuf,
     own: PathBuf,
     old: PathBuf,
+    packed: Option<PathBuf>,
+    lent: Option<PathBuf>,
     model: &'static Part,
     engine: Option<&'static Part>,
     changed: Box<dyn Fn() + Send + Sync>,
@@ -121,14 +129,23 @@ fn own<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Model {
     pub fn new(at: Places, model: &'static Part, engine: Option<&'static Part>, changed: Box<dyn Fn() + Send + Sync>) -> Arc<Self> {
-        Arc::new(Self { dir: at.dir, own: at.own, old: at.old, model, engine, changed, status: Mutex::new(Status::Rest), done: AtomicU64::new(0), stop: AtomicBool::new(false), following: AtomicBool::new(false), server: Mutex::new(None) })
+        Arc::new(Self { dir: at.dir, own: at.own, old: at.old, packed: at.packed, lent: at.lent, model, engine, changed, status: Mutex::new(Status::Rest), done: AtomicU64::new(0), stop: AtomicBool::new(false), following: AtomicBool::new(false), server: Mutex::new(None) })
     }
 
     fn weights(&self) -> PathBuf {
         // Named after its content, so a newer model never meets the older file.
-        self.dir.join(format!("{}.gguf", &self.model.sha256[..16]))
+        let name = format!("{}.gguf", &self.model.sha256[..16]);
+        let lent = self.lent.as_ref().map(|d| d.join(&name)).filter(|p| fs::metadata(p).is_ok_and(|m| m.len() == self.model.bytes));
+        lent.unwrap_or_else(|| self.dir.join(name))
+    }
+    /// What has to be fetched for the program: nothing, when plumari brought it along.
+    fn program_bytes(&self) -> u64 {
+        if self.packed.is_some() { 0 } else { self.engine.map_or(0, |e| e.bytes) }
     }
     fn program_dir(&self) -> Option<PathBuf> {
+        if let Some(dir) = &self.packed {
+            return Some(dir.clone());
+        }
         Some(self.dir.join(format!("engine-{}", &self.engine?.sha256[..16])))
     }
     fn program(&self) -> Option<PathBuf> {
@@ -207,13 +224,15 @@ impl Model {
     }
 
     pub fn state(self: &Arc<Self>) -> State {
-        let Some(engine) = self.engine else { return State::None };
-        let bytes = self.model.bytes + engine.bytes;
+        if self.engine.is_none() {
+            return State::None;
+        }
+        let bytes = self.model.bytes + self.program_bytes();
         let status = *own(&self.status);
         match status {
             Status::Loading => State::Loading { done: self.done.load(Ordering::Relaxed), bytes },
             // Even after a failure here: the other app may have fetched it since.
-            Status::Rest | Status::Failed(Why::Network | Why::Disk) if self.there() => State::Ready { bytes, shared: self.old.parent().is_some_and(Path::exists) },
+            Status::Rest | Status::Failed(Why::Network | Why::Disk) if self.there() => State::Ready { bytes, shared: self.old.parent().is_some_and(Path::exists), lent: !self.weights().starts_with(&self.dir) },
             Status::Rest | Status::Failed(_) if self.busy() => {
                 self.follow();
                 State::Loading { done: self.partly(), bytes }
@@ -298,6 +317,10 @@ impl Model {
         let _ = fs::remove_file(self.dir.join("halt"));
         // The small one first: if this computer cannot use it, nobody waits for the large one.
         if self.program().is_none() {
+            // Part of the package. If it is gone, the package is damaged, and fetching would not repair it.
+            if self.packed.is_some() {
+                return Err(Why::Start);
+            }
             let pack = self.dir.join("engine.pack");
             self.fetch(engine, &pack, 0)?;
             let (to, tmp) = (self.program_dir().ok_or(Why::Start)?, self.dir.join("engine.tmp"));
@@ -317,7 +340,7 @@ impl Model {
             return Err(Why::Start);
         }
         if !self.there() {
-            self.fetch(self.model, &self.weights(), engine.bytes)?;
+            self.fetch(self.model, &self.weights(), self.program_bytes())?;
         }
         Ok(())
     }
@@ -676,7 +699,7 @@ mod tests {
         let base = std::env::temp_dir().join(format!("plumari-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         let (real, test) = (base.join("real/model"), base.join("test/model"));
-        let app = |own: &PathBuf| Model::new(Places { dir: real.clone(), own: own.clone(), old: test.clone() }, &MODEL, Some(&ENGINE), Box::new(|| {}));
+        let app = |own: &PathBuf| Model::new(Places { dir: real.clone(), own: own.clone(), old: test.clone(), packed: None, lent: None }, &MODEL, Some(&ENGINE), Box::new(|| {}));
         (base.clone(), app(&real), app(&test))
     }
     fn put(dir: &Path) {
@@ -692,8 +715,25 @@ mod tests {
         put(&base.join("test/model"));
         assert!(matches!(real.state(), State::Off { .. }));
         test.adopt();
-        assert!(matches!(real.state(), State::Ready { shared: true, .. }));
+        assert!(matches!(real.state(), State::Ready { shared: true, lent: false, .. }));
         assert!(!base.join("test/model/0123456789abcdef.gguf").exists());
+        fs::remove_dir_all(base).unwrap();
+    }
+    #[test]
+    fn from_the_store_borrows_and_never_deletes() {
+        let base = std::env::temp_dir().join(format!("plumari-lent-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let (mine, theirs, packed) = (base.join("store/model"), base.join("real/model"), base.join("package/engine"));
+        let app = || Model::new(Places { dir: mine.clone(), own: mine.clone(), old: mine.clone(), packed: Some(packed.clone()), lent: Some(theirs.clone()) }, &MODEL, Some(&ENGINE), Box::new(|| {}));
+        fs::create_dir_all(&packed).unwrap();
+        fs::write(packed.join(if cfg!(windows) { "llama-server.exe" } else { "llama-server" }), "x").unwrap();
+        // Only the model is still to be fetched.
+        assert!(matches!(app().state(), State::Off { bytes: 5, .. }));
+        put(&theirs);
+        let m = app();
+        assert!(matches!(m.state(), State::Ready { lent: true, .. }));
+        m.remove().unwrap();
+        assert!(theirs.join("0123456789abcdef.gguf").exists() && packed.exists());
         fs::remove_dir_all(base).unwrap();
     }
     #[test]
@@ -767,7 +807,7 @@ mod tests {
     fn fetching(name: &str, engine: &'static Part) -> (PathBuf, Arc<Model>) {
         let base = std::env::temp_dir().join(format!("plumari-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
-        (base.clone(), Model::new(Places { dir: base.join("m"), own: base.join("o"), old: base.join("t") }, &MODEL, Some(engine), Box::new(|| {})))
+        (base.clone(), Model::new(Places { dir: base.join("m"), own: base.join("o"), old: base.join("t"), packed: None, lent: None }, &MODEL, Some(engine), Box::new(|| {})))
     }
 
     #[test]

@@ -9,7 +9,7 @@ import { DataManager } from "@/platform/data-manager";
 import { usePref } from "@/platform/prefs";
 import { patchLook, useLook } from "@/platform/profile/model";
 import type { Locale } from "@/lib/i18n";
-import { DEFAULT_SHORTCUT, LANG, SHORTCUT, systemLang, TEST } from "~/look";
+import { DEFAULT_SHORTCUT, LANG, SHORTCUT, STORE, systemLang, TEST } from "~/look";
 import { native, setShortcut } from "~/native";
 import { REPLAY } from "~/intro";
 import { push } from "~/router";
@@ -67,7 +67,7 @@ function LanguageModel() {
   if (state.is !== "ready") return null;
   return (
     <Row title={s.model} hint={s.modelHint(new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(state.bytes / 1e9)) + ("shared" in state && state.shared ? ` ${s.modelShared}` : "")}>
-      <Button size="sm" onClick={() => ai()?.remove()}>{s.modelRemove}</Button>
+      {!("lent" in state && state.lent) && <Button size="sm" onClick={() => ai()?.remove()}>{s.modelRemove}</Button>}
       <LocalAi lang={lang} bytes={state.bytes} className="w-full" />
     </Row>
   );
@@ -137,7 +137,7 @@ export function Settings() {
         <Row title={s.motion}>
           <Segmented size="sm" label={s.motion} value={look.motion ?? "system"} onChange={(motion) => patchLook({ motion })} options={(["system", "less"] as const).map((v) => ({ value: v, label: s.motions[v] }))} />
         </Row>
-        {!TEST && <Updates />}
+        {!TEST && !STORE && <Updates />}
         <LanguageModel />
       </div>
       <h2 className="mt-12 text-[22px] font-bold">{s.data}</h2>
@@ -146,8 +146,9 @@ export function Settings() {
       <div className="mt-12 flex flex-wrap items-center gap-4 text-[13px] text-muted">
         <span>{s.version(pkg.version)}{TEST && `, ${s.test}, ${import.meta.env.VITE_TEST}`}</span>
         <button type="button" className="font-semibold text-primary underline-offset-4 hover:underline" onClick={() => { push(`/${lang}`); requestAnimationFrame(() => window.dispatchEvent(new Event(REPLAY))); }}>{s.replay}</button>
-        <button type="button" className="font-semibold text-primary underline-offset-4 hover:underline" onClick={() => (native ? void invoke("open_imprint").catch(() => {}) : window.open("https://mein.online-impressum.de/plumari-app/#impressum", "_blank", "noopener"))}>{s.imprint}</button>
+        <button type="button" className="font-semibold text-primary underline-offset-4 hover:underline" onClick={() => (native ? void invoke("open_imprint").catch(() => {}) : window.open("https://impressum.plumari.app", "_blank", "noopener"))}>{s.imprint}</button>
         <button type="button" aria-expanded={legal} className="font-semibold text-primary underline-offset-4 hover:underline" onClick={() => setLegal(!legal)}>{s.privacy}</button>
+        <button type="button" className="font-semibold text-primary underline-offset-4 hover:underline" onClick={() => (native ? void invoke("open_source").catch(() => {}) : window.open("https://github.com/entetangente/plumari", "_blank", "noopener"))}>{s.source}</button>
         <button type="button" className="font-semibold text-primary underline-offset-4 hover:underline" onClick={async () => setLicenses(licenses ? "" : await (await fetch("/licenses.txt")).text())}>{s.licenses}</button>
       </div>
       {legal && <div tabIndex={0} className="mt-4 max-h-[420px] overflow-auto rounded-md border border-line bg-surface p-4 text-[13px] leading-relaxed whitespace-pre-wrap">{privacy(lang)}</div>}

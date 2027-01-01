@@ -2,12 +2,15 @@
 //! All tools run in the web view. Only update.rs (new versions) and ai.rs (the language model, after a click) talk to the network.
 
 mod ai;
+#[cfg(target_os = "macos")]
+mod finder;
 mod files;
 mod idea;
 #[cfg(target_os = "linux")]
 mod linux;
 mod model;
 mod notify;
+mod opened;
 #[cfg(target_os = "macos")]
 mod panel;
 mod picture;
@@ -29,6 +32,11 @@ use tauri::{
 use plumari_tray as _;
 #[cfg(target_os = "macos")]
 use tauri::menu::{Menu, PredefinedMenuItem, SubmenuBuilder};
+
+/// Built for the Microsoft Store, which signs, installs and updates plumari itself.
+pub(crate) fn store(app: &AppHandle) -> bool {
+    app.config().identifier.ends_with(".store")
+}
 
 #[cfg(not(target_os = "linux"))]
 struct Labels {
@@ -56,11 +64,24 @@ fn ready(app: AppHandle) {
     show_first(&app);
 }
 
+static SHOWN: AtomicBool = AtomicBool::new(false);
 fn show_first(app: &AppHandle) {
-    static SHOWN: AtomicBool = AtomicBool::new(false);
     if !SHOWN.swap(true, Ordering::Relaxed) {
         windows::show_main(app);
     }
+}
+
+/// Files from the Explorer or the Finder. Says whether there were any.
+fn arrive(app: &AppHandle, files: impl IntoIterator<Item = std::path::PathBuf>) -> bool {
+    let some = app.state::<opened::Opened>().add(files);
+    if some {
+        // At the start itself the window comes by itself, once the page is painted.
+        if SHOWN.load(Ordering::Relaxed) {
+            windows::show_main(app);
+        }
+        let _ = app.emit_to("main", "opened", ());
+    }
+    some
 }
 
 /// The menu at the top of the screen. macOS needs it for copy, paste and the like.
@@ -162,11 +183,15 @@ pub fn run() {
     let app = tauri::Builder::default();
     // Opening plumari again shows the one that is already running. macOS does this by itself.
     #[cfg(not(target_os = "macos"))]
-    let app = app.plugin(tauri_plugin_single_instance::init(|app, _args, _| {
+    let app = app.plugin(tauri_plugin_single_instance::init(|app, args, _| {
         // Wayland gives no program a shortcut of its own. There people set one in the system that runs this.
         #[cfg(target_os = "linux")]
-        if _args.iter().any(|a| a == "--quick") {
+        if args.iter().any(|a| a == "--quick") {
             return windows::toggle_quick(app);
+        }
+        // Several files marked in the Explorer come one by one, each from a start of its own.
+        if arrive(app, args.into_iter().skip(1).map(Into::into)) {
+            return;
         }
         let away = app.get_webview_window("main").is_some_and(|w| !w.is_visible().unwrap_or(true));
         windows::show_main(app);
@@ -181,6 +206,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(files::Saves::default())
         .manage(update::Busy::default())
+        .manage(opened::Opened::default())
         .manage(ai::Ai::default())
         .invoke_handler(tauri::generate_handler![
             files::save_begin,
@@ -188,11 +214,15 @@ pub fn run() {
             files::save_end,
             files::save_cancel,
             files::reveal,
+            opened::opened_take,
+            opened::opened_read,
+            opened::opened_done,
             windows::hide_quick,
             windows::open_in_main,
             windows::set_shortcut,
             idea::open_idea,
             idea::open_imprint,
+            idea::open_source,
             notify::notify_allowed,
             notify::notify,
             picture::copy_picture,
@@ -215,13 +245,16 @@ pub fn run() {
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.set_title("plumari Test");
                 }
-            } else {
+            } else if !store(&handle) {
                 update::at_start(&handle);
             }
+            app.state::<opened::Opened>().add(std::env::args_os().skip(1).map(Into::into));
             notify::start(&handle);
             ai::start(&handle)?;
             #[cfg(target_os = "macos")]
             app.set_menu(app_menu(&handle)?)?;
+            #[cfg(target_os = "macos")]
+            finder::start(&handle);
             #[cfg(target_os = "macos")]
             if let Some(w) = app.get_webview_window("quick") {
                 panel::make(&w);
@@ -262,6 +295,11 @@ pub fn run() {
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 ai::end(app);
+            }
+            // "Open with" in the Finder.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &event {
+                arrive(app, urls.iter().filter_map(|u| u.to_file_path().ok()));
             }
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { has_visible_windows: false, .. } = event {

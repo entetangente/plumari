@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronDown, CircleHelp, ClipboardPaste, Copy, CornerDownLeft, FileUp, Settings, X } from "lucide-react";
 import { useLang } from "@/components/providers/lang";
 import { Emblem } from "@/components/brand/emblem";
@@ -13,6 +13,7 @@ import { find, today, type Used } from "@/platform/search";
 import { cn, copyText } from "@/lib/utils";
 import { cheer, clipboardText, native } from "~/native";
 import { helpAsked } from "~/help";
+import { arrived } from "~/opened";
 import { Bird } from "@/components/brand/bird";
 import { LiveBird } from "~/live-bird";
 import { S } from "~/strings";
@@ -145,6 +146,8 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
     const about: Row[] = help ? [{ id: "help", cat: "everyday", title: s.help.title, sub: help[1] ?? s.help.sub, icon: <CircleHelp size={28} strokeWidth={1.8} aria-hidden className="text-cat" />, run: () => onOpen({ tool: "help", text: help[1] ?? "", mime: "text/plain", files: [] }) }] : [];
     const first = !found?.hits.length || /^(?:hilfe|help)/i.test(text.trim());
     if (first) out.push(...about);
+    // Whatever it is, it can be packed. Otherwise the right click in the Explorer would lead nowhere.
+    if (files.length && !match) out.push({ id: "pack", cat: "files", title: s.pack, run: () => pass("zip-files", "pack") });
     if (!files.length && !match && SETTINGS.test(query)) out.push({ id: "settings", cat: "everyday", title: s.settings, sub: s.settingsSub, icon: <Settings size={28} strokeWidth={1.8} aria-hidden className="text-cat" />, run: () => onOpen({ tool: "settings", text: "", mime: "text/plain", files: [] }) });
     if (found) {
       const area = help || match ? undefined : areaByName(query, lang);
@@ -185,6 +188,19 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
     setNote("");
     setFromClip(false);
   };
+  // Files from a right click in the Explorer. Only the main window gets them.
+  const came = useSyncExternalStore(arrived.watch, arrived.get);
+  useEffect(() => {
+    if (quick || !came) return;
+    if (came.busy) {
+      const wait = setTimeout(() => setNote(s.reading), 250);
+      return () => clearTimeout(wait);
+    }
+    arrived.taken();
+    take(came.files);
+    setNote(came.failed ? s.readFailed : "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [came, quick]);
   // With files the text field makes way for their names, which then take the keys.
   useEffect(() => {
     if (files.length) names.current?.focus();

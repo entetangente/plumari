@@ -15,6 +15,8 @@ export type AiState =
   | { is: "ready"; bytes: number }
   | { is: "failed"; why: "network" | "disk" | "start"; bytes: number };
 export type AiHost = {
+  /** The program came with the app, only the model is fetched. */
+  packed?: boolean;
   state(): AiState;
   onChange(f: () => void): () => void;
   load(): void;

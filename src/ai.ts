@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { provideAi, type AiState } from "@/platform/ai";
+import { STORE } from "~/look";
 import { native } from "~/native";
 
 /** Hands the language model of src-tauri/src/model.rs to the tools. Nothing is loaded before a click. */
@@ -21,6 +22,7 @@ export function startAi() {
     listeners.forEach((l) => l());
   };
   provideAi({
+    packed: STORE,
     state: () => now,
     onChange: (l) => (listeners.add(l), () => void listeners.delete(l)),
     load: () => void invoke("ai_load").catch(() => {}),

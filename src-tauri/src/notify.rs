@@ -106,9 +106,18 @@ mod system {
         "granted"
     }
     pub fn ask() {}
+    /// In a package from the Store, Windows gives the program its name and accepts messages under no other.
+    fn name() -> Option<String> {
+        use windows_sys::Win32::Storage::Packaging::Appx::GetCurrentApplicationUserModelId;
+        let mut text = [0u16; 130]; // APPLICATION_USER_MODEL_ID_MAX_LENGTH
+        let mut len = text.len() as u32;
+        // SAFETY: writes at most len characters, the last one is a zero.
+        let done = unsafe { GetCurrentApplicationUserModelId(&mut len, text.as_mut_ptr()) };
+        (done == 0 && len > 1).then(|| String::from_utf16_lossy(&text[..len as usize - 1]))
+    }
     pub fn show(app: &AppHandle, title: &str, body: &str) -> Result<(), String> {
         let back = app.clone();
-        Toast::new(&app.config().identifier)
+        Toast::new(&name().unwrap_or_else(|| app.config().identifier.clone()))
             .title(title)
             .text1(body)
             .sound(None)

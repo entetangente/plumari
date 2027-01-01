@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EYE, WING, WING_SCALE } from "@/components/brand/bird-shape";
 import { cheer, shown, windows } from "~/native";
+import { OPENED } from "~/opened";
 
 /**
  * The start: an egg rocks, the bird hatches from it, spreads its feathers, blinks and flies to its
@@ -172,6 +173,8 @@ export function Intro() {
     });
     window.addEventListener("pointerdown", skip, true);
     window.addEventListener("keydown", skip, true);
+    // Whoever comes with a file wants to get to it.
+    window.addEventListener(OPENED, skip);
     return () => {
       over = true;
       cancelAnimationFrame(frame);
@@ -179,6 +182,7 @@ export function Intro() {
       delete html.dataset.intro;
       window.removeEventListener("pointerdown", skip, true);
       window.removeEventListener("keydown", skip, true);
+      window.removeEventListener(OPENED, skip);
     };
   }, [run]);
   return run > 0 ? <canvas ref={ref} key={run} aria-hidden className="pointer-events-none fixed inset-0 z-[100] size-full" /> : null;

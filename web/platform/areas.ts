@@ -114,7 +114,7 @@ export const AREAS: Area[] = [
         name: { de: "Fotos und Videos", en: "Photos and videos" },
         tasks: [
           t("photos", "Fotos kleiner machen und den Aufnahmeort entfernen", "Make photos smaller and remove where they were taken", "image-compress", { words: "gps standort verschicken teilen location" }),
-          t("clip", "Ein Video auf 16 MB bringen, zum Verschicken", "Fit a video into 16 MB to send it", "video-convert", { set: { maxMb: 16 }, words: "whatsapp chat messenger zu gross" }),
+          t("clip", "Ein Video auf 16 MB bringen, etwa für WhatsApp", "Fit a video into 16 MB, for example for WhatsApp", "video-convert", { set: { maxMb: 16 }, words: "whatsapp chat messenger zu gross" }),
           f("receipts", "Belege abfotografieren und als ein PDF ablegen", "Photograph receipts and keep them as one PDF", "tpl-photos-pdf", "quittung kassenzettel garantie steuererklaerung"),
         ],
       },

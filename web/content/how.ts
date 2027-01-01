@@ -46,8 +46,8 @@ export const TOOL_HOW: Record<string, L10n<string[]>> = {
     de: ["Angeben, ob der Betrag netto oder brutto ist.", "Satz wählen oder eingeben.", "Netto, Steuer und Brutto stehen nebeneinander."],
   },
   "image-compress": {
-    en: ["Drop one or more images.", "Adjust quality and maximum width.", "Download each file or all of them."],
-    de: ["Ein oder mehrere Bilder ablegen.", "Qualität und maximale Breite einstellen.", "Einzeln oder alle herunterladen."],
+    en: ["Drop one or more images.", "Choose Discord, WhatsApp or another place, or set quality and width yourself.", "Download each file or all of them."],
+    de: ["Ein oder mehrere Bilder ablegen.", "Discord, WhatsApp oder ein anderes Ziel wählen oder Qualität und Breite selbst einstellen.", "Einzeln oder alle herunterladen."],
   },
   "convert-files": {
     en: ["Drop your files, also mixed.", "Choose the new format for each kind.", "Convert and save one by one or as a ZIP."],

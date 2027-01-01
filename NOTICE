@@ -1,1 +1,20 @@
-Required Notice: Copyright (c) 2026 plumari (https://github.com/entetangente/plumari)
+plumari
+Copyright (C) 2026-2027 plumari (https://github.com/entetangente/plumari)
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License, version 3, as published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along with this program, in the file LICENSE. If not, see <https://www.gnu.org/licenses/>.
+
+SPDX-License-Identifier: AGPL-3.0-only
+
+Additional permission under section 7 of the GNU Affero General Public License, version 3
+
+If you convey plumari, or a work based on it, in object code form through an application store, such as the Apple App Store or the Microsoft Store, you may do so even if the terms of that store place restrictions on the recipients that the License does not allow. This applies only if you otherwise comply with the License and make the complete Corresponding Source of that version available to everyone, free of charge and under the License, outside that store.
+
+Additional terms under section 7(c) and 7(e) of the GNU Affero General Public License, version 3
+
+The License grants no rights to the name "plumari" or to the plumari logo as trademarks. Modified versions must be marked in a reasonable way as different from the original version. TRADEMARKS.md explains this.
+
+Parts by others keep their own licences, see THIRD_PARTY_NOTICES.md.

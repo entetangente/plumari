@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-opened-take"
+description = "Enables the opened_take command without any pre-configured scope."
+commands.allow = ["opened_take"]
+
+[[permission]]
+identifier = "deny-opened-take"
+description = "Denies the opened_take command without any pre-configured scope."
+commands.deny = ["opened_take"]

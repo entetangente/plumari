@@ -1,8 +1,8 @@
 {
   "name": "plumari-app",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "sync": "node scripts/sync-web.mjs",

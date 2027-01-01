@@ -61,6 +61,9 @@ fn replaceable() -> bool {
 }
 
 fn install(app: &AppHandle) -> Result<(), String> {
+    if crate::store(app) {
+        return Err("the Store does this".into());
+    }
     let (update, package) = waiting(app).ok_or("nothing to install")?;
     // Gone before the attempt: a package that fails must not be tried again at every start.
     if let Some(dir) = folder(app) {
@@ -92,6 +95,9 @@ pub fn at_start(app: &AppHandle) {
 
 #[tauri::command]
 pub async fn update_find(app: AppHandle, busy: State<'_, Busy>) -> Result<Found, String> {
+    if crate::store(&app) {
+        return Err("the Store does this".into());
+    }
     let _one = busy.0.lock().await;
     let updater = app.updater_builder().timeout(Duration::from_secs(30)).build().map_err(|e| e.to_string())?;
     let found = match updater.check().await {

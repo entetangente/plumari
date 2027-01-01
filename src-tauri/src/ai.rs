@@ -37,12 +37,20 @@ pub fn start(app: &AppHandle) -> tauri::Result<()> {
     // Both apps use the folder of plumari itself: an update never moves it, and uninstalling clears it.
     let mine = app.path().app_local_data_dir()?;
     let of = |id: &str| mine.with_file_name(id).join("model");
-    let places = Places { dir: of("io.plumari.desktop"), own: mine.join("model"), old: of("io.plumari.desktop.test") };
+    let places = if crate::store(app) {
+        // Next to the program, because a program from the Store may not fetch further programs.
+        let packed = std::env::current_exe()?.with_file_name("engine");
+        Places { dir: mine.join("model"), own: mine.join("model"), old: mine.join("none/model"), packed: Some(packed), lent: Some(of("io.plumari.desktop")) }
+    } else {
+        Places { dir: of("io.plumari.desktop"), own: mine.join("model"), old: of("io.plumari.desktop.test"), packed: None, lent: None }
+    };
     let model = Model::new(places, &WEIGHTS, ENGINE, Box::new(move || {
         let _ = handle.emit("ai", ());
     }));
     model.end_old();
-    model.adopt();
+    if !crate::store(app) {
+        model.adopt();
+    }
     let _ = app.state::<Ai>().0.set(model);
     // Whoever asked too early asks again now.
     let _ = app.emit("ai", ());

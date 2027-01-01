@@ -1,8 +1,8 @@
 # Software, Schriften und Modelle von anderen / Third-party software, fonts and models
 
-plumari selbst steht unter der [PolyForm Shield License 1.0.0](LICENSE.md). Für die Teile von anderen gelten deren eigene Lizenzen. **Alle vollständigen Texte stehen in [public/licenses.txt](public/licenses.txt)** und in der App unter Einstellungen, Lizenzen. Diese Datei ist nur der Überblick.
+plumari selbst steht unter der [AGPL-3.0](LICENSE). Für die Teile von anderen gelten deren eigene Lizenzen. **Alle vollständigen Texte stehen in [public/licenses.txt](public/licenses.txt)** und in der App unter Einstellungen, Lizenzen. Diese Datei ist nur der Überblick.
 
-plumari itself is licensed under the [PolyForm Shield License 1.0.0](LICENSE.md). Third-party parts keep their own licences. **All full texts are in [public/licenses.txt](public/licenses.txt)** and in the app under Settings, Licences. This file is only an overview.
+plumari itself is licensed under the [AGPL-3.0](LICENSE). Third-party parts keep their own licences. **All full texts are in [public/licenses.txt](public/licenses.txt)** and in the app under Settings, Licences. This file is only an overview.
 
 | Teil / Part | Lizenz / Licence | Hinweis / Note |
 |---|---|---|
