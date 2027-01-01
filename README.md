@@ -39,6 +39,8 @@
 
 Mit dieser Frage beginnt plumari. Du tippst etwas ein, fügst es ein oder ziehst eine Datei hinein, und plumari schlägt das passende Werkzeug vor. Bei `350 °F` steht die Umrechnung sofort da, bei einer Tabelle, einem Link oder einem PDF kommen die Werkzeuge, die damit etwas anfangen können.
 
+Das geht auch direkt im Finder auf dem Mac und, mit dem Windows-Installer, im Explorer: Rechtsklick auf eine oder mehrere Dateien, dann „Mit plumari öffnen“. In Windows 11 steht der Eintrag unter „Weitere Optionen anzeigen“, auf manchen Macs unter „Dienste“.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/start-dunkel.png">
   <img src="docs/start-hell.png" alt="Startseite von plumari mit Eingabefeld, den Bereichen Studium, Büro und Zuhause, dem Wissenschaftsmodus und den sechs Werkzeuggruppen">

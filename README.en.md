@@ -35,6 +35,8 @@
 
 plumari starts with this question. Type something, paste it or drop a file, and plumari suggests the right tool. For `350 °F` the conversion is there at once, for a table, a link or a PDF you get the tools that can do something with it.
 
+This also works right in the Finder on a Mac and, with the Windows installer, in the Explorer: right-click one or more files, then “Open with plumari”. In Windows 11 the entry is under “Show more options”, on some Macs under “Services”.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/en/start-dunkel.png">
   <img src="docs/en/start-hell.png" alt="The start page with the input field, the areas Study, Office and Home, the academic mode and the six groups of tools">
