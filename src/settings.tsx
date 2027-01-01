@@ -14,14 +14,21 @@ import { native, setShortcut } from "~/native";
 import { REPLAY } from "~/intro";
 import { push } from "~/router";
 import { S } from "~/strings";
+import { askKeys, setMenu, useSystem } from "~/system";
 import { find, installNow, setAuto, UPDATES, useUpdate } from "~/updates";
 import pkg from "../package.json";
 import privacyText from "../DATENSCHUTZ.md?raw";
 
 const SIGNS: Record<string, string> = { Alt: "⌥", Shift: "⇧", Control: "⌃", Super: "⌘", CmdOrCtrl: "⌘" };
+/** The keys as they are right now. Some Linux systems keep them themselves and name them in their own words. */
+export function useKeys(space: string): string[] {
+  const [keys] = usePref(SHORTCUT, DEFAULT_SHORTCUT);
+  const own = useSystem().keys;
+  return own ? own.split(/\s*\+\s*/).map((k) => (k === "Space" ? space : k)) : keyNames(keys, space);
+}
+export const joinKeys = (keys: string[]) => keys.join(mac ? " " : " + ");
 const mac = /Mac/.test(navigator.platform);
 export const keyNames = (k: string, space: string) => k.split("+").map((x) => (x === "Space" ? space : mac ? (SIGNS[x] ?? x.replace(/^(Key|Digit)/, "")) : x.replace(/^(Key|Digit)/, "")));
-export const showKeys = (k: string, space: string) => keyNames(k, space).join(mac ? " " : " + ");
 
 function fromEvent(e: KeyboardEvent) {
   if (/^(Alt|Shift|Control|Meta|OS)/.test(e.code)) return null;
@@ -29,6 +36,8 @@ function fromEvent(e: KeyboardEvent) {
   // One modifier plus Shift at least, or everyday typing would open plumari.
   return e.ctrlKey || e.altKey || e.metaKey ? [...mods, e.code].join("+") : null;
 }
+
+const KEY = "tile-shape inline-flex h-10 min-w-24 items-center justify-center bg-primary-soft px-4 font-mono text-[15px] font-semibold text-primary";
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -49,7 +58,7 @@ function Updates() {
   const u = useUpdate();
   const say = u.state === "ready" ? s.updateReady(u.version) : u.state === "stuck" ? s.updateStuck(u.version) : { idle: "", busy: s.updateBusy, none: s.updateNone, failed: s.updateFail, broken: s.updateBroken }[u.state];
   return (
-    <Row title={s.update} hint={s.updateHint}>
+    <Row title={s.update} hint={useSystem().package ? s.updateHintPackage : s.updateHint}>
       <div className="flex items-center gap-2">
         <Segmented size="sm" label={s.update} value={auto ? "on" : "off"} onChange={(v) => setAuto(v === "on")} options={[{ value: "on", label: s.updateAuto }, { value: "off", label: s.updateOff }]} />
         {u.state === "ready" ? <Button size="sm" onClick={installNow}>{s.updateNow}</Button> : <Button size="sm" disabled={u.state === "busy"} onClick={() => find(true)}>{s.updateFind}</Button>}
@@ -90,8 +99,11 @@ export function Settings() {
   const [look] = useLook();
   const [, setLang] = usePref<Locale>(LANG, systemLang());
   const [keys, setKeys] = usePref(SHORTCUT, DEFAULT_SHORTCUT);
+  const names = useKeys(s.space);
+  const system = useSystem();
   const [recording, setRecording] = useState(false);
   const [bad, setBad] = useState(false);
+  const [menuBad, setMenuBad] = useState(false);
   const [licenses, setLicenses] = useState("");
   const [legal, setLegal] = useState(false);
 
@@ -120,14 +132,29 @@ export function Settings() {
     <div className="mx-auto w-full max-w-[860px] px-8 pt-14 pb-16">
       <h1 className="text-[30px] font-bold">{s.settings}</h1>
       <div className="mt-4 border-t border-line">
-        <Row title={s.shortcut} hint={s.shortcutHint}>
+        {system.keys !== null ? (
+          <Row title={s.shortcut} hint={`${s.shortcutHint} ${s.shortcutSystem}`}>
+            <div className="flex items-center gap-2">
+              {system.keys && <kbd className={KEY}>{joinKeys(names)}</kbd>}
+              <Button size="sm" onClick={() => askKeys(keys)}>{system.keys ? s.record : s.shortcutSet}</Button>
+            </div>
+          </Row>
+        ) : (
+        <Row title={s.shortcut} hint={s.shortcutHint + s.shortcutManual}>
           <div className="flex items-center gap-2">
-            <kbd className="tile-shape inline-flex h-10 min-w-24 items-center justify-center bg-primary-soft px-4 font-mono text-[15px] font-semibold text-primary">{recording ? s.recording : showKeys(keys, s.space)}</kbd>
+            <kbd className={KEY}>{recording ? s.recording : joinKeys(names)}</kbd>
             <Button size="sm" onClick={() => setRecording(true)}>{s.record}</Button>
             {keys !== DEFAULT_SHORTCUT && <Button size="sm" variant="ghost" onClick={() => change(DEFAULT_SHORTCUT)}>{s.reset}</Button>}
           </div>
           {bad && <p role="alert" className="w-full text-[13px] font-medium text-err">{s.shortcutFail}</p>}
         </Row>
+        )}
+        {system.menu !== null && (
+          <Row title={s.menu} hint={s.menuHint}>
+            <Segmented size="sm" label={s.menu} value={system.menu ? "on" : "off"} onChange={(v) => void setMenu(v === "on").then(() => setMenuBad(false), () => setMenuBad(true))} options={[{ value: "on", label: s.menuOn }, { value: "off", label: s.menuOff }]} />
+            {menuBad && <p role="alert" className="w-full text-[13px] font-medium text-err">{s.menuFail}</p>}
+          </Row>
+        )}
         <Row title={s.lang}>
           <Segmented size="sm" label={s.lang} value={lang} onChange={(l) => setLang(l)} options={[{ value: "de", label: "Deutsch" }, { value: "en", label: "English" }]} />
         </Row>

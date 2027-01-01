@@ -7,6 +7,11 @@
     "core:event:allow-unlisten",
     "clipboard-manager:allow-read-text",
     "clipboard-manager:allow-write-text",
+    "allow-opened-read",
+    "allow-opened-done",
+    "allow-hand-dropped",
+    "allow-hand-pasted",
+    "allow-hand-picture",
     "allow-hide-quick",
     "allow-open-in-main"
   ]

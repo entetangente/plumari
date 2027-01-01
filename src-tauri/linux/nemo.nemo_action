@@ -1,0 +1,10 @@
+[Nemo Action]
+Name=Open with {name}
+Name[de]=Mit {name} öffnen
+Comment=Hand the marked files to {name}
+Comment[de]=Die markierten Dateien an {name} geben
+Exec={exec} %F
+Icon-Name={id}
+Selection=notnone
+Extensions=nodirs;
+Quote=double

@@ -6,12 +6,13 @@ use std::{
     fs::{File, OpenOptions},
     io::{ErrorKind, Write},
     path::{Path, PathBuf},
-    process::Command,
     sync::{
         atomic::{AtomicU32, Ordering},
         Mutex,
     },
 };
+#[cfg(not(target_os = "linux"))]
+use std::process::Command;
 use tauri::{ipc::InvokeBody, AppHandle, Manager, State};
 
 #[derive(Default)]
@@ -95,8 +96,9 @@ pub fn reveal(saves: State<Saves>, path: PathBuf) -> Result<(), String> {
     let run = Command::new("/usr/bin/open").arg("-R").arg(&path).spawn();
     #[cfg(target_os = "windows")]
     let run = Command::new("explorer").arg("/select,").arg(&path).spawn();
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let run = crate::linux::outside(&mut Command::new("xdg-open")).arg(path.parent().unwrap_or(&path)).spawn();
+    #[cfg(target_os = "linux")]
+    return crate::linux::reveal(&path);
+    #[cfg(not(target_os = "linux"))]
     run.map(|_| ()).map_err(|e| e.to_string())
 }
 

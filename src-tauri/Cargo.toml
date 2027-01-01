@@ -46,6 +46,8 @@ plumari-tray = { path = "tray" }
 [target.'cfg(target_os = "linux")'.dependencies]
 ksni = { version = "0.4", default-features = false, features = ["blocking", "zruntime"] }
 gtk = "0.19"
+gdkx11 = "0.19"
+x11 = { version = "2", features = ["xlib"] }
 tauri-plugin-single-instance = "2"
 
 [target.'cfg(windows)'.dependencies]

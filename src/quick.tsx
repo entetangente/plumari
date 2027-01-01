@@ -5,6 +5,7 @@ import { LangProvider, useLang } from "@/components/providers/lang";
 import type { Locale } from "@/lib/i18n";
 import { usePref } from "@/platform/prefs";
 import { Catcher, type Target } from "~/catcher";
+import { startHand } from "~/hand";
 import { LANG, startLook, systemLang } from "~/look";
 import { clipboardText, hideQuick, installBridge, native, openInMain } from "~/native";
 import { sendFiles } from "~/parcel";
@@ -13,6 +14,7 @@ import { QUICK } from "~/welcome";
 import "~/app.css";
 
 installBridge();
+startHand();
 startLook();
 
 function Quick() {
@@ -28,7 +30,10 @@ function Quick() {
       setSeed((x) => ({ text, n: x.n + 1 }));
     };
     if (!native) return void show();
-    const off = listen("quick-shown", show);
+    const off = listen<boolean>("quick-shown", ({ payload: opaque }) => {
+      document.documentElement.toggleAttribute("data-opaque", opaque);
+      void show();
+    });
     return () => void off.then((f) => f());
   }, []);
   const done = useCallback(() => void hideQuick(), []);

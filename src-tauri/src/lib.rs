@@ -2,10 +2,15 @@
 //! All tools run in the web view. Only update.rs (new versions) and ai.rs (the language model, after a click) talk to the network.
 
 mod ai;
+#[cfg(target_os = "linux")]
+mod entry;
 #[cfg(target_os = "macos")]
 mod finder;
 mod files;
+mod hand;
 mod idea;
+#[cfg(target_os = "linux")]
+mod keys;
 #[cfg(target_os = "linux")]
 mod linux;
 mod model;
@@ -14,6 +19,7 @@ mod opened;
 #[cfg(target_os = "macos")]
 mod panel;
 mod picture;
+mod system;
 mod update;
 mod windows;
 
@@ -67,6 +73,11 @@ fn ready(app: AppHandle) {
 static SHOWN: AtomicBool = AtomicBool::new(false);
 fn show_first(app: &AppHandle) {
     if !SHOWN.swap(true, Ordering::Relaxed) {
+        // The shortcut of the system was pressed while plumari was not running.
+        #[cfg(target_os = "linux")]
+        if std::env::args().any(|a| a == "--quick") {
+            return windows::show_quick(app);
+        }
         windows::show_main(app);
     }
 }
@@ -179,16 +190,24 @@ fn at_home(url: &tauri::Url) -> bool {
 
 pub fn run() {
     #[cfg(target_os = "linux")]
-    linux::prepare();
+    {
+        if linux::answered() {
+            return;
+        }
+        linux::find_files();
+        linux::prepare();
+    }
     let app = tauri::Builder::default();
     // Opening plumari again shows the one that is already running. macOS does this by itself.
     #[cfg(not(target_os = "macos"))]
-    let app = app.plugin(tauri_plugin_single_instance::init(|app, args, _| {
+    let app = app.plugin(tauri_plugin_single_instance::init(|app, args, _folder| {
         // Wayland gives no program a shortcut of its own. There people set one in the system that runs this.
         #[cfg(target_os = "linux")]
         if args.iter().any(|a| a == "--quick") {
             return windows::toggle_quick(app);
         }
+        #[cfg(target_os = "linux")]
+        let args = args.iter().map(|a| linux::file(a, std::path::Path::new(&_folder)));
         // Several files marked in the Explorer come one by one, each from a start of its own.
         if arrive(app, args.into_iter().skip(1).map(Into::into)) {
             return;
@@ -217,6 +236,9 @@ pub fn run() {
             opened::opened_take,
             opened::opened_read,
             opened::opened_done,
+            hand::hand_dropped,
+            hand::hand_pasted,
+            hand::hand_picture,
             windows::hide_quick,
             windows::open_in_main,
             windows::set_shortcut,
@@ -234,6 +256,9 @@ pub fn run() {
             ai::ai_stop,
             ai::ai_remove,
             ai::ai_ask,
+            system::system_state,
+            system::system_keys,
+            system::system_menu,
             set_labels,
             ready
         ])
@@ -248,7 +273,18 @@ pub fn run() {
             } else if !store(&handle) {
                 update::at_start(&handle);
             }
+            #[cfg(not(target_os = "linux"))]
             app.state::<opened::Opened>().add(std::env::args_os().skip(1).map(Into::into));
+            #[cfg(target_os = "linux")]
+            {
+                let folder = std::env::current_dir().unwrap_or_default();
+                app.state::<opened::Opened>().add(std::env::args().skip(1).map(|a| linux::file(&a, &folder)));
+                linux::follow_look();
+                linux::follow_zoom(&handle);
+                if let Some(e) = entry::Entry::of(&handle) {
+                    std::thread::spawn(move || e.keep_up());
+                }
+            }
             notify::start(&handle);
             ai::start(&handle)?;
             #[cfg(target_os = "macos")]
@@ -262,6 +298,10 @@ pub fn run() {
 
             #[cfg(target_os = "linux")]
             linux::tray(&handle, test);
+            #[cfg(target_os = "linux")]
+            for w in app.webview_windows().values() {
+                hand::watch(w);
+            }
             #[cfg(not(target_os = "linux"))]
             tray(app, test)?;
             // Should the page ever fail to report, the window still opens.

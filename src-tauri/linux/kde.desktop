@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/octet-stream;
+Actions=plumari;
+X-KDE-Priority=TopLevel
+
+[Desktop Action plumari]
+Name=Open with {name}
+Name[de]=Mit {name} öffnen
+Icon={id}
+Exec={exec} %F

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name={name}
+Exec={exec} %F
+Icon={id}
+Terminal=false
+NoDisplay=true
+NotShowIn=KDE;
+StartupNotify=false
+InitialPreference=0
+MimeType={types}

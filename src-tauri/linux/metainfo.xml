@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.plumari.plumari</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <name>plumari</name>
+  <summary>Small tools on your own device</summary>
+  <summary xml:lang="de">Kleine Werkzeuge auf deinem Gerät</summary>
+  <developer id="app.plumari"><name>plumari</name></developer>
+  <description>
+    <p>plumari is one place for the small jobs: merge a PDF, shrink a picture, convert a file, check a text, work something out. Put a file or a text in, and plumari suggests what can be done with it.</p>
+    <p xml:lang="de">plumari ist ein Ort für die kleinen Aufgaben: ein PDF zusammenfügen, ein Bild verkleinern, eine Datei umwandeln, einen Text prüfen, etwas ausrechnen. Wirf eine Datei oder einen Text hinein, und plumari schlägt vor, was damit geht.</p>
+    <p>Everything happens on your device. There is no account, no advertising and no statistics.</p>
+    <p xml:lang="de">Alles passiert auf deinem Gerät. Es gibt kein Konto, keine Werbung und keine Statistik.</p>
+  </description>
+  <launchable type="desktop-id">app.plumari.plumari.desktop</launchable>
+  <icon type="stock">app.plumari.plumari</icon>
+  <url type="homepage">https://github.com/entetangente/plumari</url>
+  <url type="bugtracker">https://github.com/entetangente/plumari/issues</url>
+  <url type="vcs-browser">https://github.com/entetangente/plumari</url>
+  <categories><category>Utility</category></categories>
+  <provides><binary>plumari</binary></provides>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="{version}" date="{date}"/></releases>
+</component>

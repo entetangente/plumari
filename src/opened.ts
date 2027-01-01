@@ -7,7 +7,7 @@ import { native } from "~/native";
  * Files plumari was opened with, by a right click in the Explorer. They end up in the field on the start
  * page, exactly as if they had been dropped there.
  */
-type Item = { id: number; name: string; size: number; modified: number };
+export type Item = { id: number; name: string; size: number; modified: number };
 export type Arrived = { files: File[]; /** Still being read. */ busy: boolean; failed: boolean };
 
 /** Says that files are on their way. The start animation makes room at once. */
@@ -27,7 +27,7 @@ export function typeOf(name: string): string {
   return Object.hasOwn(known, ext) ? known[ext] : "";
 }
 
-async function read(x: Item): Promise<File> {
+export async function readItem(x: Item): Promise<File> {
   try {
     const parts: Blob[] = [];
     for (let at = 0; ; ) {
@@ -75,7 +75,7 @@ export function watchOpened(home: () => void) {
     say(true);
     for (const x of items) {
       try {
-        batch = [...batch, await read(x)];
+        batch = [...batch, await readItem(x)];
       } catch {
         failed = true;
       }

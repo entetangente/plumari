@@ -46,6 +46,18 @@ impl Opened {
         }
         !files.is_empty()
     }
+    /// Files that arrived another way. The page gets them at once, and nobody else hears of them.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub fn hand(&self, files: Vec<PathBuf>) -> Vec<Item> {
+        let mut all = self.0.lock().unwrap();
+        files.into_iter().map(|path| {
+            let id = all.next;
+            all.next += 1;
+            let it = item(id, &path);
+            all.all.push((id, path));
+            it
+        }).collect()
+    }
     fn take(&self) -> Vec<Item> {
         let mut all = self.0.lock().unwrap();
         let new = std::mem::take(&mut all.new);

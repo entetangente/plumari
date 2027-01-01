@@ -14,11 +14,11 @@ import { readPref, usePref, writePref } from "@/platform/prefs";
 import { cn } from "@/lib/utils";
 import { LiveBird } from "~/live-bird";
 import { DEFAULT_SHORTCUT, SHORTCUT } from "~/look";
-import { cheer } from "~/native";
+import { cheer, linux, native, setShortcut } from "~/native";
 import { OPENED } from "~/opened";
 import { door, placeName, placesInCat, SCIENCE } from "~/places";
 import { push } from "~/router";
-import { keyNames } from "~/settings";
+import { useKeys } from "~/settings";
 import { family, S } from "~/strings";
 
 /** "open" while the tour is to be seen. Nobody who already works with plumari gets it unasked. */
@@ -28,6 +28,10 @@ export const startWelcome = () => {
   writePref(WELCOME, "open");
   window.dispatchEvent(new Event(TOUR));
 };
+/** Under Wayland the system asks the person for the shortcut. New people get that question when the tour has come to it. */
+export const startKeys = () => void (linux && native && readPref<string>(WELCOME, "") === "open" ? 0 : listenToKeys());
+const listenToKeys = () => setShortcut(readPref(SHORTCUT, DEFAULT_SHORTCUT));
+
 /** The quick window says so when it was called, and the tour notices. */
 export const QUICK = "plumari-quick";
 
@@ -53,7 +57,7 @@ export function Welcome() {
     };
   }, []);
   if (state !== "open" || later) return null;
-  return <Tour onEnd={() => setState("done")} />;
+  return <Tour onEnd={() => { setState("done"); listenToKeys(); }} />;
 }
 
 function Tour({ onEnd }: { onEnd: () => void }) {
@@ -69,6 +73,7 @@ function Tour({ onEnd }: { onEnd: () => void }) {
 
   useEffect(() => {
     if (step !== 2) return;
+    listenToKeys();
     const bc = new BroadcastChannel(QUICK);
     bc.onmessage = () => {
       setCalled(true);
@@ -255,11 +260,11 @@ function TryFind({ cat, onCat }: { cat: CatId; onCat: (c: CatId) => void }) {
 function TryKeys({ called }: { called: boolean }) {
   const { lang } = useLang();
   const s = S[lang];
-  const [keys] = usePref(SHORTCUT, DEFAULT_SHORTCUT);
+  const keys = useKeys(s.space);
   return (
     <div className="flex h-full flex-col items-center justify-center gap-7">
       <div className="flex items-center gap-3">
-        {keyNames(keys, s.space).map((k) => (
+        {keys.map((k) => (
           <kbd key={k} className={cn("tile-shape inline-flex h-16 min-w-16 items-center justify-center border border-b-4 bg-surface px-5 font-sans text-[20px] font-semibold transition-colors duration-300", called ? "border-primary text-primary" : "border-line-strong")}>{k}</kbd>
         ))}
       </div>

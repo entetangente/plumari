@@ -327,7 +327,8 @@ export function Catcher({ quick = false, feather = null, seed, onOpen, onDone }:
             aria-controls={`${id}-rows`}
             aria-activedescendant={rows[at] ? `${id}-${rows[at].id}` : undefined}
             onChange={(e) => {
-              setText(e.target.value);
+              // GNOME keeps the letting go of the shortcut to itself, and the space bar goes on typing here.
+              setText(quick && !e.target.value.trim() ? "" : e.target.value);
               setActive(0);
               setNote("");
               setFromClip(false);

@@ -4,23 +4,25 @@ import { LangProvider } from "@/components/providers/lang";
 import { HeroState } from "@/components/hero/hero-state";
 import type { Locale } from "@/lib/i18n";
 import { localizePath } from "@/lib/slugs";
-import { readPref, usePref } from "@/platform/prefs";
+import { usePref } from "@/platform/prefs";
 import { startAi } from "~/ai";
-import { DEFAULT_SHORTCUT, LANG, SHORTCUT, startLook, systemLang } from "~/look";
-import { installBridge, ready as showWindow, setShortcut, setTrayLabels } from "~/native";
+import { startHand } from "~/hand";
+import { LANG, startLook, systemLang } from "~/look";
+import { installBridge, ready as showWindow, setTrayLabels } from "~/native";
 import { clearParcels } from "~/parcel";
 import { replace, usePlace } from "~/router";
 import { Shell } from "~/shell";
 import { S } from "~/strings";
+import { startSystem } from "~/system";
 import { startUpdates } from "~/updates";
-import { welcomeNewcomers } from "~/welcome";
+import { startKeys, welcomeNewcomers } from "~/welcome";
 import "~/app.css";
 
 installBridge();
+startHand();
 startAi();
 startLook();
-setShortcut(readPref(SHORTCUT, DEFAULT_SHORTCUT));
-
+startSystem();
 startUpdates();
 
 function Root() {
@@ -38,6 +40,7 @@ function Root() {
   return ready ? <LangProvider lang={lang}><HeroState><Shell /></HeroState></LangProvider> : null;
 }
 void welcomeNewcomers().catch(() => {}).then(() => {
+  startKeys();
   void clearParcels();
   createRoot(document.getElementById("root")!).render(<Root />);
 });

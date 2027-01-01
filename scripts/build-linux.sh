@@ -15,6 +15,7 @@ npx tauri build "$@"
 for f in "$OUT/plumari" "$OUT/plumari-test"; do
   if [ -f "$f" ] && grep -qaF "$HOME/" "$f"; then echo "The program contains paths of this computer. Do not pass it on." >&2; exit 1; fi
 done
+sh scripts/linux/deb.sh "$OUT"/bundle/deb/*.deb
 # These are GPL and may not be inside.
 if find "$OUT"/bundle/appimage -name 'libjbig*' -o -name 'libayatana-indicator*' -o -name 'libayatana-ido*' | grep .; then echo "The AppImage contains GPL libraries." >&2; exit 1; fi
 ls -l "$OUT"/bundle/*/*.AppImage "$OUT"/bundle/*/*.deb

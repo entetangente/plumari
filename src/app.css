@@ -170,7 +170,8 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 .window-buttons button:active { background: color-mix(in oklab, var(--ink) 15%, transparent); }
 .window-buttons [data-kind="close"]:hover { background: #c42b1c; color: #fff; }
 .window-buttons [data-kind="close"]:active { background: #b3271a; color: #fff; }
-.window-buttons svg { fill: none; stroke: currentColor; stroke-width: 1; }
+.window-buttons svg { fill: none; stroke: currentColor; }
+.window-buttons svg > * { stroke-width: 1; }
 [data-away] .window-buttons button:not(:hover) { color: color-mix(in oklab, var(--ink) 45%, transparent); }
 [data-os="windows"] .rail-top { height: 14px; }
 /* The strip to move the window by stays on top, and covers what scrolls under the buttons. */
@@ -178,6 +179,21 @@ input, textarea, pre, [contenteditable], .tool-work, .select-text { -webkit-user
 @keyframes page-top { from { background: transparent; } }
 [data-os="windows"] .nest-bird { top: 44px; }
 [data-os="windows"] .nest-zone:not(.is-quick) .nest-head { min-height: 146px; }
+
+/* WebKitGTK enlarges the lines of icons twice when the system wants everything larger, but not a plain number from here. */
+svg[stroke-width="0.8"] > :not([stroke-width]) { stroke-width: 0.8; }
+svg[stroke-width="1.4"] > :not([stroke-width]) { stroke-width: 1.4; }
+svg[stroke-width="1.5"] > :not([stroke-width]) { stroke-width: 1.5; }
+svg[stroke-width="1.6"] > :not([stroke-width]) { stroke-width: 1.6; }
+svg[stroke-width="1.8"] > :not([stroke-width]) { stroke-width: 1.8; }
+svg[stroke-width="2"] > :not([stroke-width]) { stroke-width: 2; }
+svg[stroke-width="2.2"] > :not([stroke-width]) { stroke-width: 2.2; }
+svg[stroke-width="2.5"] > :not([stroke-width]) { stroke-width: 2.5; }
+svg[stroke-width="2.6"] > :not([stroke-width]) { stroke-width: 2.6; }
+
+/* Linux without transparent windows: a plain sheet instead of a black one. */
+html[data-opaque] body { background: var(--bg); }
+html[data-opaque] .quick-keys { color: var(--muted) !important; text-shadow: none; }
 
 /* ---------- The tour at the first start ---------- */
 .welcome .nest { border-radius: 30px 0 30px 30px; }

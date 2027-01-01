@@ -2707,6 +2707,7 @@ name = "plumari"
 version = "0.11.0"
 dependencies = [
  "block2",
+ "gdkx11",
  "getrandom 0.4.4",
  "gtk",
  "ksni",
@@ -2728,6 +2729,7 @@ dependencies = [
  "tauri-winrt-notification",
  "tempfile",
  "windows-sys 0.61.2",
+ "x11",
 ]
 
 [[package]]

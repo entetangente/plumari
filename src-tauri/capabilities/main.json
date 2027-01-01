@@ -21,6 +21,9 @@
     "allow-opened-take",
     "allow-opened-read",
     "allow-opened-done",
+    "allow-hand-dropped",
+    "allow-hand-pasted",
+    "allow-hand-picture",
     "allow-set-shortcut",
     "allow-set-labels",
     "allow-ready",
@@ -37,6 +40,9 @@
     "allow-ai-load",
     "allow-ai-stop",
     "allow-ai-remove",
-    "allow-ai-ask"
+    "allow-ai-ask",
+    "allow-system-state",
+    "allow-system-keys",
+    "allow-system-menu"
   ]
 }

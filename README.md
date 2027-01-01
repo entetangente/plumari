@@ -5,13 +5,13 @@
 <h1 align="center">plumari</h1>
 
 <p align="center">
-  61 kleine Werkzeuge in einer App für Mac, Windows und Linux (experimentell).<br>
+  61 kleine Werkzeuge in einer App für Mac, Windows und Linux.<br>
   Ohne Konto, ohne Hochladen, deine Daten bleiben bei dir.
 </p>
 
 <p align="center">
   <i>Small tools. Big possibilities.</i><br>
-  61 small tools in one app for Mac, Windows and Linux (experimental). No account, no uploads, your data stays with you. <a href="README.en.md">Read this in English</a>
+  61 small tools in one app for Mac, Windows and Linux. No account, no uploads, your data stays with you. <a href="README.en.md">Read this in English</a>
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
   <a href="../../releases/latest"><b>Mac</b></a> ·
   <a href="https://apps.microsoft.com/detail/9NGB3RSL7SRW?hl=de&amp;gl=DE"><b>Windows (Microsoft Store)</b></a> ·
   <a href="../../releases/latest"><b>Windows (Installer)</b></a> ·
-  <a href="../../releases/tag/v0.9.0-linux-experimental"><b>Linux (experimentell)</b></a>
+  <a href="../../releases/tag/v0.11.0-linux"><b>Linux</b></a>
 </p>
 
 <p align="center">
@@ -173,7 +173,7 @@ Das Logo war zuerst eine einzelne Feder, daraus wurde der Vogel. Sein Körper is
 
 ## Installieren
 
-Die Dateien für Mac und Windows liegen unter [Releases](../../releases/latest), die für Linux [hier](../../releases/tag/v0.9.0-linux-experimental). Diese Dateien sind nicht signiert, deshalb fragt das System beim ersten Öffnen nach.
+Die Dateien für Mac und Windows liegen unter [Releases](../../releases/latest), die für Linux [hier](../../releases/tag/v0.11.0-linux). Diese Dateien sind nicht signiert, deshalb fragt das System beim ersten Öffnen nach.
 
 ### Windows 10 und 11 (64 Bit)
 
@@ -192,12 +192,12 @@ Fehlt auf dem PC die Komponente WebView2 von Microsoft, lädt der Installer sie 
 2. plumari einmal öffnen und die Meldung schließen.
 3. In den **Systemeinstellungen** unter **Datenschutz & Sicherheit** auf **Dennoch öffnen** klicken.
 
-### Linux (experimentell)
+### Linux
 
-- **Ubuntu ab 22.04, Debian ab 13, Linux Mint ab 21:** [.deb herunterladen](../../releases/download/v0.9.0-linux-experimental/plumari_0.9.0_linux_x64.deb) und doppelklicken.
-- **Andere Systeme (etwa Fedora, Arch):** [AppImage herunterladen](../../releases/download/v0.9.0-linux-experimental/plumari_0.9.0_linux_x64.AppImage), in den Eigenschaften der Datei das Ausführen erlauben und doppelklicken.
+- **Ubuntu ab 22.04, Debian ab 13, Linux Mint ab 21:** [.deb herunterladen](../../releases/download/v0.11.0-linux/plumari_0.11.0_linux_x64.deb) und doppelklicken.
+- **Andere Systeme (etwa Fedora, Arch):** [AppImage herunterladen](../../releases/download/v0.11.0-linux/plumari_0.11.0_linux_x64.AppImage), in den Eigenschaften der Datei das Ausführen erlauben und doppelklicken.
 
-Beide brauchen einen 64-Bit-Computer mit Intel oder AMD. Die Linux-Version lief bisher nur auf virtuellen Systemen. Was noch nicht geht, steht [auf ihrer Seite](../../releases/tag/v0.9.0-linux-experimental).
+Beide brauchen einen 64-Bit-Computer mit Intel oder AMD. Was unter Linux noch nicht geht, steht [auf ihrer Seite](../../releases/tag/v0.11.0-linux).
 
 Lade plumari nur von dieser Seite herunter.
 

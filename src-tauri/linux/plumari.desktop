@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name={name}
+GenericName=Small tools
+GenericName[de]=Kleine Werkzeuge
+Comment=Edit PDFs, pictures, texts and tables on your own device
+Comment[de]=PDFs, Bilder, Texte und Tabellen auf deinem eigenen Gerät bearbeiten
+Exec={exec} %F
+Icon={id}
+Terminal=false
+Categories=Utility;
+Keywords=PDF;picture;image;convert;converter;text;table;calculator;QR;ZIP;OCR;
+Keywords[de]=PDF;Bild;umwandeln;Konverter;Text;Tabelle;Rechner;QR;ZIP;Texterkennung;
+StartupWMClass={program}
+StartupNotify=false
+SingleMainWindow=true
+Actions=quick;
+
+[Desktop Action quick]
+Name=Quick search
+Name[de]=Schnellsuche
+Exec={exec} --quick

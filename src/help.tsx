@@ -12,8 +12,7 @@ import { searchTools } from "@/platform/search";
 import { useAi } from "@/platform/ai";
 import { usePref } from "@/platform/prefs";
 import { LiveBird } from "~/live-bird";
-import { DEFAULT_SHORTCUT, SHORTCUT } from "~/look";
-import { showKeys } from "~/settings";
+import { joinKeys, useKeys } from "~/settings";
 import { S } from "~/strings";
 import { startWelcome } from "~/welcome";
 
@@ -33,14 +32,14 @@ export function Help() {
     return first;
   });
   const [open, setOpen] = useState<string | null>(null);
-  const [keys] = usePref(SHORTCUT, DEFAULT_SHORTCUT);
+  const keys = useKeys(s.space);
   const state = useAi();
   const find = useDeferredValue(q.trim());
   const tools = find ? searchTools(find, lang).slice(0, 6) : [];
   const shown = open ?? (tools.length === 1 ? tools[0].id : null);
   const basics = [
     { icon: FileInput, ...s.help.drop },
-    { icon: Keyboard, title: s.help.quick.title, text: s.help.quick.text(showKeys(keys, s.space)) },
+    { icon: Keyboard, title: s.help.quick.title, text: s.help.quick.text(joinKeys(keys)) },
     { icon: FolderDown, ...s.help.saved },
     { icon: Power, ...s.help.away },
   ];
